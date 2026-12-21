@@ -1,5 +1,7 @@
 import { LAND, TICKS_PER_SECOND, borderX } from '@contracts';
 import type { BuildOption, Difficulty, MatchEvent, MatchSession, MatchState, PlayerState, Side } from '@contracts';
+import { MatchStory } from './match-story';
+import type { Story } from './match-story';
 
 /** How long after a hit the core still counts as under attack, in seconds. */
 const ALERT_TIME = 4;
@@ -52,8 +54,6 @@ export interface HudView {
   /** Seconds left if the match has a time limit, or else seconds played. */
   clock: number;
   isCountdown: boolean;
-  /** Seconds played. */
-  played: number;
   /** The border between the two sides, in metres along the lane. */
   frontX: number;
   /** How far the next strip has been taken, in metres along the lane. Equals `frontX` when nobody is taking it. */
@@ -69,11 +69,13 @@ export interface HudView {
   coreUnderAttack: boolean;
   notice: Notice | null;
   winner: Side | 'draw' | null;
+  /** Once the match is over. Null too if part of it went by unseen. */
+  story: Story | null;
   /** The next harder computer, to offer after a win. Null if there is none, or if other people play too. */
   harder: Difficulty | null;
 }
 
-const LEVELS: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+const LEVELS: readonly Difficulty[] = ['easy', 'normal', 'hard', 'expert'];
 
 /** One step above the weakest computer opponent. A level that is not set means normal. */
 function harderThan({ players }: MatchSession['setup'], localPlayerId: string): Difficulty | null {
@@ -93,6 +95,8 @@ export class MatchView {
   private readonly localPlayerId: string;
   private readonly wantsHints: boolean;
   private readonly harder: Difficulty | null;
+  private readonly story: MatchStory;
+  private told: Story | null = null;
   /** The price of the dearest building. With less gold than this, the player may be saving up. */
   private readonly dearest: number;
   private lastHit = -Infinity;
@@ -104,9 +108,10 @@ export class MatchView {
 
   constructor(
     { setup, localPlayerId }: Pick<MatchSession, 'setup' | 'localPlayerId'>,
-    buildOptions: readonly Pick<BuildOption, 'cost'>[],
+    buildOptions: readonly BuildOption[],
   ) {
     this.localPlayerId = localPlayerId;
+    this.story = new MatchStory(buildOptions, localPlayerId);
     this.harder = harderThan(setup, localPlayerId);
     this.dearest = Math.max(...buildOptions.map(({ cost }) => cost));
     this.wantsHints = setup.players.some(({ id, control }) => id === localPlayerId && control === 'human');
@@ -117,6 +122,7 @@ export class MatchView {
   }
 
   read(match: Readonly<MatchState>, events: readonly MatchEvent[]): HudView {
+    this.story.read(match, events);
     const local = match.players.find(({ id }) => id === this.localPlayerId);
     const localSide = local?.side ?? 'robots';
     for (const event of events) {
@@ -131,7 +137,6 @@ export class MatchView {
     }
     const coreUnderAttack = !match.winner && match.tick - this.lastHit < ALERT_TIME * TICKS_PER_SECOND;
     const isTeammate = ({ id, side }: PlayerState) => side === localSide && id !== this.localPlayerId;
-    const played = Math.floor(match.tick / TICKS_PER_SECOND);
     const { land, beat } = match;
     const frontX = borderX(land.border);
     const sideView = (side: Side): SideView => ({
@@ -144,7 +149,6 @@ export class MatchView {
       sides: { robots: sideView('robots'), nature: sideView('nature') },
       clock: Math.max(0, Math.ceil((match.endsAtTick - match.tick) / TICKS_PER_SECOND)),
       isCountdown: true,
-      played,
       frontX,
       pushX: frontX + land.capture * LAND.stripWidth,
       stripEdges: STRIP_EDGES,
@@ -158,6 +162,7 @@ export class MatchView {
       coreUnderAttack,
       notice: this.notice(match, localSide, coreUnderAttack, local?.gold ?? 0),
       winner: match.winner,
+      story: match.winner && (this.told ??= this.story.tell(match)),
       harder: this.harder,
     };
   }
@@ -171,12 +176,12 @@ export class MatchView {
       ? {
           kind: 'loss',
           text: `Your shield broke, ${shieldsLeft} left`,
-          detail: `Its blast cleared the attackers.${gold ? ` You get ${gold} gold to rebuild` : ' Rebuild now'}`,
+          detail: `Its blast cleared the attackers near your core.${gold ? ` You get ${gold} gold to rebuild` : ' Rebuild now'}`,
         }
       : {
           kind: 'gain',
           text: `Enemy shield broken, ${shieldsLeft} left`,
-          detail: 'Its blast cleared your front line. Push again',
+          detail: 'You keep the land outside its blast. Push again',
         };
     this.shieldNotice = { notice, until: tick + SHIELD_TIME * TICKS_PER_SECOND };
     // The new shield is safe at first, so the old warning is over.

@@ -7,11 +7,15 @@ blades sweep back from it, so from above it is an arrow that points where it run
 body between them stays dark and bare, which keeps ten of them apart in a crowd.
 """
 
+import os
 import sys
 
 import numpy as np
 
-from nature_kit import PLUM, Creature, leg_bones, limb, scythe, tube, turned
+from nature_kit import PLUM, Creature, leg_bones, limb, mask, scythe, tube, turned
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "nature-motion"))
+import rig  # noqa: E402
 
 GLB = "src/modules/units-nature/content/nature-runner/nature-runner.glb"
 
@@ -24,13 +28,6 @@ LEGS = {
     1: [(-0.18, 0.18, 1.06), (0.32, 0.38, 0.86), (-0.02, 0.42, 0.42), (0.24, 0.44, 0.09)],
     -1: [(-0.24, -0.18, 1.04), (0.0, -0.40, 0.72), (-0.60, -0.42, 0.44), (-0.50, -0.44, 0.09)],
 }
-
-
-def mask(t):
-    """Outline of the face: a broad brow with a hard corner, then a narrow snout."""
-    if t < 0.26:
-        return 0.55 + 0.45 * t / 0.26
-    return 0.02 + 0.98 * (1 - (t - 0.26) / 0.74) ** 1.25
 
 
 def bones(head):
@@ -91,4 +88,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build().save(GLB, *([sys.argv[1], "nature-runner"] if len(sys.argv) > 1 else []))
+    runner = build()
+    rig.animate(runner.objects[1], runner.name)
+    runner.save(GLB, *([sys.argv[1], "nature-runner"] if len(sys.argv) > 1 else []))

@@ -1,5 +1,6 @@
 import { lobbyRules } from '@contracts';
 import type { Difficulty } from '@contracts';
+import { createBorderChart } from './border-chart';
 import { fromHtml, part, setText } from './dom';
 import { GOLD, SIGIL } from './icons';
 import { formatTime } from './match-view';
@@ -72,14 +73,22 @@ export function createNotice(): Panel {
   };
 }
 
-/** Across the middle once the match is over, with what to do next. */
+const FACTS = [['goldSpent', 'Gold spent'], ['goldLeft', 'Gold unspent'], ['unitsLost', 'Units lost']] as const;
+
+/** Across the middle once the match is over: who won, why, and what to do next. */
 export function createResult(playAgain: (difficulty?: Difficulty) => void, leave: () => void): Panel {
   const element = fromHtml(`
     <section class="result" role="status" hidden>
-      <span class="sigil" data-part="sigil"></span>
-      <h1 data-part="title"></h1>
-      <p data-part="reason"></p>
-      <div>
+      <header><span class="sigil" data-part="sigil"></span><h1 data-part="title"></h1></header>
+      <p data-part="ending"></p>
+      <p class="reason" data-part="reason"></p>
+      <div class="story" data-part="story">
+        <table>
+          <thead><tr><td></td><th data-part="you"></th><th data-part="them"></th></tr></thead>
+          <tbody>${FACTS.map(([id, name]) => `<tr><th>${name}</th><td data-part="you-${id}"></td><td data-part="them-${id}"></td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+      <div class="next">
         <button data-part="again">Play again</button>
         <button data-part="harder" class="plain"></button>
         <button data-part="leave" class="plain">Back to lobby</button>
@@ -88,10 +97,13 @@ export function createResult(playAgain: (difficulty?: Difficulty) => void, leave
   part(element, 'again').onclick = () => playAgain();
   const step = part(element, 'harder');
   part(element, 'leave').onclick = leave;
+  const chart = createBorderChart();
+  part(element, 'story').append(chart.element);
+  const enemyOf = { robots: 'nature', nature: 'robots' } as const;
   let shown: HudView['winner'] = null;
   return {
     element,
-    update({ winner, localSide, played, clock, sides, harder }) {
+    update({ winner, localSide, clock, sides, harder, story }) {
       if (winner === shown) return;
       shown = winner;
       element.hidden = !winner;
@@ -102,24 +114,34 @@ export function createResult(playAgain: (difficulty?: Difficulty) => void, leave
         setText(step, `Try ${lobbyRules.DIFFICULTIES[harder]}`);
         step.onclick = () => playAgain(harder);
       }
+      setText(part(element, 'reason'), story?.reason ?? '');
+      part(element, 'story').hidden = !story;
+      if (story) {
+        chart.draw(story, localSide);
+        for (const [column, side, name] of [['you', localSide, 'You'], ['them', enemyOf[localSide], 'Enemy']] as const) {
+          const head = part(element, column);
+          head.innerHTML = `<span class="sigil" data-side="${side}">${SIGIL[side]}</span>${sides[side].names.length > 1 && column === 'you' ? 'Your team' : name}`;
+          for (const [id] of FACTS) setText(part(element, `${column}-${id}`), number.format(story.facts[side][id]));
+        }
+      }
       const sigil = part(element, 'sigil');
       sigil.hidden = winner === 'draw';
       if (winner === 'draw') {
         setText(part(element, 'title'), 'Draw');
-        setText(part(element, 'reason'), 'Neither side came out ahead');
+        setText(part(element, 'ending'), 'Neither side came out ahead');
         return;
       }
       sigil.dataset.side = winner;
       sigil.innerHTML = SIGIL[winner];
       setText(part(element, 'title'), winner === localSide ? 'Victory' : 'Defeat');
       const [loser, name] = winner === 'robots' ? (['nature', 'nature'] as const) : (['robots', 'robot'] as const);
-      const reason =
+      const ending =
         sides[loser].shields === 0
-          ? `The ${name} core fell at ${formatTime(played)}`
+          ? `The ${name} core fell with ${formatTime(clock)} left`
           : clock > 0
-            ? `The ${name} side gave up at ${formatTime(played)}`
+            ? `The ${name} side gave up with ${formatTime(clock)} left`
             : `${winner === 'robots' ? 'Robots' : 'Nature'} had more shields or land when time ran out`;
-      setText(part(element, 'reason'), reason);
+      setText(part(element, 'ending'), ending);
     },
   };
 }

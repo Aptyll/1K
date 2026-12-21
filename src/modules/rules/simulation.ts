@@ -17,6 +17,9 @@ import type { BotStyle } from './tuning';
 const toTicks = (seconds: number): number => Math.round(seconds * TICKS_PER_SECOND);
 const isPoint = (x: unknown, z: unknown): boolean => Number.isFinite(x) && Number.isFinite(z);
 
+/** Armies walk in from the far side, so more than half aim for the near half of the lane. That fills its whole width. */
+const pickLaneZ = (roll: number) => (1 - 2 * roll * Math.sqrt(roll)) * (FIELD.laneHalfWidth - 1);
+
 /** `botStyles` replaces a bot's difficulty by player id, for balance tests. */
 export function createSimulation(setup: MatchSetup, botStyles: Record<string, BotStyle> = {}): Simulation {
   const random = createRandom(setup.seed);
@@ -191,7 +194,7 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
         order: 'march', goal: building.rally && { ...building.rally },
       };
       fighters.push({
-        unit, stats, power: building.strength, laneZ: (random() * 2 - 1) * (FIELD.laneHalfWidth - 1),
+        unit, stats, power: building.strength, laneZ: pickLaneZ(random()),
         wait: random() * 0.3, lastFight: -1000, lastInRange: -1000, inLane: false, target: null,
       });
       state.units.push(unit);
