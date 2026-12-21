@@ -160,7 +160,8 @@ export type MatchEvent =
   | { type: 'building-hit'; building: Readonly<BuildingState>; damage: number }
   | { type: 'base-attacked'; side: Side; toX: number; toZ: number; splash: number }
   | { type: 'base-hit'; side: Side; damage: number }
-  | { type: 'shield-broken'; side: Side; shieldsLeft: number; blastRadius: number }
+  /** `gold` is what each defender gets to rebuild. */
+  | { type: 'shield-broken'; side: Side; shieldsLeft: number; blastRadius: number; gold?: number }
   | { type: 'strip-taken'; strip: number; side: Side }
   | { type: 'match-won'; side: Side | 'draw'; reason: 'core' | 'time' | 'surrender' };
 

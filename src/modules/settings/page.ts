@@ -1,7 +1,8 @@
 import type { Settings, SettingsStore } from '@contracts';
 
+/** Each pair differs in lightness as well as hue, for colourblind players. */
 export const MARKERS: Record<Settings['interface']['markerColors'], readonly [own: string, enemy: string]> = {
-  'green-red': ['#5fe07a', '#ff5a4d'],
+  'green-red': ['#74f08c', '#e8402f'],
   'blue-orange': ['#5ab4ff', '#ff9a2e'],
   'white-magenta': ['#ffffff', '#ff4fd0'],
 };
