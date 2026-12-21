@@ -119,6 +119,8 @@ export const TUNING = {
     normal: { harvesters: 4, forward: 0.5, counter: 0.4, mistakes: 0.95, gatherBeats: 0 },
     hard: { harvesters: 9, forward: 0.5, counter: 0.9, mistakes: 0, gatherBeats: 0 },
   } as Record<Difficulty, BotStyle>,
+  /** Plays when nobody chose a difficulty: in demos, and for a person who dropped out. */
+  standIn: { harvesters: 4, forward: 0.5, counter: 0.4, mistakes: 0.4, gatherBeats: 0 } as BotStyle,
 };
 
 export interface BotStyle {

@@ -41,7 +41,7 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
     else if (control === 'bot' && !bots.has(playerId)) {
       const seat = setup.players.findIndex(({ id }) => id === playerId);
       const player = setup.players[seat]!;
-      const style = botStyles[playerId] ?? TUNING.bots[player.difficulty ?? 'normal'];
+      const style = botStyles[playerId] ?? (player.difficulty ? TUNING.bots[player.difficulty] : TUNING.standIn);
       bots.set(playerId, createBot(player, style, createRandom(setup.seed * 31 + seat)));
     }
   }

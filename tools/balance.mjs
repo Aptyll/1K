@@ -35,7 +35,7 @@ merge(TUNING, JSON.parse(overrides));
 
 const { easy, normal, hard } = TUNING.bots;
 /** Plays without long pauses, so that a match tests the rules and not the player. */
-const steady = { ...normal, mistakes: 0.4 };
+const steady = TUNING.standIn;
 const rows = [
   ...[1, 2, 3, 4].map((i) => [`steady v steady ${i}`, steady, steady]),
   ...[1, 2, 3, 4].map((i) => [`hard v hard ${i}`, hard, hard]),
