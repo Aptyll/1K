@@ -2,7 +2,7 @@
 
 Owner: thread "Design in-match HUD"
 
-What a player reads during a match. It takes the mouse only on the minimap and the end screen, and no keys.
+What a player reads during a match. It takes the mouse only on the minimap, the fight marker and the end screen, and no keys.
 
 | Where | What |
 | --- | --- |
@@ -11,6 +11,7 @@ What a player reads during a match. It takes the mouse only on the minimap and t
 | Middle | The result, with "Play again" and "Back to lobby", once the match is over |
 | Top right | Your gold and income |
 | Top left | Teammates and their gold, only when you have some |
+| Left or right edge | "Fighting", when a fight is out of view. A click moves the camera there |
 | Bottom left | Minimap. Left click or drag moves the camera, right click orders the selected units |
 | Bottom centre and right | Left free for `src/modules/build-panel/` |
 

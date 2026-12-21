@@ -116,6 +116,8 @@
   & .cornered { flex: none; color: var(--hud-robots-accent); }
   & .core[data-side='nature'] .cornered { color: var(--hud-nature-accent); }
   & .cornered:empty { display: none; }
+  /* There is no room for both, and a name cut to one letter tells nobody anything. */
+  & .names:has(+ .cornered:not(:empty)) { display: none; }
   & .core.low strong { color: var(--hud-danger); }
   & .core.hit .ring { animation: hud-hit 0.8s ease-out infinite; }
 
@@ -188,6 +190,29 @@
   & .notice[data-kind='danger'] { color: var(--hud-danger); }
   & .notice:empty { visibility: hidden; }
 
+  /* At the height of the lane. */
+  & .fight {
+    position: absolute;
+    top: 46%;
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--hud-u));
+    height: calc(52 * var(--hud-u));
+    padding: 0 calc(18 * var(--hud-u)) 0 calc(12 * var(--hud-u));
+    border: 0;
+    background: var(--hud-plate);
+    color: var(--hud-text);
+    font: inherit;
+    font-size: calc(20 * var(--hud-u));
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  & .fight svg { width: calc(26 * var(--hud-u)); height: calc(26 * var(--hud-u)); fill: var(--hud-danger); animation: hud-point 0.9s ease-in-out infinite alternate; }
+  & .fight[data-to='left'] { left: 0; }
+  & .fight[data-to='right'] { right: 0; flex-direction: row-reverse; padding: 0 calc(12 * var(--hud-u)) 0 calc(18 * var(--hud-u)); }
+  & .fight[data-to='right'] svg { scale: -1 1; }
+  & .fight:hover { filter: brightness(1.3); }
+
   & .result {
     position: absolute;
     top: 24%;
@@ -227,7 +252,12 @@
 
   &[data-hide-clock] time { visibility: hidden; }
   [data-reduce-motion] & .core.hit .ring { animation: none; }
+  [data-reduce-motion] & .fight svg { animation: none; }
   [data-reduce-motion] & .core .lost { transition: none; }
+}
+
+@keyframes hud-point {
+  to { translate: calc(-4 * var(--hud-u)); }
 }
 
 @keyframes hud-hit {
