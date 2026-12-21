@@ -49,7 +49,7 @@ const SIDES = [
   { side: 'nature', shell: '#35B07A', forward: -1 },
 ];
 /** The darkest and lightest slabs of the one stone road that both sides fight on. */
-const ROAD = ['#4B4A49', '#52504E'];
+const ROAD = ['#474C54', '#4D525B'];
 /** The art guide's benchmark calls anything closer to the ground than this WEAK. */
 const CLEAR_DIFFERENCE = 15;
 /** Below this, a dark part such as a leg turns to flat black and loses its shape. */
