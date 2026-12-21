@@ -49,13 +49,13 @@ export default {
     }
     matchStarted();
 
-    /** Teaches a newcomer how to place and give orders, and then stays quiet. The HUD tells them to build at all. */
+    /** Teaches a newcomer their first moves, and then stays quiet. */
     function hint(built: number): string {
       if (built >= BUILDINGS_TO_LEARN) return '';
       if (controls.mode.type === 'place') return 'Left click a marked plot to build. Right click cancels';
       if (controls.mode.type !== 'select') return 'Left click where to go. Right click cancels';
       if (controls.buildMenuOpen) return 'Press the letter of a building';
-      return '';
+      return built ? '' : 'Pick a building, then a plot on your land. It sends units every wave';
     }
 
     return {
