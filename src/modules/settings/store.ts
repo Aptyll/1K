@@ -54,22 +54,23 @@ export function repair(saved: unknown): Settings {
   return result as unknown as Settings;
 }
 
-function load(storage: Storage): Settings {
+function load(storage: () => Storage): Settings {
   try {
-    return repair(JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null'));
+    return repair(JSON.parse(storage().getItem(STORAGE_KEY) ?? 'null'));
   } catch {
     return repair(null);
   }
 }
 
-export function createStore(storage: Storage): SettingsStore {
+/** `storage` is a function, because merely asking a browser for a storage that it blocks throws an error. */
+export function createStore(storage: () => Storage): SettingsStore {
   let current = load(storage);
   const listeners = new Set<(settings: Settings) => void>();
 
   function update(section: SettingsSection, values: object): void {
     current = { ...current, [section]: values };
     try {
-      storage.setItem(STORAGE_KEY, JSON.stringify(current));
+      storage().setItem(STORAGE_KEY, JSON.stringify(current));
     } catch (error) {
       // A full or blocked storage must not stop the change from working now.
       console.warn('Settings could not be saved', error);
