@@ -23,6 +23,8 @@ export interface Setting {
   units?: readonly Placed[];
   buildings?: readonly BuildingState[];
   extras?: readonly DrawItem[];
+  /** How many strips robots hold. Without it, half of them. */
+  border?: number;
 }
 export interface Box {
   left: number;
@@ -115,6 +117,15 @@ export class Stage {
     this.game.scene.addStatic(items);
   }
 
+  draw(item: DrawItem): void {
+    this.drawn.push(item);
+  }
+
+  /** Adds something that a match would draw. */
+  addInstance(instance: ModuleInstance): void {
+    this.instances.push(instance);
+  }
+
   /** Where a point in the world lands in the picture. */
   toPixel(x: number, y: number, z: number): [number, number] {
     const { eye, target, fovY } = this.view;
@@ -131,7 +142,7 @@ export class Stage {
   }
 
   /** What the modules would draw for this setting. */
-  private items({ units = [], buildings = [], extras = [] }: Setting): DrawItem[] {
+  private items({ units = [], buildings = [], extras = [], border }: Setting): DrawItem[] {
     const roles = new Map(this.buildOptions.map(({ spawns, role }) => [spawns, role]));
     const states = units.map(({ visual, side, x, z, turned = 0 }, index): UnitState => {
       const angle = (turned * Math.PI) / 180;
@@ -142,10 +153,12 @@ export class Stage {
       };
       return state as UnitState;
     });
+    const { state } = this.game.simulation;
+    const land = border === undefined ? state.land : { ...state.land, border };
     const frame: Frame = {
       time: 1,
       dt: 0,
-      match: { ...this.game.simulation.state, units: states, buildings: [...buildings] },
+      match: { ...state, land, units: states, buildings: [...buildings] },
       units: states.map((state) => ({ state, x: state.x, z: state.z })),
       events: [],
     };

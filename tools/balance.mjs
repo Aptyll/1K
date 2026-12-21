@@ -34,8 +34,10 @@ const merge = (into, from) => {
 merge(TUNING, JSON.parse(overrides));
 
 const { easy, normal, hard } = TUNING.bots;
+/** Plays without long pauses, so that a match tests the rules and not the player. */
+const steady = TUNING.standIn;
 const rows = [
-  ...[1, 2, 3, 4].map((i) => [`normal v normal ${i}`, normal, normal]),
+  ...[1, 2, 3, 4].map((i) => [`steady v steady ${i}`, steady, steady]),
   ...[1, 2, 3, 4].map((i) => [`hard v hard ${i}`, hard, hard]),
   ['hard robots v normal', hard, normal], ['normal v hard nature', normal, hard],
   ['normal robots v easy', normal, easy], ['easy v normal nature', easy, normal],
@@ -46,7 +48,7 @@ const variants = {
   ...Object.fromEntries(UNIT_ROLES.map((only) => [`only ${only}`, { only }])),
 };
 for (const [name, change] of Object.entries(variants)) {
-  rows.push([`${name}: robots`, { ...normal, ...change }, normal], [`${name}: nature`, normal, { ...normal, ...change }]);
+  rows.push([`${name}: robots`, { ...steady, ...change }, steady], [`${name}: nature`, steady, { ...steady, ...change }]);
 }
 
 function playRow(index) {

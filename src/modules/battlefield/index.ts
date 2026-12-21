@@ -9,7 +9,7 @@ const POST_Z = FIELD.laneHalfWidth + 0.95;
 export default {
   id: 'battlefield',
   start({ scene }) {
-    scene.addStatic(['field-ground', 'field-gorge'].map((visual) => ({ visual, position: [0, 0, 0] })));
+    scene.addStatic([{ visual: 'field-gorge', position: [0, 0, 0] }]);
     let x: number | undefined;
     return {
       matchStarted() {

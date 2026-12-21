@@ -125,7 +125,7 @@ def fold(u, v):
     return 0.24 * math.sin(u * math.tau * 0.8) * (0.8 - v) - 0.1 * (0.5 - v) ** 2
 
 
-def cloth(outline, centre, size, tilt, front, thick, color):
+def cloth(outline, centre, size, tilt, front, thick, color, out):
     """A thick piece of cloth facing the camera, leaning back by `tilt` so that it shows from above."""
     mesh = bmesh.new()
     face = mesh.faces.new([mesh.verts.new((u, 0, v)) for u, v in outline])
@@ -142,7 +142,7 @@ def cloth(outline, centre, size, tilt, front, thick, color):
         depth = front + side * thick + fold(u, v)
         vertex.co = (
             centre[0] + u * size[0],
-            depth * math.cos(tilt) + v * size[1] * math.sin(tilt),
+            depth * math.cos(tilt) + v * size[1] * math.sin(tilt) - out,
             centre[1] + v * size[1] * math.cos(tilt) - depth * math.sin(tilt),
         )
     bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
@@ -174,11 +174,12 @@ def leaf(scale=1.0):
     return [(middle[0] + (u - middle[0]) * scale, v * scale) for u, v in points]
 
 
-def banners(centre_z, size, tilt, gap):
+def banners(centre_z, size, tilt, gap, out=0.0):
+    """`out` hangs them that far towards the camera."""
     for flat, thick, front, color in ((SHIELD, 0.14, -0.07, ORANGE), (CHEVRON, 0.1, -0.13, PEARL)):
-        cloth(flat, (-gap, centre_z), size, tilt, front, thick, color)
+        cloth(flat, (-gap, centre_z), size, tilt, front, thick, color, out)
     for flat, thick, front, color in ((leaf(), 0.14, -0.07, JADE), (leaf(0.55), 0.1, -0.13, TIP)):
-        cloth(flat, (gap, centre_z), (size[0] * 1.25, size[1] * 1.08), tilt, front, thick, color)
+        cloth(flat, (gap, centre_z), (size[0] * 1.25, size[1] * 1.08), tilt, front, thick, color, out)
 
 
 def halfstone(height):
@@ -207,9 +208,9 @@ def post_far():
 
 
 def post_near():
-    """Under 1.2 m, so it never hides the fight behind it."""
-    halfstone(0.72)
-    banners(0.78, (1.0, 1.1), 0.95, 0.08)
+    """Low, so it never hides the fight behind it. The cloth hangs clear of the stone and of the bridge's parapet."""
+    halfstone(0.62)
+    banners(1.05, (1.0, 1.1), 1.1, 0.08, 0.35)
 
 
 def build(name, make):

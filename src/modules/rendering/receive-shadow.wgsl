@@ -12,6 +12,8 @@ fn sunlight(world: vec3f, normal: vec3f) -> f32 {
   let slant = 1.0 - saturate(facing);
   let lifted = world + normal * frame.shadowTexel * (1.0 + 2.0 * slant);
   let at = frame.shadowMatrix * vec4f(lifted, 1.0);
+  // The map ends at the lowest ground. What lies deeper is still shaded by what stands above it.
+  let depth = min(at.z, 1.0);
   let size = vec2f(textureDimensions(shadowMap));
   let position = (at.xy * vec2f(0.5, -0.5) + 0.5) * size;
 
@@ -26,7 +28,7 @@ fn sunlight(world: vec3f, normal: vec3f) -> f32 {
   for (var j = 0; j < 3; j++) {
     for (var i = 0; i < 3; i++) {
       let uv = (base - 0.5 + vec2f(u[i], v[j])) / size;
-      sum += weights[0][i] * weights[1][j] * textureSampleCompareLevel(shadowMap, shadowSampler, uv, at.z);
+      sum += weights[0][i] * weights[1][j] * textureSampleCompareLevel(shadowMap, shadowSampler, uv, depth);
     }
   }
   // Fades out towards the edge of the map instead of ending in a line.
