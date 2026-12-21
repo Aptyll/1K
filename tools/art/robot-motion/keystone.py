@@ -29,8 +29,10 @@ CLIPS = {
 
 # Gate and right arm in the ready stance. The gate faces the enemy but is turned
 # a little towards the camera, so its painted face shows in the game view.
-GATE = dict(gx=0.92, gy=0.40, gz=1.10, gyaw=-0.50, gpitch=-0.06, groll=0.0)
-ARM = dict(ks=-0.42, kout=0.16, kaim=-0.10, kyaw=0.0)
+# Carried well clear of the body: the gap between gate, body and fist is what
+# keeps the outline open from above.
+GATE = dict(gx=1.06, gy=0.56, gz=1.10, gyaw=-0.50, gpitch=-0.06, groll=0.0)
+ARM = dict(ks=-0.42, kout=0.42, kaim=-0.10, kyaw=-0.18)
 
 
 def _stance(c, wide=1.45, low=-0.05):
@@ -43,7 +45,8 @@ def _stance(c, wide=1.45, low=-0.05):
 
 def _attack(t):
     c = _stance(m.sample("attack", t))
-    c["ram"] = c["ram"] * RAM / 0.46 if c["ram"] > 0 else c["ram"] * 0.35
+    c["ram"] = c["ram"] * RAM / 0.46 if c["ram"] > 0 else c["ram"] * 0.15
+    c["cyaw"] = max(c["cyaw"], c["cyaw"] * 0.72)  # turned further, the big shoulder would hide the fist
     c.update(GATE, **ARM)
     add = lambda k, *keys: c.__setitem__(k, c[k] + track(t, *keys))
 
@@ -56,12 +59,13 @@ def _attack(t):
     add("gy", *load(-0.03, -0.09, -0.11), (0.51, 0.42, "in"), (0.64, 0.50, "out"), (1.18, 0, "settle"))
     add("gz", *load(-0.02, -0.03, -0.04), (0.52, 0.06, "in"), (0.66, 0.10, "out"), (0.92, -0.03, "fall"), (1.14, 0))
     add("groll", (0.42, 0), (0.56, 0.10, "out"), (0.74, -0.06), (1.10, 0))
-    # Right arm: cocks back in two clicks, then hips, chest, shoulder, fist.
-    add("ks", (0.02, 0), (0.16, -0.26, "out"), (0.20, -0.26), (0.31, -0.50, "out"), (0.43, -0.56), (0.505, 1.36, "in"), (0.60, 1.42),
+    # Right arm: cocks back and out in two clicks, so the fist loads in the open on
+    # the camera's side of the body. Then hips, chest, shoulder, fist.
+    add("ks", (0.02, 0), (0.16, -0.20, "out"), (0.20, -0.20), (0.31, -0.36, "out"), (0.43, -0.40), (0.505, 1.36, "in"), (0.60, 1.42),
         (0.76, 0.62, "out"), (1.17, 0, "settle"))
-    add("kout", (0, 0), (0.30, 0.10), (0.43, 0.10), (0.50, -0.06, "in"), (0.70, 0.04), (1.1, 0))
-    add("kaim", (0, 0), (0.30, 0.16), (0.43, 0.18), (0.50, 0.08, "in"), (0.60, 0.08), (0.73, 0.44, "out"), (0.82, 0.38), (1.00, -0.06), (1.18, 0))
-    add("kyaw", (0, 0), (0.30, -0.16), (0.42, -0.18), (0.50, 0.10, "in"), (0.60, 0.12), (1.10, 0))
+    add("kout", (0, 0), (0.14, 0.34, "out"), (0.18, 0.34), (0.30, 0.70, "out"), (0.42, 0.78), (0.50, -0.32, "in"), (0.60, -0.32), (0.80, 0.04), (1.1, 0))
+    add("kaim", (0, 0), (0.14, -0.24, "out"), (0.18, -0.24), (0.30, -0.54, "out"), (0.41, -0.58), (0.50, 0.08, "in"), (0.60, 0.08), (0.73, 0.44, "out"), (0.82, 0.38), (1.00, -0.06), (1.18, 0))
+    add("kyaw", (0, 0), (0.14, -0.42, "out"), (0.18, -0.42), (0.30, -0.78, "out"), (0.41, -0.86), (0.50, 0.28, "in"), (0.60, 0.30), (1.10, 0))
     return c
 
 
@@ -81,17 +85,17 @@ def _march(t):
     c.update(GATE, **ARM)
     # The gate is dead weight: it sinks after each stamp and sways a beat late.
     sink = track(half, (0, -0.030), (0.10, -0.020), (0.34, -0.085), (0.62, 0.000), (1, -0.030))
-    c["gz"] = 1.18 + sink
-    c["gx"] = 0.86 + 0.045 * math.cos(w - 1.0)
-    c["gy"] = 0.46 + 0.050 * math.sin(w - 0.3)
+    c["gz"] = 1.18 + 1.5 * sink
+    c["gx"] = 1.05 + 0.055 * math.cos(w - 1.0)
+    c["gy"] = 0.60 + 0.050 * math.sin(w - 0.3)
     c["gyaw"] = -0.46 + 0.10 * math.cos(w - 1.0)
     c["gpitch"] = -0.10 + track(half, (0, 0), (0.30, 0.055), (0.70, -0.02), (1, 0))
     c["groll"] = 0.045 * math.sin(w - 0.7)
     # The ram arm swings from the shoulder, fist trailing the elbow.
     c["ks"] = -0.06 + 0.46 * math.cos(w - 0.55)
-    c["kout"] = 0.13
+    c["kout"] = 0.50 + 0.06 * math.cos(2 * w - 0.9)
     c["kaim"] = -0.90 + 0.30 * math.cos(w - 1.05) - track(half, (0, 0), (0.30, 0.07), (1, 0))
-    c["kyaw"] = 0.05 * math.cos(w - 0.8)
+    c["kyaw"] = -0.22 + 0.05 * math.cos(w - 0.8)
     return c
 
 

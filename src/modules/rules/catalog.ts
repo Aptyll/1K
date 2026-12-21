@@ -9,7 +9,7 @@ const DESCRIPTIONS: Record<Role, string> = {
   runner: 'A fast, cheap crowd.',
   shooter: 'Hits several enemies from behind.',
   giant: 'Slow and huge. Breaks buildings.',
-  harvester: 'Earns gold every beat, and more the further it is from your core.',
+  harvester: 'Earns gold every wave, and more the further it is from your core.',
 };
 
 /** Such as robot-tank, and nature-tank-grove for the building that sends it. */

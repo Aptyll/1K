@@ -14,6 +14,7 @@
     "modules": "node tools/check-modules.mjs",
     "check": "npm run modules && npm run typecheck && npm run test && npm run build && npm run budgets",
     "screenshot": "node tools/screenshot.mjs",
+    "readability": "node tools/readability.mjs",
     "budgets": "node tools/check-budgets.mjs",
     "status": "node tools/project-status.mjs"
   },

@@ -57,11 +57,14 @@ export function createTeam(): Panel {
 
 /** Under the scoreboard: one warning or hint at a time. */
 export function createNotice(): Panel {
-  const element = fromHtml('<p class="notice" role="status"></p>');
+  const element = fromHtml('<p class="notice" role="status"><span data-part="text"></span><small data-part="detail"></small></p>');
+  const text = part(element, 'text');
+  const detail = part(element, 'detail');
   return {
     element,
     update({ notice }) {
-      setText(element, notice?.text ?? '');
+      setText(text, notice?.text ?? '');
+      setText(detail, notice?.detail ?? '');
       element.dataset.kind = notice?.kind ?? '';
     },
   };

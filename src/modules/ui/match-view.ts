@@ -11,6 +11,10 @@ const EXPLAIN_TIME = 7;
 const IDLE_WAVES = 2;
 /** The hint about unspent gold: how long it shows, the pause after it, in seconds, and how often in one match. */
 const GOLD_HINT = { shows: 6, pause: 45, times: 3 };
+/** How long a broken shield is explained, in seconds. */
+const SHIELD_TIME = 5;
+
+type ShieldBroken = Extract<MatchEvent, { type: 'shield-broken' }>;
 
 export interface Teammate {
   id: string;
@@ -29,10 +33,13 @@ export interface SideView {
   cornered: number;
 }
 
-/** One line under the scoreboard. */
+/** Under the scoreboard. */
 export interface Notice {
-  kind: 'danger' | 'hint';
+  /** A `loss` or `gain` is a turning point of the match, and shows larger. */
+  kind: 'danger' | 'hint' | 'loss' | 'gain';
   text: string;
+  /** A second, smaller line. */
+  detail?: string;
 }
 
 /**
@@ -78,6 +85,7 @@ export class MatchView {
   private lastBuilt = 0;
   private goldHintAt = -Infinity;
   private goldHints = 0;
+  private shieldNotice: { notice: Notice; until: number } | null = null;
   private readonly corneredSince: Partial<Record<Side, number>> = {};
 
   constructor(
@@ -98,6 +106,7 @@ export class MatchView {
     const localSide = local?.side ?? 'robots';
     for (const event of events) {
       if (event.type === 'base-hit' && event.side === localSide) this.lastHit = match.tick;
+      if (event.type === 'shield-broken' && event.shieldsLeft > 0) this.shieldBroke(event, localSide, match.tick);
       const built = event.type === 'building-placed' || event.type === 'building-upgraded';
       if (built && event.building.ownerId === this.localPlayerId) this.lastBuilt = match.tick;
     }
@@ -132,13 +141,41 @@ export class MatchView {
         .filter(isTeammate)
         .map(({ id, gold }) => ({ id, name: this.nameOf.get(id) ?? id, gold: Math.floor(gold) })),
       coreUnderAttack,
-      notice: coreUnderAttack ? { kind: 'danger', text: 'Your core is under attack' } : this.hint(match, localSide, local?.gold ?? 0),
+      notice: this.notice(match, localSide, coreUnderAttack, local?.gold ?? 0),
       winner: match.winner,
     };
   }
 
-  private hint({ tick, winner, beat }: Readonly<MatchState>, localSide: Side, gold: number): Notice | null {
-    if (winner || !this.wantsHints) return null;
+  /** The attackers vanish and the border jumps, so say why. */
+  private shieldBroke({ side, shieldsLeft, gold }: ShieldBroken, localSide: Side, tick: number): void {
+    const own = side === localSide;
+    // If both break at once, the player's own matters more.
+    if (!own && this.shieldNotice?.notice.kind === 'loss' && this.shieldNotice.until === tick + SHIELD_TIME * TICKS_PER_SECOND) return;
+    const notice: Notice = own
+      ? {
+          kind: 'loss',
+          text: `Your shield broke, ${shieldsLeft} left`,
+          detail: `Its blast cleared the attackers.${gold ? ` You get ${gold} gold to rebuild` : ' Rebuild now'}`,
+        }
+      : {
+          kind: 'gain',
+          text: `Enemy shield broken, ${shieldsLeft} left`,
+          detail: 'Its blast cleared your front line. Push again',
+        };
+    this.shieldNotice = { notice, until: tick + SHIELD_TIME * TICKS_PER_SECOND };
+    // The new shield is safe at first, so the old warning is over.
+    if (own) this.lastHit = -Infinity;
+  }
+
+  private notice(match: Readonly<MatchState>, localSide: Side, coreUnderAttack: boolean, gold: number): Notice | null {
+    if (match.winner) return null;
+    if (this.shieldNotice && match.tick < this.shieldNotice.until) return this.shieldNotice.notice;
+    if (coreUnderAttack) return { kind: 'danger', text: 'Your core is under attack' };
+    return this.hint(match, localSide, gold);
+  }
+
+  private hint({ tick, beat }: Readonly<MatchState>, localSide: Side, gold: number): Notice | null {
+    if (!this.wantsHints) return null;
     const explains = (side: Side) => tick - (this.corneredSince[side] ?? -Infinity) < EXPLAIN_TIME * TICKS_PER_SECOND;
     const enemySide = localSide === 'robots' ? 'nature' : 'robots';
     if (explains(localSide)) return { kind: 'hint', text: 'You are cornered, so your units hit harder' };

@@ -14,6 +14,9 @@ export const stripOwner = (state: MatchState, strip: number): Side => (strip < s
 export const depthOf = (plot: number, side: Side): number =>
   side === 'robots' ? plotStrip(plot) : LAND.strips - 1 - plotStrip(plot);
 
+/** On the strips that never change sides. */
+export const isHome = (plot: number, side: Side): boolean => depthOf(plot, side) < LAND.homeStrips;
+
 /** Unit-building plots that touch this one. */
 export function neighboursOf(plot: number): number[] {
   if (isHarvesterPlot(plot)) return [];
@@ -53,6 +56,7 @@ export function previewPlot(state: MatchState, player: PlayerState, role: Role, 
     problem,
     fits,
     linksTo,
+    shielded: isHome(plot, side),
     strength: 1 + linksTo.length * TUNING.linkBonus,
     pay: role === 'harvester' ? harvesterPay(plot, side) : 0,
   };

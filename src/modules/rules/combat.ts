@@ -16,6 +16,8 @@ export interface Fighter {
   /** Seconds until it may attack. */
   wait: number;
   lastFight: number;
+  /** The last tick it had something to attack in range. */
+  lastInRange: number;
   target: Fighter | null;
 }
 
@@ -99,7 +101,7 @@ export class Combat {
       if (distance(unit, enemy.unit) <= reach) {
         this.face(unit, enemy.unit);
         unit.action = 'attack';
-        if (f.wait <= 0) this.attackUnit(f, enemy);
+        if (this.ready(f)) this.attackUnit(f, enemy);
         return null;
       }
       if (!post || distance(enemy.unit, post) < TUNING.leash) return enemy.unit;
@@ -109,7 +111,7 @@ export class Combat {
       if (distance(unit, solid) <= stats.range + stats.radius + solid.radius) {
         this.face(unit, solid);
         unit.action = 'attack';
-        if (f.wait <= 0) this.attackSolid(f, solid);
+        if (this.ready(f)) this.attackSolid(f, solid);
         return null;
       }
       if (unit.order === 'march') return solid;
@@ -133,7 +135,7 @@ export class Combat {
     if (distance(unit, unit.goal) > stats.range + stats.radius + (enemy ? enemy.stats.radius : BUILDING_RADIUS)) return unit.goal;
     this.face(unit, unit.goal);
     unit.action = 'attack';
-    if (f.wait > 0) return null;
+    if (!this.ready(f)) return null;
     if (enemy) this.attackUnit(f, enemy);
     else this.attackSolid(f, { x, z, radius: BUILDING_RADIUS, building: building! });
     return null;
@@ -163,7 +165,7 @@ export class Combat {
     let found: Solid | null = null;
     let best = Infinity;
     for (const building of this.state.buildings) {
-      if (building.side === unit.side || building.hp <= 0) continue;
+      if (building.side === unit.side || building.shielded || building.hp <= 0) continue;
       const at = plotPosition(building.plot);
       const d = distance(unit, at);
       if (Math.abs(at.x - unit.x) <= reach && d < best) {
@@ -176,8 +178,17 @@ export class Combat {
     return found;
   }
 
-  private hurt(target: Fighter, damage: number): void {
-    target.unit.hp -= Math.max(damage * TUNING.minDamageShare, damage - target.stats.armor);
+  /** In range of a target. The first blow of a fight takes a moment, so that it can be seen coming. */
+  private ready(f: Fighter): boolean {
+    const { tick } = this.state;
+    if (tick - f.lastInRange > TICKS_PER_SECOND / 2) f.wait = Math.max(f.wait, TUNING.windupSeconds);
+    f.lastInRange = tick;
+    return f.wait <= 0;
+  }
+
+  private hurt(target: Fighter, damage: number, shot = false): void {
+    const armor = target.stats.armor + (shot ? target.stats.shotArmor ?? 0 : 0);
+    target.unit.hp -= Math.max(damage * TUNING.minDamageShare, damage - armor);
     target.lastFight = this.state.tick;
   }
 
@@ -186,12 +197,13 @@ export class Combat {
     const damage = stats.damage * f.power * this.state.cornered[unit.side];
     f.wait = stats.cooldown;
     f.lastFight = this.state.tick;
-    this.hurt(enemy, damage);
+    const shot = stats.range > 3;
+    this.hurt(enemy, damage, shot);
     const splash = stats.splash ?? 0;
     if (splash > 0) {
       this.near(enemy.unit.x, splash, (other) => {
         const hit = other !== enemy && other.unit.side !== unit.side && other.unit.hp > 0;
-        if (hit && distance(enemy.unit, other.unit) <= splash) this.hurt(other, damage);
+        if (hit && distance(enemy.unit, other.unit) <= splash) this.hurt(other, damage, shot);
       });
     }
     const chain: Fighter[] = [enemy];
@@ -199,7 +211,7 @@ export class Combat {
       const next = this.nextInChain(unit.side, chain);
       if (!next) break;
       power *= TUNING.chainFalloff;
-      this.hurt(next, power);
+      this.hurt(next, power, shot);
       chain.push(next);
     }
     this.emit({
@@ -330,7 +342,7 @@ export class Combat {
 export function capturingSide(state: MatchState): Side | null {
   const able = SIDES.filter((side) => {
     const strip = side === 'robots' ? state.land.border : state.land.border - 1;
-    if (strip < 0 || strip >= LAND.strips) return false;
+    if (strip < LAND.homeStrips || strip >= LAND.strips - LAND.homeStrips) return false;
     if (state.buildings.some((b) => b.side !== side && Math.floor(b.plot / LAND.plotsPerStrip) === strip)) return false;
     const forward = forwardOf(side);
     const edge = borderX(state.land.border) * forward;
