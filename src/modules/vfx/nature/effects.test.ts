@@ -14,7 +14,7 @@ const make = (detail: number): Record<string, Effect> => ({
   scatter: scatter([0, 0, 0], 1, 1.6, 7),
   heal: heal(() => [0, 0, 0], 1, 7, detail),
   bud: bud([0, 0, 0], 1, 7, detail),
-  wilt: wilt({ visual: 'nature-grove' }, [0, 0, 0], 7, detail),
+  wilt: wilt(['nature-grove', 'nature-grove-2'], {}, [0, 0, 0], 7, detail),
   fall: fall([0, 0, 0], 1, 7, detail),
 });
 const [FULL, LEAST] = [make(1), make(0.35)];

@@ -87,7 +87,7 @@ export function createMenu(game: Game, layer: HTMLElement): Menu {
   const surrender = el('button', { type: 'button' }, 'Surrender');
   const leave = el('button', { type: 'button' }, 'Leave match');
   const exits = el('div', { className: 'exits' }, surrender, leave);
-  const live = el('p', { className: 'live' }, 'The match keeps going while this is open.');
+  const live = el('p', { className: 'live' }, '');
   const dialog = el(
     'dialog',
     { className: 'menu', tabIndex: -1 },
@@ -102,6 +102,7 @@ export function createMenu(game: Game, layer: HTMLElement): Menu {
 
   let current = 0;
   let resumeInput: (() => void) | null = null;
+  let resumeMatch: (() => void) | null = null;
 
   function show(index: number): void {
     keys.stop();
@@ -148,6 +149,9 @@ export function createMenu(game: Game, layer: HTMLElement): Menu {
     if (dialog.open) return;
     matchChanged();
     resumeInput = controls.suspend();
+    // As in other strategy games, it only pauses when nobody else has to wait.
+    resumeMatch = isPlaying() ? game.pause() : null;
+    live.textContent = resumeMatch ? 'The match is paused.' : 'The match keeps going while this is open.';
     show(current);
     dialog.showModal();
     audio.play('ui-open');
@@ -162,6 +166,8 @@ export function createMenu(game: Game, layer: HTMLElement): Menu {
     audio.play('ui-close');
     resumeInput?.();
     resumeInput = null;
+    resumeMatch?.();
+    resumeMatch = null;
     document.querySelector<HTMLElement>('canvas#game')?.focus({ preventScroll: true });
   }
 

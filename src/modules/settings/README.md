@@ -3,7 +3,8 @@
 Owner: thread "Build standard controls and Escape settings"
 
 Supplies the `settings` service, which keeps what the player chose and saves it on their computer, and
-the menu that Escape opens. The match never pauses while the menu is open. A button elsewhere opens it with
+the menu that Escape opens. The match pauses while the menu is open if you play
+alone against the computer, and goes on if other people play. A button elsewhere opens it with
 `game.controls.trigger('menu')`.
 
 - `store.ts` loads, repairs and saves. `page.ts` puts the CSS settings on the page.
