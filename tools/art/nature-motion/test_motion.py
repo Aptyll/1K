@@ -47,7 +47,7 @@ def check(name, skeleton):
     if name != "death" and end_gap > (0.001 if clip.loop else 0.25) * size:
         problems.append(f"it ends {end_gap:.3f} m away from where it starts")
     # Only the strike itself may turn a bone faster than this in one frame.
-    limit = 85 if name == "attack" else 45
+    limit = 85 if name == "attack" else clip.fastest
     for a, b in zip(frames, frames[1:]):
         for bone in bones:
             step = math.degrees((a[bone][1].transposed() @ b[bone][1]).to_quaternion().angle)
