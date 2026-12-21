@@ -1,0 +1,22 @@
+{
+  "failAtTimesTriangles": 1.5,
+  "failAtMegabytes": 5,
+  "clips": ["idle", "move", "attack", "hit", "death", "spawn"],
+  "loopingClips": ["idle", "move"],
+  "kinds": {
+    "unit": {
+      "triangles": [
+        { "upToMetres": 1.7, "most": 3000 },
+        { "upToMetres": 2.4, "most": 5000 },
+        { "upToMetres": 4, "most": 8000 },
+        { "upToMetres": 8, "most": 15000 }
+      ],
+      "megabytes": 1,
+      "texture": 1024,
+      "height": [0.4, 8]
+    },
+    "building": { "triangles": [{ "upToMetres": 20, "most": 15000 }], "megabytes": 2, "texture": 2048, "height": [1, 20] },
+    "prop": { "triangles": [{ "upToMetres": 60, "most": 15000 }], "megabytes": 2, "texture": 2048, "height": [0.02, 60] },
+    "effect": { "triangles": [{ "upToMetres": 60, "most": 3000 }], "megabytes": 1, "texture": 1024, "height": [0, 60] }
+  }
+}
