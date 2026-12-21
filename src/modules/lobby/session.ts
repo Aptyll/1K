@@ -30,3 +30,16 @@ export const createBackdropSession = (): MatchSession =>
     },
     'nobody',
   );
+
+/** What a newcomer plays before they have seen a menu: one against one, on the robots' side. */
+export const createFirstSession = ({ id, name }: { id: string; name: string }): MatchSession =>
+  createOfflineSession(
+    {
+      seed: newSeed(),
+      players: [
+        { id, name, side: 'robots', control: 'human' },
+        { id: 'computer-1', name: 'Computer', side: 'nature', control: 'bot' },
+      ],
+    },
+    id,
+  );
