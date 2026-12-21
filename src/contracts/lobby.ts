@@ -1,8 +1,9 @@
-import type { MatchSetup, Side } from '@contracts';
+import type { MatchSetup } from './match';
+import type { Side } from './world';
 
 /**
  * Who may sit, move, ready up, start or remove. No screen or network code, so the
- * same file runs on every player's machine. Each action returns the new lobby, or
+ * server and every player's machine use the same file. Each action returns the new lobby, or
  * an error to show the player.
  */
 export type Mode = 'team' | 'duel' | 'coop';
@@ -39,6 +40,14 @@ export const MODES: Record<Mode, { label: string; perSide: number; note: string 
   duel: { label: '1v1', perSide: 1, note: 'One against one' },
   coop: { label: 'Co-op', perSide: 2, note: 'You and a friend against the computer' },
 };
+
+const MAX_NAME = 16;
+
+/** Null if nothing readable is left. */
+export function cleanName(text: string): string | null {
+  const name = text.replace(/[\p{C}\s]+/gu, ' ').trim();
+  return [...name].slice(0, MAX_NAME).join('').trim() || null;
+}
 
 export const ACCESS: Record<Access, { label: string; note: string }> = {
   friends: { label: 'Friends can join', note: 'Friends can join from their list.' },

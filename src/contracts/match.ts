@@ -99,6 +99,11 @@ export interface CommandChannel {
    * null if they have not all arrived yet. The match waits while it is null.
    */
   poll(tick: number): readonly Command[] | null;
+  /**
+   * How many ticks from this one on have arrived. If many have, the match catches
+   * up, as after rejoining or leaving the tab. Without it, the match never hurries.
+   */
+  ready?(tick: number): number;
   close(): void;
 }
 
