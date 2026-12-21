@@ -51,8 +51,6 @@ export interface SideEffects {
   died(player: EffectPlayer, unit: Readonly<UnitState>): void;
   /** One of this side's buildings was destroyed, by units or by a core's blast. */
   buildingLost?(player: EffectPlayer, building: Readonly<BuildingState>): void;
-  /** A gleam on one of this side's buildings that the core's shield protects. Called every few seconds. */
-  protects?(player: EffectPlayer, building: Readonly<BuildingState>): void;
   spawned(player: EffectPlayer, unit: Readonly<UnitState>): void;
   /** A living unit gained `amount` health. Called at most once a second for each unit, with everything since the last call. */
   healed?(player: EffectPlayer, unit: Readonly<UnitState>, amount: number): void;

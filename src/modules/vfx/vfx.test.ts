@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { BuildingState, DrawItem, Scene, Sprite, UnitState } from '@contracts';
-import { EFFECTS, showEvent } from './index';
+import { showEvent } from './index';
 import { tossed } from './motion';
 import { createPlayer } from './player';
 
@@ -47,7 +47,6 @@ test.each(['robots', 'nature'] as const)('every %s effect draws only real number
   for (const shieldsLeft of [2, 1, 0]) showEvent(player, { type: 'shield-broken', side, shieldsLeft, blastRadius: 35 }, () => actor, () => 2);
   showEvent(player, { type: 'unit-spawned', unit: actor, buildingId: 1 }, () => actor, () => 2);
   showEvent(player, { type: 'unit-died', unit: actor }, () => actor, () => 2);
-  EFFECTS[side].protects?.(player, { type: 'b', side, plot: 3, level: 1 } as BuildingState);
   showEvent(player, { type: 'building-destroyed', building: { type: 'b', side, plot: 3, level: 1 } as BuildingState }, () => actor, () => 2);
   showEvent(player, { type: 'base-hit', side, damage: 5 }, () => actor, () => 2);
   for (let i = 0; i < 180; i++) player.frame(1 / 60, []);

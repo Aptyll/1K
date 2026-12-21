@@ -1,6 +1,6 @@
-import { FIELD, blastDelay, headingOf, plotPosition, sideSign } from '@contracts';
+import { FIELD, blastDelay, plotPosition, sideSign } from '@contracts';
 import type { BuildingState, DrawItem, GameModule, MatchEvent, Side, UnitState, Vec3 } from '@contracts';
-import { BODY, BUILDING, CORE_WEAPON, TOWER_WEAPON, WALL, WEAPON } from './heights';
+import { BODY, BUILDING, buildingHeading, CORE_WEAPON, TOWER_WEAPON, WALL, WEAPON } from './heights';
 import nature from './nature';
 import { add, distance, towards } from './motion';
 import { createPlayer } from './player';
@@ -14,8 +14,6 @@ export const EFFECTS: Record<Side, SideEffects> = { robots, nature };
 const HEAL_EVERY = 1;
 /** Seconds between flashes of a core's shield, however many units attack it. */
 const CORE_HIT_EVERY = 0.25;
-/** Seconds between gleams on a protected building. */
-const GLEAM_EVERY = 3.5;
 
 const coreOf = (side: Side): Core => ({ x: sideSign(side) * FIELD.baseX, z: 0, towardsEnemy: side === 'robots' ? 1 : -1 });
 
@@ -58,7 +56,7 @@ export function showEvent(player: EffectPlayer, event: MatchEvent, unitOf: (id: 
 /** Keeps a building standing until the wave reaches it, the way the bases module draws it. Units are kept by the animation module. */
 function holdBuilding(player: EffectPlayer, { side, plot, type, level }: Readonly<BuildingState>, seconds: number): void {
   const { x, z } = plotPosition(plot);
-  const item: DrawItem = { visual: type, position: [x, 0, z], heading: headingOf(-sideSign(side), 0), scale: 0.8 + level * 0.1 };
+  const item: DrawItem = { visual: type, position: [x, 0, z], heading: buildingHeading(side), scale: 0.8 + level * 0.1 };
   player.play({ life: seconds, draw: (_, { solid }) => solid(item) }, { priority: 'event' });
 }
 
@@ -96,11 +94,6 @@ export default {
           }
           if (delay > 0) player.after(delay, show);
           else show();
-        }
-        for (const building of match.buildings) {
-          // Neighbours gleam one after another.
-          const turn = (at: number) => Math.floor(at / GLEAM_EVERY - building.plot * 0.13);
-          if (building.shielded && turn(time) !== turn(time - dt)) EFFECTS[building.side].protects?.(player, building);
         }
         // The rules do not announce healing, so compare with the last frame.
         health = new Map(units.map(({ state }) => {
