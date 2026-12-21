@@ -38,6 +38,13 @@ test('an undefended side loses all its shields, then the match', () => {
   expect(events.filter(({ type }) => type === 'match-won')).toHaveLength(1);
 });
 
+test('surrendering gives the match to the other side', () => {
+  const simulation = createSimulation(quiet);
+  const events = run(simulation, 1, [{ type: 'surrender', playerId: 'a' }]);
+  events.push(...run(simulation, 1, [{ type: 'surrender', playerId: 'b' }]));
+  expect(events.filter(({ type }) => type === 'match-won')).toEqual([{ type: 'match-won', side: 'nature', reason: 'surrender' }]);
+});
+
 test('commands that are not allowed change nothing', () => {
   const simulation = createSimulation(quiet);
   const before = JSON.stringify(simulation.state.buildings);

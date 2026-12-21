@@ -50,6 +50,7 @@ export interface PlayerState {
 }
 
 export interface UnitState {
+  /** Never shared with another unit or building in the match. */
   id: number;
   /** Id of the unit's stats, and of its visual. */
   type: string;
@@ -169,8 +170,10 @@ export interface BuildOption {
 
 /** What a building would get on a plot, before it is built. */
 export interface PlotPreview {
-  /** Why it cannot be built there, or null. */
+  /** Why it cannot be built there now, or null. */
   problem: string | null;
+  /** The plot suits it. False for a taken plot or the wrong land, but not for a lack of gold. */
+  fits: boolean;
   linksTo: number[];
   /** Harvesters only: gold per beat. */
   pay: number;
@@ -198,6 +201,11 @@ export interface CommandChannel {
    * null if they have not all arrived yet. The match waits while it is null.
    */
   poll(tick: number): readonly Command[] | null;
+  /**
+   * How many ticks from this one on have arrived. If many have, the match catches
+   * up, as after rejoining or leaving the tab. Without it, the match never hurries.
+   */
+  ready?(tick: number): number;
   close(): void;
 }
 

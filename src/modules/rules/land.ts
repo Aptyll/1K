@@ -46,9 +46,11 @@ export function previewPlot(state: MatchState, player: PlayerState, role: Role, 
   else if (isHarvesterPlot(plot) !== (role === 'harvester')) problem = isHarvesterPlot(plot) ? 'Harvesters only' : 'Unit buildings only';
   else if (stripOwner(state, plotStrip(plot)) !== side) problem = 'Not your land';
   else if (state.buildings.some((b) => b.plot === plot)) problem = 'Plot is taken';
-  else if (player.gold < TUNING.cost[role]) problem = 'Not enough gold';
+  const fits = problem === null;
+  if (fits && player.gold < TUNING.cost[role]) problem = 'Not enough gold';
   return {
     problem,
+    fits,
     linksTo: linkedNeighbours(state, plot, side, role).map((b) => b.id),
     pay: role === 'harvester' ? harvesterPay(plot, side) : 0,
   };

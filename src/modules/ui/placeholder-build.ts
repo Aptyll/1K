@@ -1,4 +1,3 @@
-import { PLOT_COUNT } from '@contracts';
 import type { Game } from '@contracts';
 
 /** Placeholder: one button per building, until the building panel replaces it. Returns a refresh function. */
@@ -13,17 +12,9 @@ export function createBuildButtons(game: Game, layer: HTMLElement): () => void {
     bar.replaceChildren(
       ...options.map(({ building, name, cost }) => {
         const button = document.createElement('button');
-        button.textContent = `${name} (${cost})`;
-        button.onclick = () => {
-          const player = localPlayer();
-          if (!player) return;
-          // Nearest to the border, until plots can be clicked.
-          const middle = PLOT_COUNT / 2;
-          const [plot] = Array.from({ length: PLOT_COUNT }, (_, i) => i)
-            .filter((i) => !game.simulation.previewBuild(player.id, building, i).problem)
-            .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
-          if (plot !== undefined) game.send({ type: 'build', playerId: player.id, building, plot });
-        };
+        const key = game.controls.keysOf(`build:${building}`)[0];
+        button.textContent = `${name} (${cost})${key ? ` B, ${game.controls.keyLabel(key)}` : ''}`;
+        button.onclick = () => game.controls.place(building);
         return button;
       }),
     );

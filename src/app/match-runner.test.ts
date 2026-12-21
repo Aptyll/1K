@@ -11,7 +11,7 @@ function createFakeSimulation(): Simulation {
     state,
     buildOptions: [],
     checksum: () => 0,
-    previewBuild: () => ({ problem: null, linksTo: [], pay: 0 }),
+    previewBuild: () => ({ problem: null, fits: true, linksTo: [], pay: 0 }),
     step() {
       state.tick++;
       state.units[0]!.x += 1;
@@ -43,4 +43,31 @@ test('a local command is delivered once', () => {
   channel.send(command);
   expect(channel.poll(0)).toEqual([command]);
   expect(channel.poll(1)).toEqual([]);
+});
+
+function createRemoteSession(arrivedTicks: number) {
+  const ready = (tick: number) => arrivedTicks - tick;
+  const poll = (tick: number) => (tick < arrivedTicks ? [] : null);
+  return { ...createLocalSession(1), commands: { ...createLocalChannel(), poll, ready } };
+}
+
+test('a player who fell behind catches up at once', () => {
+  const runner = new MatchRunner(createRemoteSession(1000), createFakeSimulation, () => 0);
+  const { units } = runner.advance(0.05);
+  expect(runner.simulation.state.tick).toBe(998);
+  expect(units[0]!.x).toBe(998);
+});
+
+test('catching up is spread over frames when it takes long', () => {
+  let now = 0;
+  const runner = new MatchRunner(createRemoteSession(1000), createFakeSimulation, () => now++);
+  runner.advance(0);
+  expect(runner.simulation.state.tick).toBeGreaterThan(1);
+  expect(runner.simulation.state.tick).toBeLessThan(20);
+});
+
+test('a player who is only slightly behind keeps normal speed', () => {
+  const runner = new MatchRunner(createRemoteSession(8), createFakeSimulation, () => 0);
+  runner.advance(0.05);
+  expect(runner.simulation.state.tick).toBe(1);
 });
