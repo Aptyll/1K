@@ -22,7 +22,7 @@ const MAX_TURN = radians(45);
 const EASE = { scroll: 0.04, zoom: 0.07, turn: 0.1, watch: 1.2 };
 
 /** Metres of ground that may show past the field's ends and far edge. */
-const MARGIN = { x: 10, far: 6 };
+const MARGIN = { x: 12, far: 10 };
 /** Share of the lower half of the screen that may show past the near edge, to clear the panels there. */
 const PANELS = 0.4;
 

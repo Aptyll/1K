@@ -89,10 +89,11 @@ async function start(): Promise<void> {
   runEveryFrame((time, dt) => {
     const workStarted = performance.now();
     const { units, events } = match.advance(dt);
-    const frame = { time, dt, match: match.simulation.state, units, events };
-    for (const instance of instances) instance.frame?.(frame);
+    // First, so that everything drawn over the picture this frame uses the same view as the picture.
     const view = camera.update(dt);
     controls.setView(view);
+    const frame = { time, dt, match: match.simulation.state, units, events };
+    for (const instance of instances) instance.frame?.(frame);
     renderer.render(view, lighting.update(time));
     updateStats?.(dt, performance.now() - workStarted, units.length);
   }, () => settings.current.graphics.frameLimit);

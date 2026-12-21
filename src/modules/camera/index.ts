@@ -1,5 +1,5 @@
 import { FIELD, sideSign } from '@contracts';
-import type { CameraInput, CameraRig, Frame, Game, GameModule, ServiceFactories } from '@contracts';
+import type { CameraInput, CameraRig, Game, GameModule, MatchState, ModuleInstance, ServiceFactories, Side } from '@contracts';
 import { Rig } from './rig';
 import { Shake } from './shake';
 
@@ -29,29 +29,25 @@ function createCamera(canvas: HTMLCanvasElement, { controls, settings }: Paramet
 }
 
 /** Between the leading units of each side. */
-function frontOf({ units }: Frame): number {
-  const robots = units.filter(({ state }) => state.side === 'robots').map(({ x }) => x);
-  const nature = units.filter(({ state }) => state.side === 'nature').map(({ x }) => x);
-  return (Math.max(-FIELD.baseX, ...robots) + Math.min(FIELD.baseX, ...nature)) / 2;
+function frontOf({ units }: Readonly<MatchState>): number {
+  const placesOf = (wanted: Side) => units.filter(({ side }) => side === wanted).map(({ x }) => x);
+  return (Math.max(-FIELD.baseX, ...placesOf('robots')) + Math.min(FIELD.baseX, ...placesOf('nature'))) / 2;
 }
 
-function start(game: Game) {
-  let opening = true;
-  return {
-    matchStarted() {
-      opening = true;
-    },
-    frame(frame: Frame) {
-      if (opening) {
-        opening = false;
-        const { setup, localPlayerId } = game.session;
-        const player = setup.players.find(({ id }) => id === localPlayerId);
-        watching = player?.control !== 'human';
-        rig.open(player && !watching ? sideSign(player.side) * OPENING_X : frontOf(frame));
-      }
-      if (watching) rig.drift(frontOf(frame), frame.dt);
+function start(game: Game): ModuleInstance {
+  function open(): void {
+    const { setup, localPlayerId } = game.session;
+    const player = setup.players.find(({ id }) => id === localPlayerId);
+    watching = player?.control !== 'human';
+    rig.open(player && !watching ? sideSign(player.side) * OPENING_X : frontOf(game.simulation.state));
+  }
+  open();
 
-      for (const event of frame.events) {
+  return {
+    matchStarted: open,
+    frame({ dt, match, events }) {
+      if (watching) rig.drift(frontOf(match), dt);
+      for (const event of events) {
         if (event.type === 'match-won') shake.hit(1);
         else if (event.type === 'base-hit' && rig.sees(sideSign(event.side) * FIELD.baseX)) shake.hit(BASE_HIT);
       }

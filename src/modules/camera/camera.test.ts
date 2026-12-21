@@ -121,7 +121,7 @@ describe('moving', () => {
         run(rig, { zoom }, 1, screen);
         const { target } = run(rig, { scrollX: 1, scrollZ: 1 }, 5, screen);
         const { side } = reach(zoom < 0 ? WIDTH.near : zoom ? WIDTH.far : WIDTH.home, screen.width / screen.height);
-        expect(target[0] + side).toBeLessThan(Math.max(FIELD.halfLength + 10.1, side + 0.1));
+        expect(target[0] + side).toBeLessThan(Math.max(FIELD.halfLength + 12.1, side + 0.1));
         expect(Math.abs(target[2])).toBeLessThan(FIELD.halfWidth);
       }
     }
