@@ -22,6 +22,9 @@ RAM = 0.36      # how far the fist leaves the forearm
 CLIPS = {
     "march": (PERIOD, True, {"step_l": 0.0, "step_r": PERIOD / 2}),
     "attack": (1.20, True, m.CLIPS["attack"][2]),
+    "idle": m.CLIPS["idle"],
+    "hit": m.CLIPS["hit"],
+    "death": (2.40, False, {"contact": 0.0, "knees": 0.62, "gate_down": 1.36, "ground": 1.46, "lights_out": 1.80}),
 }
 
 # Gate and right arm in the ready stance. The gate faces the enemy but is turned
@@ -92,10 +95,70 @@ def _march(t):
     return c
 
 
+def _idle(t):
+    c = _stance(m.sample("idle", t))
+    c["ram"] = max(0.0, c["ram"] * 0.5)
+    c.update(GATE, **ARM)
+    w = 2 * math.pi * t / CLIPS["idle"][0]
+    # The gate settles with the breath of the hydraulics, then is hitched back up.
+    c["gz"] += -0.022 * (1 - math.cos(w)) + track(t, (2.50, 0), (2.70, 0.05, "servo"), (2.90, 0.05), (3.02, 0, "in"))
+    c["gyaw"] += 0.03 * math.sin(w)
+    # Fist check: draws back one click and returns.
+    c["ks"] += track(t, (2.55, 0), (2.76, -0.16, "servo"), (2.94, -0.16), (3.34, 0, "settle"))
+    c["kaim"] += track(t, (0.4, 0), (1.2, -0.05), (2.5, -0.05), (2.8, 0.04), (3.4, 0))
+    return c
+
+
+def _hit(t):
+    c = _stance(m.sample("hit", t))
+    c["ram"] = 0.0
+    c.update(GATE, **ARM)
+    add = lambda k, *keys: c.__setitem__(k, c[k] + track(t, *keys))
+    # The gate takes the blow: driven back into the shoulder, and rings on.
+    add("gx", (0, 0), (0.05, -0.13, "out"), (0.11, -0.14), (0.56, 0, "settle"))
+    add("gpitch", (0, 0), (0.05, -0.20, "out"), (0.11, -0.22), (0.58, 0, "settle"))
+    add("gyaw", (0, 0), (0.06, 0.22, "out"), (0.56, 0, "settle"))
+    add("gz", (0, 0), (0.08, 0.05, "out"), (0.22, -0.04, "fall"), (0.50, 0))
+    add("ks", (0, 0), (0.10, 0.34, "out"), (0.56, 0, "settle"))
+    add("kaim", (0, 0), (0.10, 0.26, "out"), (0.56, 0, "settle"))
+    return c
+
+
+def _death(t):
+    base = m.sample("death", t)
+    c = _stance(base, low=0.0)
+    c["pz"] = base["pz"] * 1.16 - 0.05 * track(t, (0, 1), (0.6, 0))
+    c["ram"] = track(t, (1.30, 0), (1.52, 0.12, "out"))
+    c.update(GATE, **ARM)
+    add = lambda k, *keys: c.__setitem__(k, c[k] + track(t, *keys))
+    # Drops to the knees behind the gate and hangs on it. Then the gate goes
+    # over like a felled door, and the machine comes down on top of it.
+    c["gfree"] = track(t, (0.05, 0), (0.45, 1))  # the gate now stands on the ground, not on the body
+    c["gz"] = track(t, (0, GATE["gz"]), (0.10, 1.16, "out"), (0.50, 0.95, "fall"), (0.56, 0.98, "out"), (0.62, 0.95, "fall"), (1.06, 0.95),
+                    (1.36, 0.44, "fall"), (1.43, 0.50, "out"), (1.50, 0.44, "fall"))
+    c["gx"] = track(t, (0, GATE["gx"]), (0.08, 0.80, "out"), (0.50, 0.94), (1.06, 0.98), (1.36, 1.55, "fall"), (1.50, 1.58, "out"))
+    c["gy"] = track(t, (0, GATE["gy"]), (0.50, 0.36), (1.06, 0.36), (1.36, 0.30))
+    c["gyaw"] = track(t, (0, GATE["gyaw"]), (0.08, -0.30, "out"), (0.50, -0.36), (1.06, -0.34), (1.36, -0.22))
+    add("gpitch", (0, 0), (0.08, -0.18, "out"), (0.50, 0.04), (0.98, 0.0), (1.06, 0.03), (1.36, math.pi / 2 + 0.06, "fall"), (1.43, 1.50, "out"), (1.50, math.pi / 2 + 0.06, "fall"))
+    # Tipping over its bottom edge, the gate can never sink into the ground.
+    tip = max(0.0, c["gpitch"])
+    c["gz"] = max(c["gz"], c["gfree"] * (0.93 * math.cos(tip) + 0.43 * math.sin(tip)))
+    over = track(t, (1.10, 0), (1.42, 1, "fall"))
+    c["ppitch"] -= 0.22 * over
+    c["cpitch"] -= 0.26 * over
+    c["hpitch"] -= 0.25 * over
+    c["pz"] += 0.10 * over
+    add("ks", (0, 0), (0.10, 0.50, "out"), (0.30, 0.42), (0.70, 0.30, "fall"), (1.10, 0.42), (1.48, 1.35, "fall"), (1.58, 1.27, "out"), (1.70, 1.35, "fall"))
+    add("kaim", (0, 0), (0.12, 0.34, "out"), (0.30, 0.10), (0.68, -0.62, "fall"), (0.78, -0.50, "out"), (0.88, -0.60, "fall"), (1.10, -0.45),
+        (1.48, 0.0, "fall"), (1.58, 0.10, "out"), (1.70, 0.02, "fall"))
+    add("kout", (0, 0), (1.10, 0.10), (1.48, 0.22))
+    return c
+
+
 def sample(clip, t):
     length, loops, _ = CLIPS[clip]
     t = t % length if loops else min(max(t, 0), length)
-    return {"march": _march, "attack": _attack}[clip](t)
+    return {"march": _march, "attack": _attack, "idle": _idle, "hit": _hit, "death": _death}[clip](t)
 
 
 # ---------------------------------------------------------------- solving
@@ -175,7 +238,8 @@ def solve(c, J):
     W["hand.R"] = (W["hand.R"][0], W["hand.R"][1] + W["hand.R"][0] @ _unit(fore0) * c["ram"])
     # Left arm follows the gate it is holding.
     R_gate = rz(c["gyaw"]) @ ry(c["gpitch"]) @ rx(c["groll"])
-    P_gate = np.array([c["gx"] + 0.6 * c["px"], c["gy"] + c["py"], c["gz"] + 0.6 * (c["pz"] - m.READY["pz"])])
+    held = 1.0 - c.get("gfree", 0.0)  # how much the gate rides along with the hips
+    P_gate = np.array([c["gx"] + held * 0.6 * c["px"], c["gy"] + held * c["py"], c["gz"] + held * 0.6 * (c["pz"] - m.READY["pz"])])
     hang("upper.L", "clav.L", np.eye(3))
     shoulder = W["upper.L"][1]
     up0, fo0 = J["fore.L"] - J["upper.L"], J["hand.L"] - J["fore.L"]

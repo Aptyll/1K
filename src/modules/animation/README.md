@@ -2,7 +2,9 @@
 
 Owner: thread "Animate robot unit movement and attacks"
 
-Next: robot idle, hit and death clips, then crossfades and falling units.
+Next: once the renderer plays clips, crossfades, robot hit clips and falling units.
+
+Blocked: the robot tank's light game model, from "Model a polished robot character".
 
 Draws every unit in the match, and decides its pose from what it is doing. This is the only module that draws units.
 
