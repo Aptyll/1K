@@ -1,73 +1,113 @@
-"""Sculpting with distance fields: forms blend into each other like clay, then get painted by height, crevice and edge."""
-import numpy as np, bpy, math
-from scipy.spatial import cKDTree
-from scipy.ndimage import map_coordinates, gaussian_filter, zoom
-from skimage.measure import marching_cubes
-from geo import lerp, smooth, unit, col, resample, relax, frames, Mesh
+"""Sculpting with distance fields: forms blend into each other like clay, then get painted by height, crease and edge."""
 
-def smin(a, b, k):
-    h = np.clip(.5 + .5 * (b - a) / k, 0, 1); return b * (1 - h) + a * h - k * h * (1 - h)
-def smax(a, b, k): return -smin(-a, -b, k)
+import bpy
+import numpy as np
+from palette import PALETTE
+from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.spatial import cKDTree
+from skimage.measure import marching_cubes
+
+
+def color(name):
+    return np.array(PALETTE[name])
+
+
+def lerp(a, b, t):
+    return np.asarray(a) * (1 - t) + np.asarray(b) * t
+
+
+def smooth(low, high, x):
+    t = np.clip((x - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def unit(v):
+    v = np.asarray(v, float)
+    return v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
+
+
+def join(a, b, blend):
+    """The union of two distances, with a soft seam of this width."""
+    h = np.clip(0.5 + 0.5 * (b - a) / blend, 0, 1)
+    return b * (1 - h) + a * h - blend * h * (1 - h)
+
+
+def cut(a, b, blend):
+    return -join(-a, -b, blend)
+
 
 class Limb:
-    """Tapered limb along a path. dress(s, ang, r) returns the surface offset, so bark can be carved in its own space."""
-    def __init__(s, P, R, ref=(0, 1, 0), dress=None):
-        n = max(60, int(np.linalg.norm(np.diff(P, axis=0), axis=1).sum() / (np.min(R) * .35)))
-        n = min(n, 1600); t0 = np.linspace(0, 1, len(P)); s.P = resample(P, n); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
-        s.R = np.interp(np.linspace(0, d[-1], n), d, np.broadcast_to(R, (len(P),))); s.len = d[-1]
-        s.T, s.N, s.B = frames(s.P, ref); s.tree = cKDTree(s.P); s.dress = dress
-    def where(s, p):
-        d, i = s.tree.query(p, workers=4); v = p - s.P[i]; ax = (v * s.T[i]).sum(1)
-        return d, i, i / (len(s.P) - 1) + ax / s.len, np.arctan2((v * s.B[i]).sum(1), (v * s.N[i]).sum(1))
-    def __call__(s, p):
-        d, i, u, a = s.where(p); r = s.R[i]; h = s.len / (len(s.P) - 1) * .55; ax = np.clip(((p - s.P[i]) * s.T[i]).sum(1), -h, h); d = np.sqrt(np.maximum(d * d - ax * ax, 0))
-        return d - r - (s.dress(np.clip(u, 0, 1), a, r) if s.dress else 0)
+    """A tapered limb along a path, with `ridges` that wind around it."""
 
-def flute(n, amp, twist, fade=lambda u: 1.0, sharp=.55):
-    """Rounded ridges with tight creases, winding around the limb."""
-    return lambda u, a, r: r * amp * fade(u) * (np.abs(np.cos(.5 * (n * a + twist * u))) ** sharp - .7)
+    def __init__(self, points, radii, ridges=0, amount=0.2, twist=5):
+        points = np.asarray(points, float)
+        for _ in range(3):  # round the corners of the path
+            points = np.concatenate([points[:1], *[[0.75 * a + 0.25 * b, 0.25 * a + 0.75 * b] for a, b in zip(points, points[1:])], points[-1:]])
+        along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+        at = np.linspace(0, along[-1], 160)
+        self.points = np.c_[[np.interp(at, along, points[:, k]) for k in range(3)]].T
+        self.radii = np.interp(np.linspace(0, 1, 160), np.linspace(0, 1, len(radii)), radii)
+        self.tree, self.ridges, self.amount, self.twist = cKDTree(self.points), ridges, amount, twist
 
-def field(f, lo, hi, step):
-    lo, hi = np.asarray(lo, float), np.asarray(hi, float); n = np.ceil((hi - lo) / step / 4).astype(int) * 4 + 1
-    ax = [lo[k] + np.arange(n[k]) * step for k in range(3)]
-    ca = [a[::4] for a in ax]; G = np.stack(np.meshgrid(*ca, indexing="ij"), -1).reshape(-1, 3)
-    D = f(G).reshape([len(a) for a in ca]).astype(np.float32)
-    F = D
-    for k in range(3):  # linear upsample
-        i = np.arange(n[k]) / 4; j = np.minimum(i.astype(int), F.shape[k] - 2); w = (i - j).astype(np.float32).reshape([-1 if q == k else 1 for q in range(3)])
-        F = np.take(F, j, k) * (1 - w) + np.take(F, j + 1, k) * w
-    m = np.abs(F) < step * 9; I = np.argwhere(m); p = lo + I * step
-    F[m] = np.concatenate([f(q) for q in np.array_split(p, max(1, len(p) // 800000))]).astype(np.float32)
-    return F, lo
+    def __call__(self, p):
+        distance, i = self.tree.query(p)
+        radius = self.radii[i]
+        if self.ridges:
+            away = p - self.points[i]
+            angle = np.arctan2(away[:, 1], away[:, 0])
+            ridge = np.abs(np.cos(0.5 * (self.ridges * angle + self.twist * i / 160))) ** 0.55 - 0.7
+            radius = radius * (1 + self.amount * ridge)
+        return distance - radius
 
-def sculpt(f, lo, hi, step, paint, ao=(.06, .15, .35, .7), sm=.6, crop=0):
-    """Returns verts, faces, colours. paint(p, n, edge, ao) -> rgb, edge > 0 on ridges and < 0 in creases."""
-    F, lo = field(f, lo, hi, step)
-    if sm: F = gaussian_filter(F, sm)
-    if crop: F = F[crop:-crop]; lo = lo + [crop * step, 0, 0]
-    v, fa, _, _ = marching_cubes(F, 0, spacing=(step,) * 3); g = v / step
-    S = lambda A, q: map_coordinates(A, q.T, order=1, mode="nearest")
-    n = unit(np.c_[[S(np.gradient(F, axis=k), g) for k in range(3)]].T)
-    w = gaussian_filter(F, 2.6); edge = np.clip(S(w, g) / step * 1.5, -1, 1)
-    occ = np.zeros(len(v))
-    for h, k in zip(ao, (.2, .25, .3, .3)): occ += k * np.clip(1 - S(F, g + n * h / step) / h, 0, 1)
-    p = v + lo; return p, fa[:, ::-1], np.clip(paint(p, n, edge, np.clip(1 - occ, 0, 1)), 0, 1)
 
-def noise(p, f, seed=0):
-    """Cheap smooth noise, -1..1."""
-    r = np.random.default_rng(seed); o = 0
-    for _ in range(5): k = unit(r.normal(size=p.shape[1])) * f * r.uniform(.7, 1.4); o = o + np.sin(p @ k + r.uniform(0, 6.28) + 1.1 * np.sin(p @ k[::-1] * .7 + r.uniform(0, 6)))
-    return o / 3.2
+def sculpt(shape, low, high, step, paint, name, material):
+    """Makes a mesh of `shape`, a function from points to distances. `paint` gets points, normals and shade in creases."""
+    low, high = np.asarray(low, float), np.asarray(high, float)
+    axes = [np.arange(a, b + step, step) for a, b in zip(low, high)]
+    grid = np.stack(np.meshgrid(*axes, indexing="ij"), -1)
+    field = shape(grid.reshape(-1, 3)).reshape(grid.shape[:3]).astype(np.float32)
+    field = gaussian_filter(field, 0.6)
+    vertices, faces, _, _ = marching_cubes(field, 0, spacing=(step,) * 3)
 
-def shade(base, edge, ao, hi=.35, lo=.55, a=.6):
-    """Painted look: lift ridges, sink creases, deepen contact areas (towards violet, never to black)."""
-    e = edge[:, None]; c = base * (1 + hi * np.clip(e, 0, 1)) + .03 * np.clip(e, 0, 1); c = c * (1 - lo * np.clip(-e, 0, 1))
-    k = (1 - ao)[:, None] * a; return c * (1 - k) + c * np.array([.40, .34, .42]) * k
+    def sample(values, at):
+        return map_coordinates(values, at.T, order=1, mode="nearest")
 
-# ---------------- signature plant ----------------
-def crook_path(H, R, lean, turns, tilt):
-    ph = np.linspace(0, turns * 2 * np.pi, 160); k = .165 / (turns / 1.55); r = R * np.exp(-k * ph)
-    top = np.array([-lean, 0, H - R]); c = top + [R, 0, 0]; sp = np.c_[c[0] - r * np.cos(ph), 0 * ph, c[2] + r * np.sin(ph)]
-    t = np.linspace(0, 1, 60)[:, None]; p1 = np.array([lean * .9, 0, H * .28]); p2 = top + [-.05 * R, 0, -.35 * H]
-    P = np.r_[3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * top, sp[1:]]; P = relax(resample(P, 240), 40)
-    P[:, 1] -= tilt * np.maximum(P[:, 2] - .45 * H, 0); return P, c
+    cells = vertices / step
+    normals = unit(np.c_[[sample(np.gradient(field, axis=k), cells) for k in range(3)]].T)
+    open_air = np.ones(len(vertices))
+    for reach, weight in ((0.12, 0.3), (0.35, 0.35), (0.8, 0.35)):
+        open_air -= weight * np.clip(1 - sample(field, cells + normals * reach / step) / reach, 0, 1)
+    points = vertices + low
+    colors = paint(points, normals) * lerp((0.62, 0.62, 0.70), (1, 1, 1), np.clip(open_air, 0, 1)[:, None])
+    return add_mesh(name, points, faces[:, ::-1], material, colors)
+
+
+def add_mesh(name, points, faces, material, colors=None):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(np.asarray(points).tolist(), [], [list(map(int, f)) for f in faces])
+    mesh.materials.append(material)
+    if colors is not None:
+        layer = mesh.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+        layer.data.foreach_set("color", np.c_[np.clip(colors, 0, 1), np.ones(len(colors))].astype(np.float32).ravel())
+        mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+    made = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(made)
+    return made
+
+
+def matte(name, base=None, roughness=0.85):
+    """A material in one plain colour, or without one, in the colours painted on the mesh."""
+    made = bpy.data.materials.get(name)
+    if made:
+        return made
+    made = bpy.data.materials.new(name)
+    made.use_nodes = True
+    shader = made.node_tree.nodes["Principled BSDF"]
+    shader.inputs["Roughness"].default_value = roughness
+    if base:
+        shader.inputs["Base Color"].default_value = (*PALETTE[base], 1)
+    else:
+        source = made.node_tree.nodes.new("ShaderNodeVertexColor")
+        source.layer_name = "Color"
+        made.node_tree.links.new(source.outputs[0], shader.inputs["Base Color"])
+    return made

@@ -1,9 +1,8 @@
 import type { VisualDef } from '@contracts';
-import model from './nature-bridge.glb?url';
+import model from './field-rock.glb?url';
 
 export default {
-  id: 'nature-bridge',
+  id: 'field-rock',
   kind: 'prop',
-  early: true,
   model,
 } satisfies VisualDef;
