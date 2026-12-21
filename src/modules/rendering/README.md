@@ -11,12 +11,13 @@ Everything in core glTF materials: base colour, metallic and roughness, normal, 
 colours, cutouts (alpha mode "mask"), see-through surfaces ("blend") and double-sided surfaces. Emission strength, texture
 mapping and WebP images work too. All textures of a material must use the same UV map and mapping.
 
-Materials with the same images, alpha mode and sidedness become one draw call, so let a model's materials share images.
+Materials with the same look, images, alpha mode and sidedness become one draw call, so let a model's materials share images.
 See-through surfaces cost more: each copy is a draw of its own.
 
 `?view=gallery&only=rendering-check` shows every feature at once. The raised F must look raised on both halves of the block.
 
 A material named `heart-glow` marks a model's glowing heart. Its centre and radius reach the shader as `MaterialPoint.heart`.
+A model without one can hold an empty named `heart-marker` instead, scaled to the radius in metres, to be lit by a heart that another model draws.
 
 ## One frame
 
@@ -24,7 +25,7 @@ A material named `heart-glow` marks a model's glowing heart. Its centre and radi
    per texel in the game view. Only the sun throws shadows. See-through surfaces and
    visuals of kind `effect` do not.
 2. `surface.wgsl` draws every model into an HDR picture (`pictureFormat(device)`, linear colours, `SAMPLES` samples per pixel). It
-   reads the textures and calls `shadeMaterial(MaterialPoint, MaterialLight)` from `standard-look.wgsl`. The light itself is
+   reads the textures and calls `shadeMaterial(MaterialPoint, MaterialLight)` from the `materials` service. The light itself is
    in `lighting.wgsl`.
 3. `finish.wgsl` applies the exposure and Khronos PBR Neutral, the view transform that the art guide uses in Blender. Where the
    light asks for bloom, `bloom.wgsl` first adds a glow around anything brighter than a surface in full sun. The game view
@@ -77,7 +78,7 @@ Posed test models match Blender's own result to within 0.5 mm. For 300 copies of
 
 ## Speed
 
-- A map that a material does not have costs nothing: each mix of maps gets its own pipeline.
+- A map that a material does not have costs nothing, and neither do the other looks: each mix of maps and look gets its own pipeline.
 - Speed has not been measured on a real graphics card.
 - Copies are skipped when neither they nor their shadow can be in view.
 - The picture is `rg11b10ufloat` where the device offers it, which halves its memory traffic against `rgba16float`. It has

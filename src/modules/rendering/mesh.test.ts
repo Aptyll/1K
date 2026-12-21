@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { identity, itemMatrix, multiply, viewProjection } from './matrix';
+import { fromEuler, identity, itemMatrix, multiply, viewProjection } from './matrix';
 import { DEFAULT_MATERIAL, HEART_MATERIAL, encodeMaterials } from './material';
 import { MeshBuilder, SHAPES, VERTEX_LAYOUT, modelFromParts } from './mesh';
 import { computeTangents } from './tangents';
@@ -47,6 +47,21 @@ test.each(Object.keys(SHAPES) as (keyof typeof SHAPES)[])('every %s triangle fac
     expect(face[0]! * normal[0]! + face[1]! * normal[1]! + face[2]! * normal[2]!).toBeGreaterThan(0);
   }
   expect(area).toBeGreaterThan(1);
+});
+
+test('each look is a draw of its own, so that it can have its own pipeline', () => {
+  const builder = new MeshBuilder([0, 3, 3].map((look, i) => ({ ...DEFAULT_MATERIAL, name: `m${i}`, look })));
+  [0, 1, 2].forEach((material) => builder.add({ ...SHAPES.box, material }, identity()));
+  expect(builder.build().groups.map(({ material }) => material)).toEqual([0, 1]);
+});
+
+test('normals turn with a rotated part', () => {
+  const turn = fromEuler([0.4, 1.1, -0.3]);
+  const builder = new MeshBuilder([DEFAULT_MATERIAL]);
+  builder.add({ positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], normals: [0, 0, 1, 0, 0, 1, 0, 0, 1], indices: [0, 1, 2], material: 0 }, turn);
+  const normal = [...new Int16Array(builder.build().vertices).slice(6, 9)].map((value) => value / 32767);
+  // The third column of a rotation is where it sends +Z.
+  [8, 9, 10].forEach((entry, axis) => expect(normal[axis]).toBeCloseTo(turn[entry]!, 3));
 });
 
 test('a vertex between normal and mirrored texture areas is split for the normal map', () => {

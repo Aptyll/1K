@@ -1,6 +1,7 @@
 /** The only thing modules may import from outside their own folder. */
 export * from './world';
 export * from './visuals';
+export * from './materials';
 export * from './sprites';
 export * from './blast';
 export * from './match';

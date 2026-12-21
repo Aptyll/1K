@@ -35,7 +35,6 @@ struct Material {
   bumpiness: f32,
   occlusion: f32,
   cutoff: f32,
-  look: u32,
   // The joint that carries the heart, on animated models.
   heartJoint: u32,
   // The model's glowing heart in its rest pose: centre and radius, or zeros. The same for every material.

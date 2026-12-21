@@ -58,6 +58,12 @@ test('nodes, materials and mirrored parts are read', () => {
   expect(model.materials[0]).toMatchObject({ color: [0.5, 0.25, 1, 1], emission: [0, 1, 0], metallic: 1, roughness: 1, blending: 'opaque' });
 });
 
+test('a marker places the heart that another model draws', () => {
+  const nodes = [{ translation: [5, 0, 0], children: [1, 2] }, { mesh: 0 }, { name: 'heart-marker', translation: [0, 2, 0], scale: [0.5, 0.5, 0.5] }];
+  expect(modelFromGlb(createGlb({ nodes })).mesh.heart).toEqual([5, 2, 0, 0.5]);
+  expect(modelFromGlb(createGlb()).mesh.heart).toEqual([0, 0, 0, 0]);
+});
+
 test('textures, cutouts and wrapping are read', () => {
   const model = modelFromGlb(
     createGlb({
