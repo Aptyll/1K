@@ -1,5 +1,5 @@
 import type { Controls } from './controls';
-import type { Command, MatchEvent, MatchSession, MatchState, Simulation, UnitState } from './match';
+import type { Command, Difficulty, MatchEvent, MatchSession, MatchState, Simulation, UnitState } from './match';
 import type { Audio, Scene, ServiceFactories } from './services';
 import type { SettingsStore } from './settings';
 import type { VisualDef } from './visuals';
@@ -37,8 +37,8 @@ export interface Game {
   startMatch(session: MatchSession): void;
   /** Takes the local player out of the match, without asking. */
   leaveMatch(): void;
-  /** Starts another match with the same players. */
-  playAgain(): void;
+  /** Starts another match with the same players, and if wanted with computer players of another difficulty. */
+  playAgain(difficulty?: Difficulty): void;
   /** A full-screen HTML layer of the module's own. */
   overlay(moduleId: string): HTMLElement;
 }
@@ -55,7 +55,7 @@ export interface ModuleInstance {
    * Called when the player asks for another match. Return true to start it, as an
    * online match must. Otherwise the same players start again on this machine.
    */
-  playAgain?(): boolean;
+  playAgain?(difficulty?: Difficulty): boolean;
   /** Called once per rendered frame, in no particular order between modules. */
   frame?(frame: Frame): void;
 }
