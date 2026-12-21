@@ -12,7 +12,7 @@ What a player reads during a match. It takes the mouse only on the minimap, the 
 | Top right | Your gold and income |
 | Top left | Teammates and their gold, only when you have some |
 | Left or right edge | "Fighting", when a fight is out of view. A click moves the camera there |
-| Bottom left | Minimap. Left click or drag moves the camera, right click orders the selected units. A red ring closes in on each alert, and a tip names the key that jumps there until the player has used it |
+| Bottom left | Minimap, with larger marks for giants. Left click or drag moves the camera, right click orders the selected units. A red ring closes in on each alert, and a tip names the key that jumps there until the player has used it |
 | Bottom centre and right | Left free for `src/modules/build-panel/` |
 
 - **`match-view.ts`** turns the match into what the HUD shows. When the rules change, change only this file.

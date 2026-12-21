@@ -72,7 +72,7 @@ export function createMinimap(controls: Controls): {
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
   /** Draws every mark of a side at once, with a dark edge that keeps a crowd readable. */
-  function marks(side: Side, size: number, points: Iterable<{ x: number; z: number }>, edge: number): void {
+  function marks(side: Side, size: number, points: Iterable<{ x: number; z: number }>, edge: number, fill = MARK[side]): void {
     context.beginPath();
     for (const { x, z } of points) {
       if (side === 'robots') {
@@ -82,10 +82,12 @@ export function createMinimap(controls: Controls): {
         context.arc(x, z, size * 0.56, 0, Math.PI * 2);
       }
     }
-    context.lineWidth = edge * 2;
-    context.strokeStyle = OUTLINE;
-    context.stroke();
-    context.fillStyle = MARK[side];
+    if (edge) {
+      context.lineWidth = edge * 2;
+      context.strokeStyle = OUTLINE;
+      context.stroke();
+    }
+    context.fillStyle = fill;
     context.fill();
   }
 
@@ -128,7 +130,13 @@ export function createMinimap(controls: Controls): {
       for (const side of SIDES) {
         marks(side, 8, [{ x: sideSign(side) * FIELD.baseX, z: 0 }], 0.8);
         marks(side, 3.4, match.buildings.filter((b) => b.side === side).map((b) => plotPosition(b.plot)), 0.5);
-        marks(side, 2, match.units.filter((unit) => unit.side === side), 0.4);
+        marks(side, 2, match.units.filter((unit) => unit.side === side && unit.role !== 'giant'), 0.4);
+      }
+      // Last, so that no crowd hides them. The dark middle tells them from buildings.
+      for (const side of SIDES) {
+        const giants = match.units.filter((unit) => unit.side === side && unit.role === 'giant');
+        marks(side, 5, giants, 0.6);
+        marks(side, 1.8, giants, 0, OUTLINE);
       }
       context.beginPath();
       for (const { x, z } of seen()) context.lineTo(x, z);

@@ -176,12 +176,12 @@ export class MatchView {
       ? {
           kind: 'loss',
           text: `Your shield broke, ${shieldsLeft} left`,
-          detail: `Its blast cleared the attackers.${gold ? ` You get ${gold} gold to rebuild` : ' Rebuild now'}`,
+          detail: `Its blast cleared the attackers near your core.${gold ? ` You get ${gold} gold to rebuild` : ' Rebuild now'}`,
         }
       : {
           kind: 'gain',
           text: `Enemy shield broken, ${shieldsLeft} left`,
-          detail: 'Its blast cleared your front line. Push again',
+          detail: 'You keep the land outside its blast. Push again',
         };
     this.shieldNotice = { notice, until: tick + SHIELD_TIME * TICKS_PER_SECOND };
     // The new shield is safe at first, so the old warning is over.
