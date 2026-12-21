@@ -186,6 +186,19 @@ export function visibleChange(first: Picture, second: Picture, either: Mask, lim
   return changed / Math.max(1, area(either));
 }
 
+/** Pixels that differ by more than `limit` between two pictures of the same spot, for each of these kinds of sight. */
+export function changedPixels(first: Picture, second: Picture, visions: readonly Vision[], limit: number): Mask {
+  const { width, height } = first;
+  const lab = ({ data }: Picture, i: number, vision: Vision) =>
+    labOf(...seenAs(vision, LINEAR[data[i]!]!, LINEAR[data[i + 1]!]!, LINEAR[data[i + 2]!]!));
+  const changed = Uint8Array.from({ length: width * height }, (_, pixel) => {
+    const i = pixel * 4;
+    if ([0, 1, 2].every((c) => first.data[i + c] === second.data[i + c])) return 0;
+    return Number(visions.every((vision) => difference(lab(first, i, vision), lab(second, i, vision)) > limit));
+  });
+  return { width, height, data: changed };
+}
+
 /** Largest step between neighbouring stretches of a row of colors, and the largest one elsewhere. */
 export function strongestStep(row: readonly Lab[], reach: number): { index: number; size: number; next: number } {
   const mean = (from: number, to: number): Lab => {

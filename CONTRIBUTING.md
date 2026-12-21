@@ -150,7 +150,7 @@ to start. No cloud session has a graphics card, so frame rate needs a real compu
 
 **Load late by default.** A model downloads while people play, and shows as a plain stand-in until it arrives.
 Add `early: true` to a visual only if it is on screen in the first seconds: the ground, the bases and
-the first units. A unit's `.glb` should be well under 1 MB, and a building's under 2 MB.
+the first units. After that, units and buildings come before effects. Add `galleryOnly: true` to a test piece that no match uses. A unit's `.glb` should be well under 1 MB, and a building's under 2 MB.
 
 ## Large files
 

@@ -1,5 +1,5 @@
 import type { VisualDef } from '@contracts';
 import model from './nature-giant-grove.glb?url';
 
-/** A den shaped like the giant: a maned arch and two planted paws. */
+/** A rooted arch under great leaves, with a glowing bud inside. */
 export default { id: 'nature-giant-grove', kind: 'building', model } satisfies VisualDef;

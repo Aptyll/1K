@@ -1,7 +1,7 @@
-import { plotPosition } from '@contracts';
+import { FIELD, LAND, borderX, plotPosition } from '@contracts';
 import type { DrawItem, Side } from '@contracts';
 import { loadVisuals } from '../../src/app/registry';
-import { checkCrowd, checkGround, checkHiding, checkUnits, fullPlots, nearPlots } from './checks';
+import { checkCrowd, checkGround, checkHiding, checkMarkers, checkUnits, eitherBorder, fullPlots, nearPlots } from './checks';
 import type { Finding, UnitLook } from './checks';
 import { CONTROLS, LANE_PROBE, blockVisual } from './controls';
 import type { Control } from './controls';
@@ -48,14 +48,14 @@ async function testGame({ models, units: wanted, nearBlocks, crowdSize }: Option
     units.set(id, side);
   }
   const { findings, looks } = checkUnits(stage, units);
-  findings.push(...checkGround(stage));
   const buildings = fullPlots(stage.buildOptions);
   const settled: Setting = nearBlocks
     ? { buildings: buildings.filter(({ role }) => role !== 'harvester'), extras: plainBlocks() }
     : { buildings };
   findings.push(...checkHiding(stage, settled, looks, LANE_PROBE.id));
   const crowd = checkCrowd(stage, looks, crowdSize / 2);
-  findings.push(...crowd.findings);
+  const markers = checkMarkers(stage, settled, looks, crowd.units);
+  findings.push(...eitherBorder(checkGround(stage), markers.findings), ...crowd.findings);
 
   const scene = { ...settled, units: crowd.units };
   const picture = stage.picture(scene);
@@ -68,21 +68,33 @@ async function testGame({ models, units: wanted, nearBlocks, crowdSize }: Option
     images: {
       'game.png': toCanvas(picture).toDataURL('image/png'),
       'views.jpg': viewsSheet(toCanvas(picture), masks).toDataURL('image/jpeg', 0.92),
+      'border.jpg': borderSheet(markers.pictures).toDataURL('image/jpeg', 0.92),
       'units.png': unitsSheet(looks).toDataURL('image/png'),
     },
   };
 }
 
-async function testControl({ visuals: own, units, statics, nearBlocks }: Control): Promise<{ findings: Finding[]; image: string }> {
+async function testControl({ visuals: own, units, statics, nearBlocks, marker }: Control): Promise<{ findings: Finding[]; image: string }> {
   const visuals = new Map([...loadVisuals()].map(([id, visual]) => [id, visual]));
   for (const visual of [...own, LANE_PROBE, blockVisual(nearBlocks || 1)]) visuals.set(visual.id, visual);
   const stage = await Stage.create(canvas, visuals, ['animation', 'lighting', 'rendering', 'camera']);
   stage.addStatic(statics);
+  if (marker) {
+    stage.addInstance({
+      frame({ match }) {
+        for (const side of [-1, 1]) {
+          // Tall behind the fight and low in front of it.
+          stage.draw({ visual: marker, position: [borderX(match.land.border), 0, side * (FIELD.laneHalfWidth + 0.5)], scale: side < 0 ? 2.5 : 1 });
+        }
+      },
+    });
+  }
   const { findings, looks } = checkUnits(stage, units);
   const setting: Setting = nearBlocks ? { extras: plainBlocks() } : {};
   const crowd = checkCrowd(stage, looks, 40);
+  const markers = checkMarkers(stage, setting, looks, crowd.units, [LAND.strips / 2]);
   return {
-    findings: [...findings, ...checkGround(stage), ...checkHiding(stage, setting, looks, LANE_PROBE.id), ...crowd.findings],
+    findings: [...findings, ...eitherBorder(checkGround(stage), markers.findings), ...checkHiding(stage, setting, looks, LANE_PROBE.id), ...crowd.findings],
     image: toCanvas(stage.picture({ ...setting, units: crowd.units })).toDataURL('image/jpeg', 0.85),
   };
 }
@@ -176,6 +188,15 @@ function viewsSheet(source: HTMLCanvasElement, masks?: Record<Side, Mask>): HTML
     context.fillText(title, x + 10, y + 24);
     context.drawImage(cell, x, y + top);
   });
+  return sheet;
+}
+
+/** The same fight with the border in different places, one above the other. */
+function borderSheet(pictures: readonly Picture[]): HTMLCanvasElement {
+  const { width = 1, height = 1 } = pictures[0] ?? {};
+  const [sheet, context] = newCanvas(width / 2, (height / 2) * pictures.length);
+  context.imageSmoothingQuality = 'high';
+  pictures.forEach((picture, i) => context.drawImage(toCanvas(picture), 0, (i * height) / 2, width / 2, height / 2));
   return sheet;
 }
 

@@ -1,5 +1,8 @@
 import type { ClipName, LightingRig, Renderer, VisualDef } from '@contracts';
 
+/** As long as the field, so they would swallow the grid. */
+const LAND_SLABS = ['field-bridge', 'field-gorge', 'field-meadow', 'field-road'];
+
 /**
  * Shows visuals without a match, for looking at art.
  *
@@ -16,8 +19,7 @@ export function createGallery(
 ): (time: number) => void {
   const only = query.get('only');
   if (only && !visuals.has(only)) throw new Error(`There is no visual called "${only}"`);
-  // The ground is a full-field slab that would swallow the grid.
-  const ids = only ? [only] : [...visuals.keys()].filter((id) => id !== 'field-ground').sort();
+  const ids = only ? [only] : [...visuals.keys()].filter((id) => !LAND_SLABS.includes(id)).sort();
   const spacing = 9;
   const columns = Math.ceil(Math.sqrt(ids.length * 1.8));
   const rows = Math.ceil(ids.length / columns);

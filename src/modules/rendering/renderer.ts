@@ -183,8 +183,9 @@ export async function createRenderer(canvas: HTMLCanvasElement, { materials, set
       clipLength: (visual, clip) => models.get(visual)?.skeleton?.rig.clips.get(clip)?.seconds,
     },
 
-    async load(visuals) {
+    async load(visuals, after) {
       for (const { id, kind } of visuals) loading.set(id, kind);
+      await after;
       await Promise.all(
         visuals.map(async (visual) => {
           try {
