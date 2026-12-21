@@ -7,11 +7,15 @@ its back and holds a huge glowing burr, ready to be thrown over the front line.
 """
 
 import math
+import os
 import sys
 
 import numpy as np
 
 from nature_kit import TIP, Creature, curve, leg_bones, limb, tube
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "nature-motion"))
+import rig  # noqa: E402
 
 GLB = "src/modules/units-nature/content/nature-shooter/nature-shooter.glb"
 
@@ -120,4 +124,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build().save(GLB, *([sys.argv[1], "nature-shooter"] if len(sys.argv) > 1 else []))
+    slinger = build()
+    rig.animate(slinger.objects[1], slinger.name)
+    slinger.save(GLB, *([sys.argv[1], "nature-shooter"] if len(sys.argv) > 1 else []))

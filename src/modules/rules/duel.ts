@@ -21,7 +21,7 @@ function line(side: Side, statsSide: Side, role: UnitRole, count: number, varian
       id: i * 2 + (side === 'robots' ? 1 : 2), type: role, role, side, ownerId: side, x: -forwardOf(side) * (7 + Math.floor(i / 6) * 1.3), z,
       dirX: 1, dirZ: 0, hp: stats.hp, maxHp: stats.hp, action: 'idle', order: 'march', goal: null,
     };
-    return { unit, stats, power: 1, laneZ: z, wait: ((i + variant) % 5) * 0.06, lastFight: -1000, lastInRange: -1000, target: null };
+    return { unit, stats, power: 1, laneZ: z, wait: ((i + variant) % 5) * 0.06, lastFight: -1000, lastInRange: -1000, inLane: false, target: null };
   });
 }
 

@@ -4,7 +4,7 @@ Owner: thread "Design faction bases and buildings"
 
 How both cores and every building look, and drawing the ones in the match. A building's id matches its rules.
 
-Next: show nature's growth, and check everything on the shared stone road and meadow.
+Next: a short, clear moment when a building goes up a level, then show nature's growth.
 
 ## The cores
 
@@ -39,8 +39,8 @@ the shared looks, and vertex colours hold only the design's own colour changes.
 | `robot-shooter-foundry` | One heavy barrel in an open cradle, with a pearl hoop over it |
 | `robot-giant-foundry` | One huge fist on its dock, with the heart in the back of the hand |
 | `robot-harvester` | A low ring of mirrors round one bead of light |
-| `nature-tank-grove` | A leafy hump that carries two great curled horns |
-| `nature-runner-grove` | A wheel of sickle blades around three buds |
+| `nature-tank-grove` | A low leafy back that carries two thick, pale, curled horns |
+| `nature-runner-grove` | Two great sickles that close over three buds |
 | `nature-shooter-grove` | A forked root drawn like a slingshot, with one great burr |
 | `nature-giant-grove` | A rooted arch under great leaves, with a glowing bud inside |
 | `nature-harvester` | Three cups of nectar in a low bed of leaves |
@@ -52,12 +52,12 @@ Levels 2 and 3 each add one big part, in a model of its own such as `robot-tank-
 | | Level 2 | Level 3 |
 | --- | --- | --- |
 | Robot tank | A taller shell behind | A standing shield on each side |
-| Robot runner | A wider crescent | A rail on each side |
+| Robot runner | A wider crescent | A third crescent, wider again |
 | Robot shooter | A second hoop | A third hoop |
 | Robot giant | A guard blade on each side | A hoop over the forearm |
-| Robot harvester | Three outer mirrors | Three more |
-| Nature tank | A fan of leaves behind | A second pair of horns |
-| Nature runner | Three great blades | Three more |
+| Robot harvester | Two outer mirrors | Two more |
+| Nature tank | Its horns grow thicker and longer | They grow into a full curl |
+| Nature runner | A taller pair of sickles behind | One more pair, taller again |
 | Nature shooter | A small burr | One more |
 | Nature giant | A higher mane | A bud at each foot |
 | Nature harvester | Two outer cups | Two more |

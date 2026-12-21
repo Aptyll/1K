@@ -1,221 +1,211 @@
-"""The pieces of the nature side: curled trees, rocks, root curb, the grown road, moss yard, small plants and the root border."""
-from sculpt import *
-from geo import ball
+"""The land that belongs to neither army: meadow, golden trees, shrubs and rocks. Few elements, big calm shapes.
 
-PU = np.array([-1, -.55, 0, .55, 1.])
-def plate(M, base, d, up, L, W, arc=1.1, curl=1.5, cup=.34, nl=11, warm=1.0, thick=.07, peak=.55):
-    """One big sculpted leaf: a single strong curve, a crisp spine, a rolled tip.
-    Light, middle and dark are painted on as clear steps: cool and dark at the root, warm at the tip, cool below."""
-    d = unit(d); up = unit(np.asarray(up, float) - np.dot(up, d) * d); s = np.cross(d, up); t = np.linspace(0, 1, nl) ** .92; dt = np.diff(t)
-    th = -.35 * arc * np.sin(np.pi * t) + arc * t ** 1.5 + curl * smooth(.68, 1.05, t) ** 1.5; X = np.r_[0, np.cumsum(np.cos(th[1:]) * dt)]; Z = -np.r_[0, np.cumsum(np.sin(th[1:]) * dt)]
-    w = np.where(t < peak, .20 + .80 * np.sin(np.pi / 2 * t / peak) ** 1.3, np.cos(np.pi / 2 * np.clip((t - peak) / (1 - peak), 0, 1)) ** .7); w = np.maximum(w, .03) * W / 2; k = len(PU); top, bot, ct, cb = [], [], [], []
-    for i in range(nl):
-        nn = np.cos(th[i]) * up + np.sin(th[i]) * d; c = np.asarray(base) + L * (X[i] * d + Z[i] * up); lift = cup * w[i] * np.abs(PU) ** 1.3 * (1 - .5 * t[i]) + np.array([0, .03, -.05, .03, 0]) * W
-        q = c + np.outer(w[i] * PU, s) + np.outer(lift, nn); top.append(q); bot.append(q - np.outer(thick * W * (1 - .75 * np.abs(PU)) + .01 * W, nn))
-        g = lerp(col("leaf_cool"), col("leaf_mid"), smooth(.16, .34, t[i]) * (.35 + .65 * warm)); g = lerp(g, col("leaf_warm"), .55 * smooth(.50, .66, t[i]) * warm); g = lerp(g, col("leaf_tip"), smooth(.78, .92, t[i]) * warm)
-        cc = np.tile(g, (k, 1)); cc[2] = g * .62; cc[[1, 3]] = g * [[1.0], [.86]]; cc[[0, 4]] = lerp(g, col("leaf_tip"), .22 * warm); ct.append(cc); cb.append(np.tile(lerp(col("leaf_under"), g, .15), (k, 1)))
-    n = nl * k; f = []
-    for i in range(nl - 1):
-        for a_ in range(k - 1): a, b, c, e = i * k + a_, i * k + a_ + 1, (i + 1) * k + a_ + 1, (i + 1) * k + a_; f += [(a, b, c, e), (n + e, n + c, n + b, n + a)]
-        for a_ in (0, k - 1): a, e = i * k + a_, (i + 1) * k + a_; f.append((a, e, n + e, n + a))
-    M.add(np.concatenate(top + bot), f, np.concatenate(ct + cb), "foliage")
+Blender axes: +X towards nature, -Y towards the camera, +Z up.
+"""
 
-def swirl(M, size, n=9, at=(0, 0, 0), turn=0., hand=1, seed=0):
-    """The curled tree's idea lying on the ground: leaves laid along one spiral, each over the last, from a long dark sweep outside to a small bright curl in the middle."""
-    r = np.random.default_rng(seed); at = np.asarray(at, float)
-    for j in range(n):
-        q = j / (n - 1); a = turn + hand * (.2 + 5.6 * q ** .9); L = size * (1.55 - .95 * q); o = np.array([math.cos(a), math.sin(a), 0]); side = np.array([-o[1], o[0], 0]) * hand; e = .30 + .95 * q ** 1.2
-        d = (o * .80 - side * .60) * math.cos(e) + np.array([0, 0, math.sin(e)]); lift = np.array([0, 0, .04 + .34 * q * size])
-        plate(M, at + o * (.10 + .16 * (1 - q)) * size + lift, d, np.array([0, 0, 1.]) - o * .25, L, L * (.62 + .06 * q), arc=.75 + .35 * q, curl=1.5, warm=.10 + .90 * q ** .8)
+import math
 
-def bush(size=1.0, seed=0):
-    M = Mesh(); swirl(M, size, 9, seed=seed, turn=2.6); return M
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
+from sculpt import Limb, color, cut, join, lerp, matte, sculpt, smooth, unit
 
-def cluster(seed=0):
-    """A mass with one outline: a tall swirl, and two smaller ones turning the other way against it."""
-    M = Mesh(); swirl(M, 1.25, 10, (0, .25, .1), 2.4, 1, seed); swirl(M, .78, 7, (1.45, -.55, 0), .9, -1, seed); swirl(M, .58, 6, (-1.05, -.95, 0), 3.4, -1, seed); return M
+# ---------------- plants: a few thick cushions of leaves, each with one designed outline ----------------
 
-def crook(H=6.4, R=1.55, r0=.42, lean=.7, turns=1.5, fronds=9, tilt=.22, seed=1, roots=6, step=None, fl=1.):
-    rng = np.random.default_rng(seed); M = Mesh(); P, c = crook_path(H, R, lean, turns, tilt); s = np.linspace(0, 1, len(P))
-    rad = r0 * (1 - .72 * s ** .85) + r0 * .55 * np.exp(-s * 15); step = step or r0 * .062
-    belly = lambda u: smooth(.30, .46, u)
-    def dress(u, a, r):
-        fl_ = np.abs(np.cos(.5 * (8 * a + 16 * u))) ** .5 - .7
-        # inside of the curl: a smooth, segmented channel with raised lips
-        b = np.exp(-(np.angle(np.exp(1j * (a - ain))) / .62) ** 4) * belly(u); seg = np.abs(np.sin(np.pi * u * 34)) ** .35
-        return r * ((.34 * fl_ + .05 * np.sin(9 * a + 60 * u) * np.sin(3 * a - 31 * u)) * (1 - .45 * u) * (1 - b) + b * (-.26 + .17 * seg))
-    T, N, B = frames(P); C = np.array([c[0], 0, c[2]]); i = 160; ain = 0.0 if np.dot(N[i], C - P[i] * [1, 0, 1]) > 0 else np.pi
-    trunk = Limb(P, rad, dress=dress); L = []
-    for j in range(roots):
-        a = 2 * np.pi * (j + rng.uniform(-.25, .25)) / roots + .3; ln = r0 * rng.uniform(3.4, 5.6); d = np.array([math.cos(a), math.sin(a), 0]); q = np.array([-d[1], d[0], 0]); t = np.linspace(0, 1, 40)[:, None]
-        w = rng.choice([-1, 1]) * rng.uniform(.18, .34)
-        Q = d * (r0 * .35 + ln * t) + q * w * ln * np.sin(t * 3.6) * t ** .6 + np.array([0, 0, 1]) * r0 * (2.1 * (1 - t) ** 2.6 + .10 - .42 * t ** 2.5 + .22 * np.sin(t * 7 + j) * t * (1 - t) * 2)
-        L.append(Limb(Q, r0 * (.60 * (1 - t[:, 0]) ** 1.1 + .10), ref=(0, 0, 1), dress=flute(5, .28, 9)))
-    def f(p):
-        d = trunk(p)
-        for l in L: d = smin(d, l(p), r0 * .42)
-        return smax(d, -(p[:, 2] + .25 * r0), .02)
-    def paint(p, n, edge, ao):
-        _, i, u, a = trunk.where(p); u = np.clip(u, 0, 1); h = np.clip(p[:, 2] / H, 0, 1)
-        g = lerp(col("bark_dark"), col("bark_light"), (.25 + .75 * smooth(.0, .8, u))[:, None]); 
-        b = (np.exp(-(np.angle(np.exp(1j * (a - ain))) / .66) ** 4) * belly(u))[:, None]; g = lerp(g, lerp(col("bark_tip"), col("belly"), smooth(.4, .9, u)[:, None]), b * .9)
-        m = smooth(.35, .75, n[:, 2] + .35 * noise(p / r0, 2.2, 3)) * smooth(3.4 * r0, .7 * r0, p[:, 2]); g = lerp(g, lerp(col("moss_dark"), col("moss_light"), np.clip(n[:, 2], 0, 1)[:, None]), m[:, None] * .9)
-        
-        return shade(g, edge, ao)
-    end = P[-1]; cy = P[P[:, 2] > c[2]][:, 1].mean(); O = np.array([c[0] + .02 * R, -tilt * max(c[2] - .45 * H, 0), c[2] - .02 * R])
-    lo = np.r_[P.min(0) - r0 * 1.5]; hi = P.max(0) + r0 * 1.4
-    for l in L: lo = np.minimum(lo, (l.P - l.R[:, None] * 1.4).min(0)); hi = np.maximum(hi, (l.P + l.R[:, None] * 1.4).max(0))
-    lo[2] = -.3 * r0; v, fa, co = sculpt(f, lo, hi, step, paint, ao=tuple(r0 * k for k in (.15, .4, .9, 1.8))); M.add(v, fa, co, "bark")
-    # the captured light, held by the last curl and three thin tendrils
-    n0 = len(M.v); ball(M, O, R * .17, col("frond_dark"), "foliage", 4); q = (M.v[-1] - O) / (R * .17); a_ = np.arctan2(q[:, 2], q[:, 0]) + 1.6 * q[:, 1]
-    fold_ = np.abs(np.cos(2.5 * a_)) ** .6; M.v[-1] = O + q * (R * .17 * (.80 + .22 * fold_))[:, None] * [1, 1.15, 1]; M.c[-1] = lerp(col("frond_dark"), col("frond_light"), (.15 + .6 * fold_)[:, None])
-    for y in (-1, 1):
-        t = np.linspace(0, 1, 30); ang = 2.6 + 3.6 * t; rr = R * (.245 + .05 * (1 - t)); st = (1 - t)[:, None] ** 2
-        Q = O + np.c_[rr * np.cos(ang) , y * R * .17 * np.sin(np.pi * np.clip(t * 1.1, 0, 1)), rr * np.sin(ang)]; Q = Q * (1 - st) + end * st
-        from geo import tube; tube(M, Q, np.maximum(rad[-1] * .55 * (1 - t) ** .7, .012 * R), lambda u, a: np.tile(lerp(col("bark_tip"), col("belly"), u), (len(a), 1)), seg=9)
-    # a mane of overlapping plates, long on the shoulder and tight at the curl: one big wave from far away
-    for j, u in enumerate(np.linspace(.90, .30, fronds)):
-        i = int(u * (len(P) - 1)); ce = np.array([c[0], P[i][1], c[2]]); out = unit(P[i] - ce) if u > .48 else unit(lerp([-1., 0, .25], unit(P[i] - ce), smooth(.30, .48, u)))
-        size = fl * R * (1.45 * np.exp(-((u - .46) / .20) ** 2) + .34)
-        for sg in (-1, 1): plate(M, P[i] + np.array([0, sg * rad[i] * .4, 0]), out * .62 + np.array([0, sg * .78, 0]) - T[i] * .55, unit(T[i] + out * .6), size * .92, size * .60, arc=1.0, curl=1.2)
-        plate(M, P[i] + out * rad[i] * .6, out * .85 - T[i] * .75, unit(T[i] + out * .5), size * 1.08, size * .74, arc=.8, curl=1.6)
-    return M
 
-def boulder(size, seed, step=None, layers=3, moss=1.0, M=None, pos=(0, 0, 0)):
-    """Boulder cut from big planes, split by tilted layers, with one deep crack and a draped moss blanket."""
-    r = np.random.default_rng(seed); size = np.asarray(size, float); h = size / 2; m = size.min(); step = step or size.max() / 85
-    az = 2 * np.pi * (np.arange(7) + r.uniform(-.28, .28, 7)) / 7; N = unit(np.c_[np.cos(az), np.sin(az), r.uniform(-.05, .38, 7)]); az = az[::2] + r.uniform(.2, .6, 4)
-    N = np.r_[N, unit(np.c_[np.cos(az), np.sin(az), r.uniform(.7, 1.1, 4)]), unit([[r.uniform(-.18, .18), -.14, 1]])]; D = np.r_[r.uniform(.72, .92, 7), r.uniform(.80, .98, 4), .78]
-    k = unit(np.array([r.uniform(-.25, .25), r.uniform(-.2, .2), 1])); cr = unit(np.array([1, r.uniform(-.5, .5), r.uniform(-.3, .3)])); co_ = r.uniform(-.15, .2)
-    def base(p):
-        q = p / h; d = np.full(len(p), -9.)
-        for n, o in zip(N, D): d = smax(d, (q @ n - o) * m * .5, .035 * m)
-        z = q @ k; j = np.floor((z + 1) * layers / 1.7); fr = (z + 1) * layers / 1.7 - j
-        d = d + .026 * m * (np.exp(-(np.minimum(fr, 1 - fr) / .055) ** 2)) + .030 * m * (np.sin(j * 2.4 + seed) * (1 - smooth(.86, 1, fr)) + np.sin((j + 1) * 2.4 + seed) * smooth(.86, 1, fr))   # shelves
-        return d
-    def f(p):
-        q = p / h; d = base(p); e = .02 * m; up = (base(p + [0, 0, e]) - d) / e
-        k_ = moss * smooth(.62, .95, up + .3 * noise(q, 2.6, seed + 1) + .5 * (q[:, 2] - .45)); return smax(d - .05 * m * k_, -(p[:, 2] + .55 * h[2]), .02)
-    def paint(p, n, edge, ao):
-        q = p / h; g = lerp(col("stone_dark"), col("stone_light"), (.12 + .38 * smooth(-.15, .05, n[:, 2]) + .40 * smooth(.42, .58, n[:, 2] - .35 * n[:, 0]))[:, None]); z = q @ k; j = np.floor((z + 1) * layers / 1.7); g = g * (1 + .10 * np.sin(j * 2.4 + seed))[:, None]
-        e = .02 * m; up = (base(p + [0, 0, e]) - base(p)) / e; k_ = moss * smooth(.68, .86, up + .3 * noise(q, 2.6, seed + 1) + .5 * (q[:, 2] - .45))
-        ms = lerp(col("moss_dark"), col("moss_light"), (.35 + .6 * smooth(.80, .9, n[:, 2]))[:, None]); return shade(lerp(g, ms, k_[:, None]), edge, ao, .5, .6)
-    M = M or Mesh(); v, fa, co = sculpt(f, -h * 1.35, h * 1.35, step, paint, ao=tuple(m * k for k in (.04, .1, .25, .5))); v[:, 2] += .5 * h[2]; M.add(v + np.asarray(pos), fa, co, "stone"); return M
+def cushion(centre, radius, height, tilt, tips, turn, droop, fold=1.0, bottom=0.3):
+    """A thick pad of leaves, domed on top and flat below. Broad pointed tips stand out round its rim."""
+    centre = np.asarray(centre, float)
+    up = unit([*tilt, 1.0])
+    right = unit(np.cross([0, 1.0, 0], up))
+    back = np.cross(up, right)
 
-def curb(step=.025):
-    """7 m braided root border. Repeats end to end exactly."""
-    w = 4 * np.pi / STRIP; x = np.linspace(-5, 5, 330)
-    fl = lambda n, a_, tw: (lambda u, a, r: r * a_ * (np.abs(np.cos(.5 * (n * a + tw * 2 * np.pi * u * 20 / STRIP))) ** .55 - .7))
-    A = Limb(np.c_[x, .15 * np.sin(w * x), .17 + .08 * np.cos(w * x)], .255 + .03 * np.cos(w * x), dress=fl(6, .17, 2)); B = Limb(np.c_[x, -.21 * np.sin(w * x + .5), .13 - .09 * np.cos(w * x + .3)], .19 - .025 * np.cos(w * x), dress=fl(5, .17, -2))
-    C = [Limb(np.c_[x, y + .10 * np.sin(w * x * k + ph), .03 + .05 * np.sin(w * x * k + ph + 1)], .075 + 0 * x) for y, k, ph in ((-.36, 2, 0), (.37, 1, 2))]
-    def f(p):
-        d = smin(A(p), B(p), .06)
-        for c in C: d = smin(d, c(p), .05)
-        return smin(d, p[:, 2] - .015 * np.cos(w * p[:, 0] * 2) + .02, .10)
-    def paint(p, n, edge, ao):
-        a, b = A(p), B(p); g = lerp(col("bark_dark"), col("bark_light"), np.where(a < b, .72, .42)[:, None] * np.clip(.6 + 1.0 * p[:, 2], 0, 1)[:, None]); per = np.c_[np.cos(w * p[:, 0]), np.sin(w * p[:, 0]), p[:, 1] * 2.5, p[:, 2] * 2]
-        gd = np.minimum(np.minimum(a, b), np.minimum(C[0](p), C[1](p))); m = np.maximum(smooth(.02, .06, gd), smooth(.72, .95, n[:, 2] + .4 * noise(per, 2.4, 2)) * .85); ms = lerp(col("moss_dark"), col("moss_light"), np.clip(.15 + 1.3 * p[:, 2], 0, 1)[:, None])
-        return shade(lerp(g, ms, m[:, None]), edge, ao)
-    v, fa, co = sculpt(f, (-3.7, -.5, -.12), (3.7, .5, .68), step, paint, ao=(.04, .1, .2, .4), crop=8); M = Mesh(); M.add(v, fa, co, "bark"); M.add([[-3.5, -.58, -.07], [3.5, -.58, -.07], [3.5, .58, -.07], [-3.5, .58, -.07]], [(3, 2, 1, 0)], col("ground") * .6, "ground-moss"); M.open = True; return M
+    def distance(p):
+        away = p - centre
+        x, y, z = away @ right / radius, away @ back / radius, away @ up / height
+        r, angle = np.hypot(x, y), np.arctan2(y, x) + turn
+        angle = angle + 0.30 * np.sin(2 * angle + turn) + 0.16 * np.sin(3 * angle + 2 * turn)  # so no two tips are alike
+        wave = 0.5 * tips * angle
+        tip = np.abs(np.cos(wave)) ** 0.6 - 0.62 + 0.75 * (1 - np.abs(np.sin(wave))) ** 1.6
+        reach = (1 + 0.24 * fold * tip * smooth(0.3, 1.0, r)) * (1 + 0.10 * np.sin(angle + turn))
+        z = z + droop * r**2.2 + 0.10 * fold * (1 - np.abs(np.cos(wave)) ** 0.5) * smooth(0.3, 0.9, r)
+        dome = (np.sqrt((r / reach) ** 2 + z**2 + 1e-6) - 1) * min(radius, height) * 0.8
+        return cut(dome, (-z - bottom) * height, 0.10 * radius)
 
-# ---------------- ground: drawn shapes with real edges, so they stay crisp at any distance ----------------
-STRANDS = np.array([2.3, 3.6, 2.5, 3.6]); STRANDS = STRANDS / STRANDS.sum() * 12
-STRAND_EDGE = np.r_[0, np.cumsum(STRANDS)] - 6
-STRAND_MID = STRAND_EDGE[:-1] + STRANDS / 2
-STRIP = 7.0
-def bands(M, normals, x, lines, tones):
-    """Flat bands between neighbouring lines (y, z along x). Each band has its own vertices, so its colours end in a hard edge."""
-    m = len(x); a = np.arange(m - 1)
-    for (y0, z0), (y1, z1), (c0, c1) in zip(lines[:-1], lines[1:], tones):
-        M.add(np.r_[np.c_[x, y0, z0], np.c_[x, y1, z1]], np.c_[a, a + 1, a + m + 1, a + m], np.r_[np.tile(c0, (m, 1)), np.tile(c1, (m, 1))], "ground-moss")
-        slope = (z1 - z0) / np.maximum(np.abs(y1 - y0), 1e-3); n = unit(np.c_[0 * x, -np.clip(slope, -.5, .5), 0 * x + 1]); normals += [n, n]
+    return distance
 
-def road(variant=0, nx=28):
-    """The road the forest grew: flat roots lying side by side, each lapping over the next, with one lit edge. Both variants join each other."""
-    x = np.linspace(-STRIP / 2, STRIP / 2, nx + 1); w = 2 * np.pi / STRIP; win = np.cos(np.pi * x / STRIP) ** 2; r = np.random.default_rng(20 + variant); share = np.random.default_rng(4); E = []
-    for k, e in enumerate(STRAND_EDGE):
-        inner = 0 < k < len(STRANDS); E.append(e + inner * (.09 * np.sin(w * x + share.uniform(0, 6.28)) + win * ((-1) ** (k + variant) * r.uniform(.3, .62) + .14 * np.sin(w * x + r.uniform(0, 6.28)))))
-    M = Mesh(); N = []; tint = np.array([-.4, .5, -.1, .6])
-    for k in range(len(STRANDS)):
-        lo, hi = E[k], E[k + 1]; W = hi - lo; body = lerp(col("flag_dark"), col("flag_light"), .5 + .3 * tint[k]); z = lambda v: np.full(len(x), v)
-        lip = .075 + .025 * np.sin(w * x + k * 2)
-        lines = [(lo, z(-.03)), (lo + .10, z(-.005)), (lo + .38 * W, z(.02)), (hi - lip, z(.035)), (hi, z(.028))]
-        bands(M, N, x, lines, [(col("flag_gap"), col("flag_gap")), (body * .86, body), (body, body * 1.05), (col("flag_edge"), col("flag_edge"))])
-    # A root that splits off at one joint, crosses its neighbour and dives under at the next, so the road reads as grown and not as planks.
-    for a, b, x0, x1, W in ((1, 2, -3.3, 3.2, 1.25),) if variant == 0 else ((3, 2, -3.2, 3.3, 1.35),):
-        u = np.linspace(0, 1, nx + 1); xs = lerp(x0, x1, u); at = lambda k: np.interp(xs, x, E[k]); mid = lerp(at(a), at(b), smooth(.12, .88, u)); half = W / 2 * np.sin(np.pi * u) ** .6; lip = np.minimum(.08, half * .4); z = lambda v: np.full(nx + 1, v); body = lerp(col("flag_dark"), col("flag_light"), .75)
-        bands(M, N, xs, [(mid - half, z(.03)), (mid - half + lip, z(.045)), (mid + half - lip, z(.06)), (mid + half, z(.05))], [(col("flag_gap"), col("flag_gap")), (body * .9, body * 1.05), (col("flag_edge"), col("flag_edge"))])
-    M.normals = np.concatenate(N); return M
 
-def yard(y=13., d=12.):
-    """The floor of the valley: one calm tone. The moss shapes on it are pieces of their own."""
-    x = np.linspace(-STRIP / 2, STRIP / 2, 3); M = Mesh(); N = []; bands(M, N, x, [(0 * x + y - d / 2, 0 * x - .03), (0 * x + y + d / 2, 0 * x - .03)], [(col("ground"), col("ground"))]); M.normals = np.concatenate(N); return M
+def leaves(cushions, tones, step, name):
+    """cushions: (centre, radius, distance function). Light on top, dark below, with one clear change between them."""
+    low = np.min([np.asarray(c) - r * 1.35 for c, r, _ in cushions], 0)
+    high = np.max([np.asarray(c) + r * 1.35 for c, r, _ in cushions], 0)
+    under, side, top = map(color, tones)
 
-def moss(L=10.5, W=4.6, bend=1.7, tail=.5, n=56):
-    """One broad sweep of moss: a fat round head that thins along a curve, with a drawn edge. Same gesture as the leaves."""
-    t = np.linspace(0, 1, n); P = np.c_[(t - .5) * L, bend * (np.sin(np.pi * t) - .6) + .5 * bend * t ** 2, 0 * t]; T = unit(np.gradient(P, axis=0)); S = np.c_[-T[:, 1], T[:, 0], 0 * t]
-    half = W / 2 * np.sqrt(np.clip(1 - (1 - np.clip(t / .3, 0, 1)) ** 2, 0, 1)) * (1 - (1 - tail) * smooth(.3, 1, t)) * np.sqrt(np.clip(1 - (1 - np.clip((1 - t) / .16, 0, 1)) ** 2, 0, 1)); wob = 1 + .07 * np.sin(9 * t + 1)
-    up = P + S * (half * wob)[:, None]; dn = P - S * (half * (2 - wob))[:, None]; mid = lambda k, z: np.c_[lerp(dn, up, k)[:, :2], np.full(n, z)]
-    rim = np.minimum(.13 / np.maximum(2 * half, .3), .4)[:, None]; M = Mesh(); N = []; a = np.arange(n - 1)
-    rows = [(mid(0, -.035), mid(rim * .8, .035), "ground_low", .8, -.5), (mid(rim * .8, .035), mid(1 - rim, .05), "ground_hi", 1., 0), (mid(1 - rim, .05), mid(1, .04), "ground_edge", 1., .2), (mid(1, .04), mid(1, -.035), "ground_low", .8, .5)]
-    for p, q, c, k, lean in rows: M.add(np.r_[p, q], np.c_[a, a + 1, a + n + 1, a + n], col(c) * k, "ground-moss"); v = unit(S * lean + [0, 0, 1]); N += [v, v]
-    M.normals = np.concatenate(N); return M
+    def shape(p):
+        total = cushions[0][2](p)
+        for _, _, distance in cushions[1:]:
+            total = join(total, distance(p), 0.03)
+        return total
 
-# ---------------- supporting plants and set pieces ----------------
-from geo import tube
-def barkc():
-    def f(t, a): return np.tile(lerp(lerp(col("bark_dark"), col("bark_light"), smooth(0, .75, t)), col("bark_tip"), smooth(.8, 1, t) * .7), (len(a), 1)) * (1 + .16 * np.cos(5 * a))[:, None]
-    return f
-def sprouts(n=6, H=.9, seed=0):
-    """Family of young crooks, no light yet. Small echo of the big plant."""
-    r = np.random.default_rng(seed); M = Mesh()
-    for j in range(n):
-        h = H * (1 if j == 0 else r.uniform(.45, .85)); P, _ = crook_path(h, h * .23, h * .10, 1.35, .15); a = r.uniform(-.8, .8) + (np.pi if j % 2 else 0); P = resample(P, 64); R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
-        o = np.array([0, 0, -.03]) if j == 0 else np.array([math.cos(j * 2.4), math.sin(j * 2.4), 0]) * H * r.uniform(.25, .45); s = np.linspace(0, 1, 64)
-        tube(M, P @ R.T + o, h * (.062 - .034 * s + .03 * np.exp(-s * 12)), lambda t, an: np.tile(lerp(col("frond_dark"), col("frond_light"), smooth(.1, .9, t)), (len(an), 1)) * (1 + .14 * np.cos(4 * an))[:, None], "foliage", seg=9, ref=R @ [0, 1, 0], ridge=.07, lobes=4)
-        for g in (0, 2.2, 4.3): d = np.array([math.cos(g + j), math.sin(g + j), .8]); plate(M, o, d, (0, 0, 1), h * .42, h * .24, nl=6)
-    return M
+    def paint(p, n):
+        lit = n[:, 2] * 0.85 - n[:, 0] * 0.18 + n[:, 1] * 0.22
+        return lerp(lerp(under, side, smooth(-0.1, 0.25, lit)[:, None]), top, smooth(0.35, 0.6, lit)[:, None])
 
-def _bark(limbs, k, lim, lo, hi, step, mossy=.55, cutz=-.2):
-    def f(p):
-        d = limbs[0](p)
-        for l in limbs[1:]: d = smin(d, l(p), k)
-        return smax(d, -(p[:, 2] - cutz), .02)
-    def paint(p, n, edge, ao):
-        g = lerp(col("bark_dark"), col("bark_light"), np.clip(.3 + p[:, 2] / lim * .6, 0, 1)[:, None]); m = smooth(mossy, mossy + .3, n[:, 2] + .35 * noise(p, 2.0, 3)); return shade(lerp(g, lerp(col("moss_dark"), col("moss_light"), np.clip(n[:, 2], 0, 1)[:, None]), m[:, None] * .92), edge, ao)
-    return sculpt(f, lo, hi, step, paint, sm=.45)
+    return sculpt(shape, low, high, step, paint, name, matte("foliage", roughness=0.7))
 
-def tuft(seed=0):
-    """Five chunky blades that all bend one way, like hair in wind."""
-    r = np.random.default_rng(seed); M = Mesh()
-    for j in range(5):
-        a = -.5 + .42 * j + r.uniform(-.1, .1); o = np.array([math.cos(a), math.sin(a), 0]); L = (.62, .85, 1., .8, .55)[j]
-        plate(M, np.array([.10 * (j - 2), .06 * (j % 2), -.03]), o * .55 + np.array([0, 0, .85]), np.array([0, 0, 1]) - o * .4, L * .72, L * .24, arc=1.2, curl=.9, nl=7, warm=.6)
-    return M
 
-def outcrop(seed=31):
-    M = boulder((1.7, 1.4, 4.4), seed, layers=6); boulder((1.4, 1.2, 2.3), seed + 3, layers=4, M=M, pos=(1.05, -.25, 0)); boulder((1.1, 1.0, 1.0), seed + 5, layers=2, M=M, pos=(-.95, -.55, 0)); return M
+def crescent(centre, length, depth, thick, tilt, turn, rise=0.50, folds=1.9):
+    """A long boat of leaves whose two pointed ends sweep up. Its rim has a few broad folds."""
+    centre = np.asarray(centre, float)
+    c, s = math.cos(turn), math.sin(turn)
+    along = unit([c, s, math.tan(tilt)])
+    across = np.array([-s, c, 0.0])
+    up = np.cross(along, across)
 
-def bank():
-    """Where the valley floor ends at the gorge: three great buttresses, tied together by two roots that go over the edge. The top meets the yard at x = 0 of the piece; it is 12 m wide and drops 12 m."""
-    B = [((1.6, -3.9, -6.2), (2.9, 2.7, 6.2)), ((1.1, .6, -6.6), (2.6, 2.6, 6.6)), ((1.9, 4.3, -6.1), (3.0, 2.4, 6.1))]; r = np.random.default_rng(3); N = []
-    for _ in B: a = np.linspace(0, 2 * np.pi, 6, endpoint=False) + r.uniform(-.25, .25, 6); N.append(np.r_[unit(np.c_[np.cos(a), np.sin(a), r.uniform(.02, .16, 6)]), [[0, 0, 1.]]])
-    t = np.linspace(0, 1, 90); L = []
-    for y0, y1, r0, w in ((2.7, .2, .62, .9), (-1.7, -3.6, .44, -.7)):
-        x = .7 - 2.6 * smooth(0, .45, t) + .5 * smooth(.5, 1, t); z = .25 - 10.5 * np.clip((t - .30) / .70, 0, 1) ** 1.25 - 1.2 * smooth(.20, 0, t); L.append(Limb(relax(np.c_[x, y0 + (y1 - y0) * t + w * np.sin(t * 6), z], 6), r0 * (1.15 - .85 * t) * (.35 + .65 * smooth(0, .25, t)), ref=(0, 1, 0), dress=flute(5, .30, 9)))
-    def rock(p):
-        d = np.full(len(p), 99.)
-        for (c, h), nn in zip(B, N):
-            q = (p - c) + [0, 0, .16]; e = np.full(len(p), -99.)
-            for v in nn: e = smax(e, q @ v - np.abs(v * h).sum() * (1 if v[2] > .9 else .78), .22)
-            d = smin(d, e, .12)
-        return smin(d, np.maximum(np.maximum(p[:, 2] + .22, 1.3 - p[:, 0]), np.abs(p[:, 1]) - 6), .2)
-    def f(p):
-        d = rock(p)
-        for l in L: d = smin(d, l(p), .10)
-        return d
-    def paint(p, n, edge, ao):
-        deep = smooth(-1.5, -10, p[:, 2])[:, None]; g = lerp(col("stone_dark"), col("stone_light"), (.10 + .42 * smooth(.0, .22, -n[:, 1] - .35 * n[:, 0]) + .30 * smooth(.35, .5, n[:, 2]))[:, None])
-        cap = smooth(.62, .72, n[:, 2]) * smooth(-1.1, -.8, p[:, 2]); g = lerp(g, lerp(col("ground"), col("ground_hi"), .35), cap[:, None]); b = np.min([l(p) for l in L], 0); w = smooth(.10, .03, b)[:, None]
-        g = lerp(g, lerp(col("bark_dark"), col("bark_light"), (.12 + .58 * smooth(.05, .45, n[:, 2] - n[:, 1] * .5))[:, None]), w); return lerp(shade(g, edge, ao, .25, .35, .5), col("deep"), deep * .85)
-    v, fa, c = sculpt(f, (-3.2, -6.0, -12.0), (4.0, 6.0, 1.1), .1, paint, ao=(.12, .35, .8, 1.6)); M = Mesh(); M.add(v, fa, c, "stone"); M.open = True; return M
+    def distance(p):
+        away = p - centre
+        x, y, z = away @ along / length, away @ across, away @ up
+        out = np.clip(np.abs(x), 0, 1)
+        taper = np.maximum((1 - out**1.7), 0.01) ** 0.9
+        side = np.clip(np.abs(y) / depth, 0, 1)
+        # Broad leaves that sweep outwards to the tips: folded at the rim, smooth along the back.
+        fold = lerp(1.0, np.abs(np.cos(math.pi * folds * np.maximum(np.abs(x) - 0.42 * side, 0))) ** 0.5, smooth(0.15, 0.8, side))
+        lift = rise * length * np.abs(x) ** 2.3 + 0.10 * depth * (np.abs(y) / depth) ** 2
+        wide, high = depth * taper * (0.72 + 0.34 * fold), thick * taper ** 0.8 * (0.80 + 0.20 * fold)
+        round_ = np.sqrt((y / wide) ** 2 + ((z - lift) / np.where(z > lift, high, 0.62 * high)) ** 2 + 1e-6) - 1
+        return np.maximum(round_ * np.minimum(wide, high) * 0.8, (np.abs(x) - 1) * length)
+
+    return distance
+
+
+def tree(height=5.6, seed=0):
+    """The tree of this world: a trunk that swings from side to side, with one upswept crescent of leaves at each swing."""
+    random, k = np.random.default_rng(seed), height / 5.6
+    hand = -1 if seed % 2 else 1
+    boats = []
+    for (x, y, z), length, depth, thick, tilt, turn in (
+        ((-1.05, -0.10, 2.25), 1.85, 0.90, 0.58, -0.14, 0.12),
+        ((1.10, 0.05, 3.65), 1.60, 0.82, 0.54, 0.16, -0.14),
+        ((-0.40, 0.10, 5.00), 1.25, 0.72, 0.50, -0.10, 0.10),
+    ):
+        centre = np.array([hand * x, y, z]) * k
+        boats.append((centre, length * k * 1.12, crescent(centre, length * k, depth * k, thick * k, hand * tilt, hand * turn + random.uniform(-0.1, 0.1))))
+    sway = np.array([(0.30, 0, -0.2), (0.40, 0, 0.8), (-0.75, 0, 1.8), (-0.70, 0, 2.5), (0.85, 0.05, 3.2), (0.80, 0.05, 3.9), (-0.30, 0.1, 5.0)])
+    limbs = [Limb(sway * [hand * k, k, k], np.array([0.52, 0.35, 0.31, 0.27, 0.24, 0.20, 0.13]) * k, ridges=5)]
+    for i in range(3):
+        a = i * math.tau / 3 + 0.6 + random.uniform(-0.3, 0.3)
+        foot = hand * 0.27
+        limbs.append(Limb(np.array([(foot, 0, 0.5), (foot + 0.5 * math.cos(a), 0.5 * math.sin(a), 0.1), (foot + 0.95 * math.cos(a), 0.95 * math.sin(a), -0.1)]) * k, np.array([0.24, 0.07]) * k))
+
+    def wood(p):
+        total = limbs[0](p)
+        for limb in limbs[1:]:
+            total = join(total, limb(p), 0.14 * k)
+        return total
+
+    def paint(p, n):
+        return lerp(color("trunk_dark"), color("trunk_light"), smooth(-0.4, 0.5, n[:, 1] * 0.5 - n[:, 0] * 0.5 + n[:, 2] * 0.4)[:, None])
+
+    trunk = sculpt(wood, np.array([-1.4, -1.3, -0.12]) * k, np.array([1.5, 1.3, 5.1]) * k, 0.045 * k, paint, "trunk", matte("bark"))
+    return [trunk, leaves(boats, ("crown_under", "crown_side", "crown_top"), 0.06 * k, "crown")]
+
+
+def shrub(seed=1):
+    """Two of the same cushions, sitting on the ground."""
+    random, cushions = np.random.default_rng(seed), []
+    for x, y, radius, height, tips in ((0, 0.1, 1.0, 0.85, 6), (0.95, -0.30, 0.62, 0.55, 5)):
+        centre = np.array([x, y, 0.2 * height])
+        cushions.append((centre, radius, cushion(centre, radius, height, (x * 0.2, -0.12), tips, random.uniform(0, 6.28), 0.34, bottom=0.6)))
+    return [leaves(cushions, ("shrub_under", "shrub_side", "shrub_top"), 0.035, "shrub")]
+
+
+# ---------------- rocks ----------------
+
+
+def rock(size=(1.5, 1.15, 1.0), seed=1):
+    """One block of stone with a few big worn faces."""
+    random = np.random.default_rng(seed)
+    angles = np.linspace(0, 2 * math.pi, 6, endpoint=False) + random.uniform(-0.3, 0.3, 6)
+    faces = [unit([math.cos(a), math.sin(a), random.uniform(0.15, 0.6)]) for a in angles] + [unit([0.18, -0.12, 1.0])]
+    depth = [random.uniform(0.62, 0.86) for _ in angles] + [0.62]
+    size = np.array(size)
+
+    def shape(p):
+        q, total = p / size, None
+        for face, d in zip(faces, depth):
+            total = q @ face - d if total is None else cut(total, q @ face - d, 0.07)
+        return total * size.min()
+
+    def paint(p, n):
+        return lerp(color("rock_dark"), color("rock_light"), smooth(0.15, 0.75, n[:, 2] + 0.25 * n[:, 1] - 0.2 * n[:, 0])[:, None])
+
+    return [sculpt(shape, -size * [1.4, 1.4, 0.15], size * [1.4, 1.4, 1.2], 0.05, paint, "rock", matte("rock"))]
+
+
+# ---------------- meadow ----------------
+
+INNER, OUTER, END = 6.9, 45.0, 85.0
+#: How the grass rolls over the cliff: distance back from the edge, and height.
+LIP = [(0.10, -0.9), (0.0, -0.45), (0.10, -0.12), (0.38, 0.0)]
+#: Broad lighter patches: centre in game axes, and half its size.
+PATCHES = [
+    (14, -17, 5.6, 2.4), (36, -14.6, 13.0, 4.8), (64, -15, 9.0, 4.4), (22, -30, 11.0, 4.0), (52, -31, 12.0, 4.2),
+    (16, 13.4, 5.6, 2.4), (39, 14.6, 12.5, 4.2), (66, 13, 8.0, 3.6), (24, 28, 11.0, 4.0),
+]  # fmt: skip
+
+
+def edge(z):
+    """X of the cliff edge on nature's bank, in game axes. Must equal gorgeEdgeX in src/contracts/world.ts."""
+    return 6.3 + 0.7 * math.sin(0.35 * z + 0.6) + 0.3 * math.sin(0.83 * z + 2.0)
+
+
+def patch(x, z, wide, deep):
+    turns = [2 * math.pi * i / 56 for i in range(56)]
+    return [
+        (x + wide * math.cos(a) * (1 + 0.20 * math.sin(2 * a + x)), z + deep * math.sin(a) * (1 + 0.22 * math.cos(3 * a + x)))
+        for a in turns
+    ]
+
+
+def meadow():
+    """One bank of the river. The patches lie in the same plane as the grass, so buildings stand flat on both."""
+    vertices, faces, tones = [], [], []
+
+    def add(points, triangles, tone):
+        start = len(vertices)
+        vertices.extend(points)
+        faces.extend([i + start for i in t] for t in triangles)
+        tones.extend([tone] * len(triangles))
+
+    for side in (-1, 1):
+        rows = [side * (INNER + (OUTER - INNER) * i / 40) for i in range(41)]
+        back, _ = LIP[-1]
+        outline = [(edge(z) + back, z) for z in rows] + [(END, rows[-1]), (END, rows[0])]
+        shapes = [outline] + [patch(*p) for p in PATCHES if p[1] * side > 0]
+        points, loops = [], []
+        for shape in shapes:
+            loops.append(list(range(len(points), len(points) + len(shape))))
+            points.extend(Vector(p) for p in shape)
+        flat, _, triangles, _, _, origins = delaunay_2d_cdt(points, [], loops, 1, 1e-4)
+        light = [any(o > 0 for o in owners) for owners in origins]
+        for tone in (0, 1):
+            add([(x, -z, 0.0) for x, z in flat], [t for t, is_light in zip(triangles, light) if is_light == bool(tone)], tone)
+        rolled = [(edge(z) + off, -z, y) for off, y in LIP for z in rows]
+        n = len(rows)
+        add(rolled, [(k * n + i, k * n + i + 1, (k + 1) * n + i + 1, (k + 1) * n + i) for k in range(len(LIP) - 1) for i in range(n - 1)], 0)
+
+    mesh = bpy.data.meshes.new("meadow")
+    mesh.from_pydata(vertices, [], faces)
+    for tone in ("meadow", "meadow_light"):
+        mesh.materials.append(matte(tone.replace("_", "-"), tone, 0.9))
+    mesh.polygons.foreach_set("material_index", tones)
+    mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+    # Every face looks up or out over the river.
+    for face in mesh.polygons:
+        if face.normal.z < -1e-3 or (abs(face.normal.z) <= 1e-3 and face.normal.x > 0):
+            face.flip()
+    mesh.validate()
+    made = bpy.data.objects.new("meadow", mesh)
+    bpy.context.scene.collection.objects.link(made)
+    return [made]

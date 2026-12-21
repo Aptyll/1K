@@ -13,7 +13,7 @@ measures it in the running game's own renderer, camera, light and modules, with 
     npm run readability -- out --image picture.png                       # the views of any picture, without checks
     npm run readability -- --self-test
 
-It takes about half a minute without a graphics card, and does not run in `npm run check`. `--model` also replaces any
+It takes about a minute without a graphics card, and does not run in `npm run check`. `--model` also replaces any
 other visual, such as `field-ground`.
 
 | File | Shows |
@@ -22,6 +22,7 @@ other visual, such as `field-ground`.
 | `views.jpg` | A crowded fight: normal, light and dark only, blurred, three kinds of color blindness, thumbnails, outlines |
 | `units.png` | Each unit at its real size in the game, its outline, and turned around |
 | `game.png` | The fight at full size |
+| `border.jpg` | The fight with the border on the left bank, on the bridge and on the right bank |
 
 ## The checks
 
@@ -31,7 +32,7 @@ other visual, such as `field-ground`.
 | Sides differ | The average colors of any robot and any nature unit are 20 apart, with normal sight and each kind of color blindness |
 | Roles differ | Within a side, outlines at equal height differ by 25%, or one unit is 1.5 times as tall |
 | Facing shows | 45% of a unit looks different once it turns around |
-| Border shows | The strongest color step along the empty road is at the border, 10 or more, and 1.5 times any other |
+| Border shows | In a crowded fight, what stands at the border shows at least as many pixels as the smallest unit, 20 apart in color from what is behind it, at three places along the road. Or the strongest color step along the empty road is at the border, 10 or more, and 1.5 times any other. |
 | Lane is calm | Lightness varies by 6 at most within each half of the empty road |
 | Nothing hides the fight | With every plot in use, 97% of the road shows, and at least 67% of a small unit at its near edge |
 | A crowd reads | Of 80 units in a melee, 90% show at least 40% of themselves, have half their edge clear, and have their own side's color |
@@ -41,8 +42,8 @@ from Machado, Oliveira and Fernandes 2009.
 
 ## How far to trust it
 
-The limits are judgements, not measurements of people. `controls.ts` holds nine made-up battlefields: a readable one and
-one for each mistake. `--self-test` checks that every check catches its mistake and leaves the rest alone. Run it after
+The limits are judgements, not measurements of people. `controls.ts` holds eleven made-up battlefields: two readable ones and
+one or more for each mistake. `--self-test` checks that every check catches its mistake and leaves the rest alone. Run it after
 changing a limit, a check, the camera or the light.
 
 It cannot see motion, effects, health bars or the HUD, and it does not know whether a unit looks good. Always look at

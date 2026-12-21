@@ -48,15 +48,19 @@ class Piece:
         self.bm = bmesh.new()
         self.colour = self.bm.loops.layers.float_color.new("Color")
 
-    def prism(self, outline, bottom, top, colour, bevel=0.0, upright=False, clip=None, ends=True):
+    def prism(self, outline, bottom, top, colour, bevel=0.0, upright=False, clip=None, ends=True, lean=(0, 1)):
         """An outline pulled up from bottom to top, with bevelled upper edges and no underside.
 
         upright: the outline is (x, z) and is pulled along Y instead, with both faces bevelled.
         clip: cut it off at x = 0 and x = clip, less a centimetre so that no light shows between two sections.
+        lean: how far the top is moved in X, and its depth in Y compared to the foot.
         ends: False leaves out the walls at both ends in X. Walls hidden under a stone can show through as specks.
         """
         b = bmesh.new()
         low, high = ([b.verts.new((x, h, y) if upright else (x, y, h)) for x, y in outline] for h in (bottom, top))
+        for v in high:
+            v.co.x += lean[0]
+            v.co.y *= lean[1]
         b.faces.new(high)
         if upright:
             b.faces.new(low[::-1])
@@ -125,12 +129,13 @@ def halfstone(p):
 
     One half is cut square and the other grew round, for the two sides that meet here. The cleft shows from above.
     """
-    deep, cleft, wide = .74, .17, .92
-    p.prism(rect(-wide - .16, wide + .16, -deep - .16, deep + .16), -.5, .42, CURBS[1], .1)
-    p.prism(rect(-cleft - .05, cleft + .05, -deep + .12, deep - .12), .3, .46, JOINT)
-    p.prism(rect(-wide, -cleft, -deep, deep), .3, 1.15, POST, .12)
+    deep, cleft, wide, foot, top = .6, .2, .78, .36, 1.05
+    p.prism(rect(-wide - .1, wide + .1, -deep - .1, deep + .1), -.5, foot, CURBS[1], .08)
+    p.prism(rect(-cleft - .05, cleft + .05, -deep + .1, deep - .1), foot - .1, foot + .03, JOINT)
+    lean = .13  # the halves lean towards each other like two hands
+    p.prism(rect(-wide, -cleft, -deep, deep), foot - .1, top, POST, .1, lean=(lean, .9))
     turns = [pi * (i / 10 - .5) for i in range(11)]
-    p.prism([(cleft + (wide - cleft) * cos(t), deep * sin(t)) for t in turns], .3, 1.15, POST, .12)
+    p.prism([(cleft + (wide - cleft) * cos(t), deep * sin(t)) for t in turns], foot - .1, top, POST, .1, lean=(-lean, .9))
 
 
 def road(p):

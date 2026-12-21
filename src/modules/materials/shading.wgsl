@@ -143,16 +143,16 @@ fn paintedLight(facing: f32, softness: f32) -> f32 {
   return border * mix(0.60, 1.0, max(facing, 0.0));
 }
 
-// The warm light a glowing heart throws on the inside of the shells around it. The outside faces
-// away from the heart, so it stays clean.
-fn heartLight(p: MaterialPoint, normal: vec3f) -> vec3f {
-  if (p.heart.w <= 0.0) { return vec3f(0.0); }
+// How strongly a glowing heart lights the inside of the shells around it, from 0 to 1. The outside
+// faces away from the heart, so it stays clean. It reaches further than real light.
+// A unit's small heart tints less than a base's sun, because warmer shells are harder to tell from nature
+// with colour blindness.
+fn heartLight(p: MaterialPoint, normal: vec3f) -> f32 {
+  if (p.heart.w <= 0.0) { return 0.0; }
   let toHeart = p.heart.xyz - p.world;
   let apart = max(length(toHeart), p.heart.w);
-  let facing = smoothstep(-0.1, 0.5, dot(normal, toHeart / apart));
-  // Reaches further than real light, and turns from gold to deep orange on the way.
-  let near = square(p.heart.w / apart);
-  return mix(vec3f(1.0, 0.24, 0.04), vec3f(1.0, 0.46, 0.12), near) * 4.0 * near * facing;
+  let strength = mix(0.45, 1.0, smoothstep(0.6, 0.8, p.heart.w));
+  return strength * smoothstep(-0.1, 0.5, dot(normal, toHeart / apart)) * smoothstep(0.0, 0.35, square(p.heart.w / apart));
 }
 
 fn respond(look: Look, p: MaterialPoint, l: MaterialLight, normal: vec3f, turning: f32) -> vec3f {
@@ -193,7 +193,9 @@ fn respond(look: Look, p: MaterialPoint, l: MaterialLight, normal: vec3f, turnin
   }
 
   color += look.sheen * (ambient + l.sunColor * 0.4) * (1.0 - lit) * smoothstep(0.35, 0.95, 1.0 - nv);
-  color += body * heartLight(p, normal);
+  // Pale shells turn amber instead of brighter, because orange light on white would wash out to pink.
+  let warm = heartLight(p, normal);
+  color = color * mix(vec3f(1.0), vec3f(1.05, 0.66, 0.30), warm) + max(body, vec3f(0.08)) * vec3f(1.0, 0.34, 0.06) * 0.5 * warm;
 
   // A drawn edge light. It outlines shapes against the road, but leaves flat ground alone.
   let edge = smoothstep(0.52, 0.80, 1.0 - nv) * smoothstep(0.0, 0.35, dot(normal, l.rimDirection)) * (1.0 - smoothstep(0.8, 0.98, normal.y));

@@ -18,6 +18,8 @@ export interface Fighter {
   lastFight: number;
   /** The last tick it had something to attack in range. */
   lastInRange: number;
+  /** It has walked in from its building, or back from a fight beside the lane. */
+  inLane: boolean;
   target: Fighter | null;
 }
 
@@ -29,6 +31,8 @@ const CELL = 3;
 const MIN_X = -FIELD.halfLength;
 const BUCKETS = Math.ceil((FIELD.halfLength * 2) / CELL) + 1;
 const BUILDING_RADIUS = 2.4;
+/** The largest unit radius. */
+const WIDEST = 1.5;
 /** Units reach plots at the edges, but no further. */
 const EDGE_Z = 17;
 
@@ -84,10 +88,20 @@ export class Combat {
     const destination = unit.order === 'move' ? unit.goal : this.fight(f) ?? null;
     if (destination && unit.order !== 'hold') this.walk(f, destination);
     this.separate(f);
+    this.keepOnRoad(f, destination);
     unit.x = clamp(unit.x, MIN_X + 1, FIELD.halfLength - 1);
     unit.z = clamp(unit.z, -EDGE_Z, EDGE_Z);
 
     if ((unit.order === 'move' || unit.order === 'march') && unit.goal && distance(unit, unit.goal) < 1) nextOrder(unit);
+  }
+
+  /** A unit that has reached the lane stays on it, unless its target is beside it. */
+  private keepOnRoad(f: Fighter, destination: Point | null): void {
+    const { unit } = f;
+    const edge = FIELD.laneHalfWidth - f.stats.radius;
+    if (destination && Math.abs(destination.z) > FIELD.laneHalfWidth) f.inLane = false;
+    else if (Math.abs(unit.z) <= edge) f.inLane = true;
+    else if (f.inLane) unit.z = clamp(unit.z, -edge, edge);
   }
 
   /** Attacks if it can. Returns where to walk, or null to stand still. */
@@ -116,7 +130,7 @@ export class Combat {
       }
       if (unit.order === 'march') return solid;
     }
-    if (unit.order === 'march') return unit.goal ?? { x: unit.x + forwardOf(unit.side) * 10, z: f.laneZ };
+    if (unit.order === 'march') return unit.goal ?? { x: unit.x + forwardOf(unit.side) * 8, z: f.laneZ };
     return post && distance(unit, post) > 1.5 ? post : null;
   }
 
@@ -252,8 +266,11 @@ export class Combat {
     const side = enemyOf(unit.side);
     const base = this.state.bases[side];
     if (this.state.tick < base.safeUntilTick) return;
-    base.hp -= damage;
-    this.emit({ type: 'base-hit', side, damage });
+    const { weakensFrom, weakensPerMinute } = TUNING.core;
+    const late = Math.max(0, this.state.tick / (60 * TICKS_PER_SECOND) - weakensFrom);
+    const hit = damage * (1 + late * weakensPerMinute);
+    base.hp -= hit;
+    this.emit({ type: 'base-hit', side, damage: hit });
   }
 
   private buildingsShoot(): void {
@@ -319,10 +336,12 @@ export class Combat {
   /** Pushes overlapping units apart. Heavier ones move less. */
   private separate(f: Fighter): void {
     const { unit, stats } = f;
-    this.near(unit.x, stats.radius + 1.4, (other) => {
+    this.near(unit.x, (stats.radius + WIDEST) * TUNING.elbowRoom, (other) => {
       if (other === f || other.unit.hp <= 0) return;
-      const gap = stats.radius + other.stats.radius;
+      const friends = other.unit.side === unit.side;
+      const gap = (stats.radius + other.stats.radius) * (friends ? TUNING.elbowRoom : 1);
       const dx = unit.x - other.unit.x;
+      if (dx >= gap || dx <= -gap) return;
       const dz = unit.z - other.unit.z;
       const squared = dx * dx + dz * dz;
       if (squared >= gap * gap) return;

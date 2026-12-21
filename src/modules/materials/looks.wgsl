@@ -64,11 +64,11 @@ fn paintedMetal(p: MaterialPoint) -> Look {
 fn heartGlow(p: MaterialPoint, foot: Footprint) -> vec4f {
   let nv = clamp(dot(p.normal, p.view), 0.0, 1.0);
   let flow = vec3f(0.0, -p.time * 0.12, p.time * 0.05);
-  let heat = nv + 0.12 * detail(p.local + flow, 0.30, foot.metres);
+  let heat = nv + 0.05 * detail(p.local + flow, 0.55, foot.metres);
   let edge = p.baseColor * vec3f(1.0, 0.24, 0.35);
   let gold = p.baseColor * vec3f(1.15, 1.10, 1.0);
   let core = mix(p.baseColor, vec3f(1.0, 0.88, 0.58), 0.85) * 1.9;
-  let color = mix(mix(edge, gold, smoothstep(0.30, 0.62, heat)), core, smoothstep(0.74, 0.92, heat));
+  let color = mix(mix(edge, gold, smoothstep(0.30, 0.62, heat)), core, smoothstep(0.72, 0.97, heat));
   return vec4f(color * (1.0 + 0.08 * sin(p.time * 2.2)), 1.0);
 }
 
@@ -137,8 +137,8 @@ fn leaf(p: MaterialPoint, foot: Footprint) -> Look {
   look.roughness = 0.62;
   look.softness = 0.20;
   look.shade = vec3f(0.30, 1.0, 0.52);
-  look.coat = 0.55;
-  look.coatRoughness = 0.30;
+  look.coat = 0.40;
+  look.coatRoughness = 0.55;
   look.mirrorTint = vec3f(0.95, 1.05, 0.85);
   look.through = p.baseColor * vec3f(1.5, 1.25, 0.35) * 0.30;
   look.rim = 0.9;

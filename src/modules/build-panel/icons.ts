@@ -49,6 +49,9 @@ export const roleIcon = (side: Side, role: Role): string =>
 
 export const GOLD = `<span class="gold">${svg(24, '<path d="M8 4h8l6 8-6 8H8l-6-8z"/><path class="shade" d="M9.5 8h5l3 4-3 4h-5l-3-4z"/>')}</span>`;
 
+/** The core's shield keeps a building here from harm. */
+export const SHIELD = `<span class="glyph">${svg(24, '<path d="M12 2l8 3v7c0 5-3 8-8 10-5-2-8-5-8-10V5z"/>')}</span>`;
+
 export type ActionIcon = 'attack-move' | 'move' | 'hold' | 'stop' | 'upgrade' | 'sell';
 const ACTIONS: Record<ActionIcon, string> = {
   'attack-move': '<path d="M4 20l2-5 9-11 5-1-1 5-11 9zM5 13l6 6-2 2-6-6z"/>',

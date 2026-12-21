@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLOR_BLINDNESS, VISIONS, area, averageLab, covered, difference, grow, labOf, seenAs, separation, shapeDifference, strongestStep, visibleChange } from './pictures';
+import { COLOR_BLINDNESS, VISIONS, area, averageLab, changedPixels, covered, difference, grow, labOf, seenAs, separation, shapeDifference, strongestStep, visibleChange } from './pictures';
 import type { Lab, Mask, Picture } from './pictures';
 
 const size = 60;
@@ -62,4 +62,17 @@ describe('shapes', () => {
 it('finds the strongest step along the lane', () => {
   const row = Array.from({ length: 40 }, (_, i): Lab => [i < 25 ? 30 : 50, 0, 0]);
   expect(strongestStep(row, 3)).toEqual({ index: 25, size: 20, next: 0 });
+});
+
+describe('changedPixels', () => {
+  const ground = paint(block, [90, 90, 90], [90, 90, 90]);
+  it('finds exactly what was added', () => {
+    expect(changedPixels(paint(block, [255, 255, 255], [90, 90, 90]), ground, VISIONS, 20).data).toEqual(block.data);
+  });
+  it('leaves out a change that some people cannot see', () => {
+    // About as light as the ground, so that only its hue differs.
+    const hue = paint(block, [140, 72, 72], [90, 90, 90]);
+    expect(area(changedPixels(hue, ground, ['normal'], 20))).toBe(area(block));
+    expect(area(changedPixels(hue, ground, ['normal', 'grayscale'], 20))).toBe(0);
+  });
 });

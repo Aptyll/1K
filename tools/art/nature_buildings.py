@@ -9,7 +9,6 @@ version of what its creature is known for. Metres, Z up, facing -Y, which is the
 
 import math
 import os
-import random
 import sys
 
 import bpy
@@ -65,23 +64,6 @@ def grown(piece, points, radii, stops, sides=12, steps=5):
     piece.rings(rings, [ramp(stops, i / (len(rings) - 1)) for i in range(len(rings))], "leaf")
 
 
-def sickle(piece, turn, radius, sweep, width, rise, foot=Vector()):
-    """A long blade bent sideways like a drawn cut, climbing from root to tip."""
-    rows, spine, sides, normals, widths = 12, [], [], [], []
-    for i in range(rows + 1):
-        t = i / rows
-        a = turn + sweep * t ** 1.3
-        spine.append(foot + polar(.35 + radius * t ** .9, a, .35 + rise * t ** 1.6))
-        widths.append(max(.015, width * math.sin(math.pi * (.12 + .88 * t) ** .8) ** .8))
-    for i in range(rows + 1):
-        along = (spine[min(i + 1, rows)] - spine[max(i - 1, 0)]).normalized()
-        side = UP.cross(along).normalized()
-        sides.append(side)
-        normals.append(along.cross(side))
-    stops = [(0, JADE_DEEP), (.4, JADE), (.75, JADE_LIGHT), (1, LIME)]
-    piece.lens(spine, sides, normals, widths, .09, .25, lambda t, s: ramp(stops, t).lerp(rgb(PALE), .75 if s < -.9 and t > .15 else 0), "leaf", half=2)
-
-
 def spiky(piece, centre, radius):
     """A burr: a pink ball under thick pale spikes."""
     n, count = 14, 26
@@ -114,63 +96,74 @@ def cup(piece, foot, size):
     piece.revolve([(.001, .5), (.54, .5), (.56, .62), (.36, .72), (.001, .76)], "#C9E03A", "glow-nectar", segments=16, at=at)
 
 
+def horn(piece, side, thick, end):
+    """One of the ram's horns, curling over, out and down for `end` degrees. A longer, thicker one hides a smaller one."""
+    points, radii = [], []
+    count = round(end / 20)
+    for i in range(count + 1):
+        turned = end * i / count
+        a, along = math.radians(100 - turned), turned / 360
+        r = .98 + .12 * along
+        points.append(Vector((side * (1.22 + .45 * along + r * math.cos(a)), -.95 - 1.0 * along, 1.5 + r * math.sin(a))))
+        radii.append(thick * (1 - i / count) ** .6 + .03)
+    grown(piece, points, radii, [(0, PLUM_LIGHT), (.1, "#A08468"), (.24, "#CBD98F"), (1, "#E6EBB2")], 12, 2)
+
+
 def tank_grove():
-    """A leafy hump that carries the ram's two great curled horns."""
+    """A low leafy back that carries the ram's two great curled horns, which grow with each level."""
     b = Piece("nature-tank-grove")
-    hump = ([Vector(p) for p in ((0, 1.5, .3), (0, .9, 1.15), (0, .05, 1.5), (0, -.8, 1.25), (0, -1.35, .45))], [.55, .95, 1.05, .85, .4])
-    brow = ([Vector((s * .82, -.75, 2.5 - .06 * abs(s))) for s in (-1, -.35, .35, 1)], [.44, .48, .48, .44])  # the horns grow out of it
-    skin = wood(b, [hump, brow, *roots((0, -.3, 0), (-155, -122, -90, -58, -25, 15, 60, 120, 165), 2.1, .42, 1.1)], 2000, 2.4)
-    for s in (-1, 1):
-        points, radii = [], []
-        for i in range(17):
-            t = i / 16
-            a = math.radians(125 - 430 * t)
-            r = .8 * (1 - t) ** .75 + .18
-            points.append(Vector((s * (1.0 + .35 * t + r * math.cos(a) * (1 + .25 * (t < .1))), -.75 - .75 * t, 1.55 + r * math.sin(a))))
-            radii.append(.4 * (1 - t) ** .7 + .03)
-        grown(b, points, radii, [(0, "#2A6B44"), (.42, "#5C9A4C"), (.68, "#BDD274"), (1, "#F3F5C0")], 12, 3)
-    # a thatch of big leaves, front to back, so each row covers the roots of the one behind it
-    for row, y in enumerate((-1.15, -.6, 0, .6, 1.15)):
-        for k in (-.62, 0, .62) if row % 2 else (-.85, -.3, .3, .85):
-            thatch(b, skin, k * (.75 if row in (0, 4) else 1), y, (k * .7, 1, 0), (.85, 1.1, 1.25, 1.2, .95)[row], .42)
-    # a shaggy fringe over the brow, so that it is a head of leaves and not a pot
-    for k in range(5):
-        x = (k - 2) * .36
-        b.leaf((1.5, 1.75, 2.0, 1.75, 1.5)[k], .42, frame(Vector((x, -.8, 3.02)), (x * .5, -1, -.25), (0, -.25, 1)), 0, -1.5, cup=-.25, thickness=.06, rows=7)
-    # level 2: a fan of great leaves behind the brow
-    two = Piece(f"{b.name}-2")
-    for k in range(5):
-        a = math.radians(90 + (k - 2) * 34)
-        d = Vector((math.cos(a), .35, math.sin(a)))
-        two.leaf((1.7, 2.0, 2.2, 2.0, 1.7)[k], .5, frame(Vector((d.x * .5, .75, 1.7 + d.z * .4)), d, (0, -1, .4)), 0, -.35, cup=-.25, thickness=.07, rows=8)
-    # level 3: a second pair of horns, below the first
-    three = Piece(f"{b.name}-3")
-    for s in (-1, 1):
-        grown(three, [Vector((s * .6, -.7, 1.15)), Vector((s * 1.2, -1.2, .7)), Vector((s * 1.7, -1.75, .55)), Vector((s * 1.75, -2.2, .95)), Vector((s * 1.45, -2.35, 1.4))],
-              [.36, .34, .27, .17, .03], [(0, "#2A6B44"), (.42, "#5C9A4C"), (.68, "#BDD274"), (1, "#F3F5C0")], 12, 4)
-    return b, two, three
+    hump = ([Vector(p) for p in ((0, 1.8, .25), (0, 1.1, .8), (0, .2, 1.05), (0, -.6, 1.1), (0, -1.3, .5))], [.5, .85, 1.0, .85, .45])
+    brow = ([Vector((s, -.85, 2.3 - .1 * abs(s))) for s in (-1.05, -.4, .4, 1.05)], [.5, .55, .55, .5])  # the horns grow out of it
+    skin = wood(b, [hump, brow, *roots((0, -.1, 0), (-135, -108, -72, -45, 10, 50, 90, 130, 170), 2.1, .4, .9)], 2000, 2.4)
+    # a thatch of broad leaves, front to back, so each row covers the roots of the one behind it
+    for row, y in enumerate((-.45, .25, .95, 1.5)):
+        for k in (-.45, .45) if row % 2 else (-.8, 0, .8):
+            thatch(b, skin, k, y, (k * .6, 1, 0), (1.35, 1.35, 1.2, .9)[row], .6)
+    # a short fringe that lies flat over the brow, between the horns
+    for k in range(3):
+        x = (k - 1) * .5
+        b.leaf((1.9, 2.3, 1.9)[k], .52, frame(Vector((x, -.35, 2.8)), (x * .3, -1, .32), (0, .32, 1)), 0, -1.75, cup=-.2, thickness=.06, rows=7)
+    more = [Piece(f"{b.name}-{level}") for level in (2, 3)]
+    for piece, thick, end in zip((b, *more), (.42, .53, .64), (215, 285, 370)):
+        for s in (-1, 1):
+            horn(piece, s, thick, end)
+    return b, *more
+
+
+def blade(piece, side, size, back):
+    """One of the runner's great sickles, standing up and closing over the middle like a bracket."""
+    path = [Vector((side * x * size, back + y * size, .3 + z * size)) for x, y, z in ((.35, 0, 0), (1.25, -.1, .35), (1.8, -.1, 1.15), (1.65, 0, 2.05), (1.0, .05, 2.7), (.2, 0, 2.95))]
+    (rings,) = tube_rings(path, [.1] * len(path), 4, 4)
+    spine = [sum(ring, Vector()) / len(ring) for ring in rings]
+    rows = len(spine) - 1
+    sides, normals, widths = [], [], []
+    for i in range(rows + 1):
+        along = (spine[min(i + 1, rows)] - spine[max(i - 1, 0)]).normalized()
+        normal = Vector((0, -1, .45))
+        normal = (normal - along * normal.dot(along)).normalized()
+        sides.append(normal.cross(along))
+        normals.append(normal)
+        widths.append(max(.015, .46 * size * math.sin(math.pi * (.1 + .9 * i / rows) ** .8) ** .75))
+    stops = [(0, JADE_DEEP), (.35, JADE), (.66, JADE_LIGHT), (.84, "#DDEFA0"), (1, "#F3F5C0")]
+    piece.lens(spine, sides, normals, widths, .12, .25, lambda t, s: rgb(PINK) if s * side < -.9 and t < .8 else ramp(stops, t), "leaf", half=2)
 
 
 def runner_grove():
-    """A wheel of sickle blades around three buds that are ready to run."""
-    b, rnd = Piece("nature-runner-grove"), random.Random(3)
+    """Two great sickles that close over three buds, ready to run. Each level adds a taller pair behind."""
+    b = Piece("nature-runner-grove")
     wood(b, [([Vector((0, 0, .1)), Vector((0, 0, .5)), Vector((0, 0, .85))], [1.0, .75, .5]), *roots((0, 0, 0), range(-170, 180, 45), 1.7, .24, .6)], 1300, 1.0)
-    for k in range(7):
-        turn = TAU * k / 7 + rnd.uniform(-.06, .06)
-        big = (1, .78)[k % 2]
-        sickle(b, turn, 1.85 * big, 1.25, .42 * big, 1.75 * big, Vector((0, 0, .1)))
+    for k in range(6):  # a short dark collar
+        d = polar(1, TAU * (k + .5) / 6, 0)
+        b.leaf(1.15, .4, frame(d * .45 + UP * .5, d + UP * .35, UP), 0, -.6, cup=.25, thickness=.05, rows=6, stops=[(0, "#123F32"), (1, JADE_DEEP)])
     for k in range(3):
         d = polar(1, TAU * k / 3 - TAU / 4, 0)
         root = Vector((0, 0, .7)) + d * .36
         grown(b, [root, root + d * .16 + UP * .35, root + d * .2 + UP * .75, root + d * .08 + UP * 1.2], [.2, .36, .3, .03],
               [(0, JADE), (.5, LIME), (1, PALE)], 10, 4)
-    # three great blades more for each level, wider and higher than the wheel
-    more = []
-    for level in (2, 3):
-        extra = Piece(f"{b.name}-{level}")
-        for k in range(3):
-            sickle(extra, TAU * (k + .5 * (level - 2) + .1) / 3, 2.3, 1.1, .5, 2.5, Vector((0, 0, .1)))
-        more.append(extra)
+    more = [Piece(f"{b.name}-{level}") for level in (2, 3)]
+    for piece, size, back in zip((b, *more), (.95, 1.11, 1.27), (0, .55, 1.1)):
+        for s in (-1, 1):
+            blade(piece, s, size, back)
     return b, *more
 
 
@@ -249,12 +242,12 @@ def harvester():
     for k, size in enumerate((1.0, .84, .92)):
         c = polar(.78, TAU * k / 3 - TAU / 4 + .3, .12)
         cup(b, c, size)
-    # two more cups for each level, outside the first three
+    # two more cups for each level, set to the left and right, so that they stay off the road
     more = []
     for level in (2, 3):
         extra = Piece(f"{b.name}-{level}")
         for k in (0, 1):
-            cup(extra, polar(1.95, TAU * (k / 2 + (level - 2) / 4) + .35, .1), .78)
+            cup(extra, polar(2.05, math.pi * k + .35 + math.radians(25 if level == 2 else -25), .1), .78)
         more.append(extra)
     return b, *more
 
