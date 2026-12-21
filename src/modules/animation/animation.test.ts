@@ -7,10 +7,10 @@ import { attackSeconds } from './timing';
 const clip = { length: 1.2, contact: 0.5 };
 
 function robot(over: Partial<UnitState> = {}, x = 0): UnitView {
-  const state: UnitState = { id: 1, type: 'robot-tank', side: 'robots', x, z: 0, dirX: 1, dirZ: 0, hp: 10, maxHp: 10, action: 'move', ...over };
+  const state: UnitState = { id: 1, type: 'robot-tank', role: 'tank', side: 'robots', ownerId: 'a', x, z: 0, dirX: 1, dirZ: 0, hp: 10, maxHp: 10, action: 'move', order: 'march', goal: null, ...over };
   return { state, x, z: 0 };
 }
-const attacked: MatchEvent = { type: 'unit-attacked', unitId: 1, fromX: 0, fromZ: 0, toX: 1, toZ: 0 };
+const attacked: MatchEvent = { type: 'unit-attacked', unitId: 1, unitType: 'robot-tank', targetId: 2, chain: [], splash: 0, fromX: 0, fromZ: 0, toX: 1, toZ: 0 };
 
 describe('attack timing', () => {
   it('lands the blow when the rules report the hit', () => {
@@ -54,6 +54,12 @@ describe('unit memory', () => {
     expect(memories.of(unit).sinceAttack).toBe(0);
     memories.update({ dt: 0.1, units: [], events: [] });
     expect(memories.of(unit).sinceAttack).toBe(Infinity);
+  });
+
+  it('lets a unit without orders stand idle', () => {
+    const memories = new Memories();
+    const unit = robot({ action: 'idle' });
+    expect(poseRobot(unit, memories.of(unit)).clip).toBe('idle');
   });
 
   it('notices damage', () => {
