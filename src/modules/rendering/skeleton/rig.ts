@@ -1,4 +1,4 @@
-import type { ClipName } from '@contracts';
+import type { ClipName, Vec3 } from '@contracts';
 import type { GltfNode, OpenedGlb } from '../gltf';
 import { fromTranslationRotationScale, identity, multiply } from '../matrix';
 import type { Mat4 } from '../matrix';
@@ -36,6 +36,8 @@ export interface Skeleton {
   rig: Rig;
   /** `BYTES_PER_INFLUENCE` for each vertex of the mesh. */
   influences: Uint8Array<ArrayBuffer>;
+  /** The furthest any clip takes a vertex from the model's origin, in metres. */
+  reach: number;
 }
 
 const NO_PARENT = -1;
@@ -162,8 +164,11 @@ export class RigBuilder {
     this.influences.push(out);
   }
 
-  /** `origins` gives, for each vertex of the finished mesh, its place in the order they were added. */
-  build(origins: Uint32Array): Skeleton {
+  /**
+   * `origins` gives, for each vertex of the finished mesh, its place in the order they were added.
+   * `positionOf` gives its resting place.
+   */
+  build(origins: Uint32Array, positionOf: (vertex: number) => Vec3): Skeleton {
     const added = new Uint8Array(this.influences.reduce((sum, part) => sum + part.length, 0));
     let offset = 0;
     for (const part of this.influences) {
@@ -174,7 +179,8 @@ export class RigBuilder {
     const from = new BigUint64Array(added.buffer);
     const influences = new Uint8Array(origins.length * BYTES_PER_INFLUENCE);
     new BigUint64Array(influences.buffer).set(BigUint64Array.from(origins, (origin) => from[origin]!));
-    return { rig: this.bake(), influences };
+    const rig = this.bake();
+    return { rig, influences, reach: reachOf(rig, influences, positionOf) };
   }
 
   private bake(): Rig {
@@ -236,4 +242,38 @@ export class RigBuilder {
     }
     return out;
   }
+}
+
+/**
+ * Follows the box around each joint's vertices through every frame. A blended
+ * vertex lies between the places its joints take it to, so nothing reaches further.
+ */
+function reachOf({ jointCount, frameCount, matrices }: Rig, influences: Uint8Array, positionOf: (vertex: number) => Vec3): number {
+  const low = Array.from({ length: jointCount }, () => [Infinity, Infinity, Infinity]);
+  const high = Array.from({ length: jointCount }, () => [-Infinity, -Infinity, -Infinity]);
+  for (let vertex = 0; vertex * BYTES_PER_INFLUENCE < influences.length; vertex++) {
+    const position = positionOf(vertex);
+    for (let slot = 0; slot < 4; slot++) {
+      const at = vertex * BYTES_PER_INFLUENCE + slot;
+      if (!influences[at + 4]) continue;
+      const joint = influences[at]!;
+      position.forEach((value, axis) => {
+        low[joint]![axis] = Math.min(low[joint]![axis]!, value);
+        high[joint]![axis] = Math.max(high[joint]![axis]!, value);
+      });
+    }
+  }
+  let reach = 0;
+  for (let i = 0; i < frameCount * jointCount; i++) {
+    const [from, to] = [low[i % jointCount]!, high[i % jointCount]!];
+    for (let corner = 0; corner < 8; corner++) {
+      const [x, y, z] = [0, 1, 2].map((axis) => (corner & (1 << axis) ? to[axis]! : from[axis]!)) as [number, number, number];
+      const row = (r: number) => {
+        const m = i * FLOATS_PER_JOINT + r * 4;
+        return matrices[m]! * x + matrices[m + 1]! * y + matrices[m + 2]! * z + matrices[m + 3]!;
+      };
+      reach = Math.max(reach, Math.hypot(row(0), row(1), row(2)));
+    }
+  }
+  return reach;
 }

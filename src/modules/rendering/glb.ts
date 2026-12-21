@@ -4,7 +4,7 @@ import { DEFAULT_MATERIAL, TEXTURE_SLOTS } from './material';
 import type { Material, TextureSlot, TextureUse } from './material';
 import { identity, multiply } from './matrix';
 import type { Mat4 } from './matrix';
-import { MeshBuilder } from './mesh';
+import { MeshBuilder, positionOf } from './mesh';
 import type { Model } from './mesh';
 import { RigBuilder, localMatrix } from './skeleton/rig';
 
@@ -134,5 +134,7 @@ export function modelFromGlb(data: ArrayBuffer): Model {
     if (bufferView === undefined) throw new Error(`image ${i} is not packed inside the .glb`);
     return { bytes: glb.bytes(bufferView), type: mimeType };
   });
-  return { mesh, materials, images, skeleton: rig?.build(mesh.origins) };
+  const skeleton = rig?.build(mesh.origins, (vertex) => positionOf(mesh, vertex));
+  // Copies are culled by their radius, and a clip may reach further than the rest pose.
+  return { mesh: skeleton ? { ...mesh, radius: Math.max(mesh.radius, skeleton.reach) } : mesh, materials, images, skeleton };
 }

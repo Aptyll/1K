@@ -30,6 +30,11 @@ export interface Mesh {
   radius: number;
 }
 
+export function positionOf({ vertices }: Mesh, vertex: number): Vec3 {
+  const [x, y, z] = new Float32Array(vertices, vertex * VERTEX_LAYOUT.arrayStride, 3);
+  return [x!, y!, z!];
+}
+
 /** A mesh with the materials it points to. */
 export interface Model {
   mesh: Mesh;

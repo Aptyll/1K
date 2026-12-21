@@ -42,9 +42,11 @@ test('skinned vertices and loose parts follow their bones through a clip', () =>
   builder.addRigid(2, 1);
   builder.addRigid(3, 1);
   // The mesh put the badge first, and split the stand's vertex in two.
-  const { rig, influences } = builder.build(new Uint32Array([1, 0, 2, 2]));
+  const { rig, influences, reach } = builder.build(new Uint32Array([1, 0, 2, 2]), () => [0, 1.5, 0]);
   const [badge, upper, stand, standAgain] = [0, 1, 2, 3].map((vertex) => influences[vertex * BYTES_PER_INFLUENCE]!);
   expect(standAgain).toBe(stand);
+  // 1.5 m high at rest, and lifted 2 m by the clip.
+  expect(reach).toBeCloseTo(3.5);
   expect(rig.jointCount).toBe(3);
 
   const move = rig.clips.get('move')!;
@@ -60,12 +62,12 @@ test('skinned vertices and loose parts follow their bones through a clip', () =>
 test('weights always add up, and bones without vertices are left out', () => {
   const builder = RigBuilder.for(createFile())!;
   builder.addSkinned(0, [0, 1, 1, 0], [0.4, 0.4, 0.4, 0]);
-  const { influences } = builder.build(new Uint32Array([0]));
+  const { influences } = builder.build(new Uint32Array([0]), () => [0, 0, 0]);
   expect(influences).toHaveLength(BYTES_PER_INFLUENCE);
   expect(influences.slice(4).reduce((sum, weight) => sum + weight, 0)).toBe(255);
   const onlyLower = RigBuilder.for(createFile())!;
   onlyLower.addSkinned(0, [0, 1, 0, 0], [1, 0, 0, 0]);
-  expect(onlyLower.build(new Uint32Array([0])).rig.jointCount).toBe(1);
+  expect(onlyLower.build(new Uint32Array([0]), () => [0, 0, 0]).rig.jointCount).toBe(1);
 });
 
 test('mistakes in a file are explained', () => {
