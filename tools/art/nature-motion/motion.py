@@ -204,6 +204,7 @@ class Clip:
     loop = False
     springs = SPRINGS
     events = {}  # moments the game or the effects may want, by name
+    fastest = 45  # degrees a bone may turn in one frame, which test_motion.py checks
     sizes = {}  # bone: a curve of its size, for something that is thrown away and grows back
 
     def foot(self, leg, t):
@@ -290,25 +291,27 @@ class Trot(Move):
 
     def body(self, t):
         wave = lambda lag, amount: amount * math.sin(2 * math.pi * (t - lag))
-        # The front feet land a moment after the back ones, so the body rocks a little as it bounces.
-        back, front = self.back(t), self.back(t - 0.05)
-        pitch = -math.degrees(math.atan2(0.09 * (front - back), 1.3))
+        # The shoulders lead, and the hips rise and fall half a beat later.
+        back, front = self.back(t - 0.10), self.back(t)
+        pitch = -math.degrees(math.atan2(0.10 * (front - back), 1.3))
         return {
-            "shift": (wave(0.02, 0.04), 0, -0.02 + 0.09 * back),
+            "shift": (wave(0.02, 0.04), 0, -0.07 + 0.10 * back),
             "hips": (pitch + 3.0, wave(0.40, 9), wave(0.05, 4)),
             "spine": (3 * back, wave(0.14, 6), wave(0.12, 2)),
             "chest": (-2 * front, wave(0.18, 10), wave(0.5, 4)),
             # Nose down, as if it means to go through whatever is in the way.
-            "neck": (5 - 3 * self.back(t - 0.09), wave(0.68, 8), wave(0.5, -3)),
-            "head": (2 - 4 * self.back(t - 0.12), wave(0.68, 8), wave(0.55, -4)),
+            "neck": (3 - 3 * self.back(t - 0.09), wave(0.68, 8), wave(0.5, -3)),
+            "head": (0 - 4 * self.back(t - 0.12), wave(0.68, 8), wave(0.55, -4)),
         }
 
     def foot(self, leg, t):
         p = (t - self.lands[leg]) % 1.0 - self.planted
-        if p < 0 or leg.startswith("back"):
+        if leg.startswith("back"):
             return super().foot(leg, t)
+        if p < 0:
+            return (0, self.stride * (p + self.planted / 2), 0, self.roll_off(p + self.planted), 0)
         out = 0.10 * math.sin(math.pi * p / (1 - self.planted)) * (1 if leg.endswith("L") else -1)
-        return (out, 0.07 + self.reach_y(p), self.reach_z(p), self.reach_heel(p), 0)
+        return (out, self.reach_y(p), self.reach_z(p), self.reach_heel(p), 0)
 
 
 class Idle(Clip):
@@ -465,19 +468,19 @@ class Shove(Attack):
     def __init__(self):
         super().__init__()
         hook, c = self.body, curve
-        self.drive = c((0, 0), (0.08, -0.05), (0.34, 0.42), (0.42, 0.46), (0.50, -0.62), (0.58, -0.86), (0.74, -0.80), (1.04, 0.06), (1.24, 0))
-        self.sink = c((0, 0), (0.10, 0.04), (0.34, -0.32), (0.42, -0.36), (0.50, -0.10), (0.62, -0.15), (0.78, -0.10), (1.02, -0.07), (1.2, 0.015), (1.4, 0))
-        self.rear = c((0, 0), (0.34, -9), (0.42, -11), (0.50, 2), (0.62, 5), (0.80, 3), (1.18, -1), (1.4, 0))
+        self.drive = c((0, 0), (0.08, -0.05), (0.28, 0.56), (0.40, 0.62), (0.50, -0.58), (0.58, -0.86), (0.74, -0.80), (1.04, 0.06), (1.24, 0))
+        self.sink = c((0, 0), (0.08, 0.05), (0.28, -0.39), (0.40, -0.42), (0.50, -0.10), (0.62, -0.15), (0.78, -0.10), (1.02, -0.07), (1.2, 0.015), (1.4, 0))
+        self.rear = c((0, 0), (0.28, -3), (0.40, -4), (0.50, 2), (0.62, 5), (0.80, 3), (1.18, -1), (1.4, 0))
         # The right back foot steps up under the body during the coil and pushes. The left one stays and stretches.
         self.step_y = c((0.12, 0), (0.30, -0.34), (0.86, -0.34), (1.06, 0))
         self.step_z = c((0.12, 0), (0.21, 0.16), (0.30, 0), (0.86, 0), (0.96, 0.14), (1.06, 0))
 
         def body(t):
             pose = hook(t)
-            for bone, kept in (("neck", 0.45), ("head", 0.4), ("chest", 0.9)):
+            for bone, kept in (("neck", 0.35), ("head", 0.3), ("chest", 0.9)):
                 pitch, yaw, roll = pose[bone]
                 rest = REST[bone][0]
-                pose[bone] = (rest + (pitch - rest) * (kept if pitch < rest else 0.7), yaw, roll)
+                pose[bone] = (rest + (pitch - rest) * (kept if pitch < rest or bone != "chest" else 0.7), yaw, roll)
             pose["hips"] = (REST["hips"][0] + self.rear(t), *pose["hips"][1:])
             pose["shift"] = (pose["shift"][0], REST["shift"][1] + self.drive(t), REST["shift"][2] + self.sink(t))
             return pose

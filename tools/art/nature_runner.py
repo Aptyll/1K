@@ -7,11 +7,15 @@ blades sweep back from it, so from above it is an arrow that points where it run
 body between them stays dark and bare, which keeps ten of them apart in a crowd.
 """
 
+import os
 import sys
 
 import numpy as np
 
 from nature_kit import PLUM, Creature, leg_bones, limb, scythe, tube, turned
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "nature-motion"))
+import rig  # noqa: E402
 
 GLB = "src/modules/units-nature/content/nature-runner/nature-runner.glb"
 
@@ -91,4 +95,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build().save(GLB, *([sys.argv[1], "nature-runner"] if len(sys.argv) > 1 else []))
+    runner = build()
+    rig.animate(runner.objects[1], runner.name)
+    runner.save(GLB, *([sys.argv[1], "nature-runner"] if len(sys.argv) > 1 else []))

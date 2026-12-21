@@ -17,6 +17,7 @@ const CLIPS: Readonly<Record<string, Clips>> = {
   'nature-giant': { stride: 2.396, march: 1.167, idle: 3.5, attack: { length: 1.633, contact: 0.583 } },
   // Its contact is the moment the burr leaves the tail.
   'nature-shooter': { stride: 1.413, march: 0.567, idle: 2.6, attack: { length: 1.2, contact: 0.467 } },
+  'nature-runner': { stride: 2.173, march: 0.467, idle: 2.3, attack: { length: 0.867, contact: 0.367 } },
 };
 
 /** Nature gives way to a blow and springs back past upright, where a robot would stop dead. */

@@ -2,11 +2,13 @@
 
 import burrsling
 import motion
+import sickleleaf
 
 UNITS = {  # the clips, and how many degrees to hold the head up so that low horns clear the ground
     "nature-giant": ((motion.Idle, motion.Move, motion.Sweep, motion.Hit, motion.Death), 0),
     "nature-tank": ((motion.Idle, motion.Trot, motion.Shove, motion.Hit, motion.Death), 14),
     "nature-shooter": (burrsling.CLIPS, 0),
+    "nature-runner": (sickleleaf.CLIPS, 0),
 }
 
 
