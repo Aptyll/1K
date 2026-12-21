@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND, lobbyRules as rules } from '@contracts';
-import type { ClientMessage, Command, LobbyAction, LoggedCommand, MatchSetup, ServerMessage } from '@contracts';
+import type { ClientMessage, Command, Difficulty, LobbyAction, LoggedCommand, MatchSetup, ServerMessage } from '@contracts';
 
 /** How long somebody may be gone, for example to reload the page, and keep their seat. */
 export const AWAY_MS = 15_000;
@@ -53,11 +53,12 @@ export class Room {
   }
 
   /** Returns why the player cannot come in, or null. `newCode` opens the room. */
-  enter(player: { id: string; name: string; proof: string }, newCode?: string): string | null {
+  enter(player: { id: string; name: string; proof: string; difficulty?: Difficulty }, newCode?: string): string | null {
     const who = { id: player.id, name: rules.cleanName(player.name) ?? 'Guest' };
     if (!this.saved) {
       if (!newCode) return 'That lobby is no longer open.';
-      this.saved = { lobby: rules.createLobby({ id: newCode, code: newCode, host: who }), proofs: {}, awayUntil: {} };
+      const lobby = rules.createLobby({ id: newCode, code: newCode, host: who, difficulty: player.difficulty });
+      this.saved = { lobby, proofs: {}, awayUntil: {} };
     }
     const known = this.saved.proofs[who.id];
     if (known !== undefined && known !== player.proof) return 'Somebody else is using that player id.';

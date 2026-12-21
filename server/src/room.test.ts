@@ -169,7 +169,15 @@ test('messages are rebuilt, so nobody can act for somebody else or send rubbish'
     { type: 'command', command: { type: 'order', unitIds: [1], order: 'stop', queued: 'yes' } },
     { type: 'command', command: { type: 'set-control', playerId: 'bob', control: 'bot' } },
     { type: 'lobby', action: { type: 'mode', mode: 'toString' } },
-    { type: 'hello', version: 1, id: 'computer-1', secret: 'x'.repeat(30), name: 'a' },
+    { type: 'lobby', action: { type: 'difficulty', seat: 1, difficulty: 'toString' } },
+    { type: 'hello', version: 1, id: 'computer-1', secret: 'x'.repeat(30), name: 'a', difficulty: 'easy' },
   ]) expect(read(bad)).toBeNull();
   expect(readMessage('{', 'ann-ann-ann')).toBeNull();
+});
+
+test('a new lobby starts with the difficulty its host brings', () => {
+  const { room, player } = setUp();
+  room.enter({ ...player('ann'), difficulty: 'easy' }, 'ABC234');
+  room.enter({ ...player('bob'), difficulty: 'hard' });
+  expect(room.state!.lobby.seats.every((seat) => seat.difficulty === 'easy')).toBe(true);
 });

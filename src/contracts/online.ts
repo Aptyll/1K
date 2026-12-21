@@ -1,5 +1,5 @@
 import type { Action, Lobby } from './lobby';
-import type { Command, MatchSetup } from './match';
+import type { Command, Difficulty, MatchSetup } from './match';
 
 /**
  * What the game and its server say to each other, as JSON over a WebSocket at
@@ -14,8 +14,11 @@ export type LobbyAction = Action | { type: 'start' };
 export type LoggedCommand = readonly [tick: number, command: Command];
 
 export type ClientMessage =
-  /** Always first. The secret proves that a returning player is the same one, and is never passed on. */
-  | { type: 'hello'; version: number; id: string; secret: string; name: string }
+  /**
+   * Always first. The secret proves that a returning player is the same one, and is never passed on.
+   * The difficulty is for the computer players of a lobby they open.
+   */
+  | { type: 'hello'; version: number; id: string; secret: string; name: string; difficulty: Difficulty }
   | { type: 'lobby'; action: LobbyAction }
   | { type: 'chat'; text: string }
   | { type: 'command'; command: Command }
