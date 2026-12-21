@@ -23,20 +23,35 @@ export const FIELD = {
    */
   halfWidth: 19,
   /** Bases stand at x = -baseX (robots) and x = +baseX (nature). */
-  baseX: 50,
+  baseX: 52,
 } as const;
 
-export const BUILD_SLOTS_PER_SIDE = 12;
+/**
+ * The land is cut into strips across the lane. One border splits it: robots hold every strip to its
+ * left, nature every strip to its right. The border always lies between two strips.
+ */
+export const LAND = { strips: 14, stripWidth: 7, plotsPerStrip: 3, bridgeStrips: 2 } as const;
 
+/** Every strip has two plots beyond the lane for unit buildings, and one low plot by the camera for a harvester. */
+export const PLOT_Z = [-15.5, -9.5, 9.5] as const;
+export const PLOT_COUNT = LAND.strips * LAND.plotsPerStrip;
+
+/** Plots 0-2 are on the leftmost strip, 3-5 on the next, and so on. Within a strip: far, middle, near the camera. */
+export const plotStrip = (plot: number): number => Math.floor(plot / LAND.plotsPerStrip);
+export const isHarvesterPlot = (plot: number): boolean => plot % LAND.plotsPerStrip === 2;
 /** -1 for robots (left), +1 for nature (right). */
 export const sideSign = (side: Side): -1 | 1 => (side === 'robots' ? -1 : 1);
 
-/** Centre of a build slot. Slots 0-5 are behind the lane, 6-11 in front, counted from the base outwards. */
-export function buildSlotPosition(side: Side, slot: number): { x: number; z: number } {
-  const column = slot % 6;
-  const nearCamera = slot >= 6;
-  return { x: sideSign(side) * (44 - column * 6), z: nearCamera ? 10 : -10 };
-}
+export const stripCentreX = (strip: number): number => (strip + 0.5 - LAND.strips / 2) * LAND.stripWidth;
+/** The middle strips are a bridge. They change sides like any other, but nothing can be built on them. */
+export const isBridge = (strip: number): boolean => Math.abs(strip + 0.5 - LAND.strips / 2) < LAND.bridgeStrips / 2;
+/** Centre of a plot. */
+export const plotPosition = (plot: number): { x: number; z: number } => ({
+  x: stripCentreX(plotStrip(plot)),
+  z: PLOT_Z[plot % LAND.plotsPerStrip] ?? 0,
+});
+/** X of the border when robots hold this many strips. */
+export const borderX = (robotStrips: number): number => (robotStrips - LAND.strips / 2) * LAND.stripWidth;
 
 /** Heading that faces a ground direction. */
 export const headingOf = (dirX: number, dirZ: number): number => Math.atan2(dirX, dirZ);

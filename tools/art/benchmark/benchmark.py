@@ -21,7 +21,7 @@ PIECES = os.environ.get("BENCHMARK_PIECES", os.path.join(HERE, "..", "pieces"))
 # Everything shared by all threads. Change it only through the art direction thread.
 CAMERA = {
     "game": {"target": (0, 1.6, .6), "pitch": 48, "yaw": 0, "hfov": 30, "width": 40},
-    "hero": {"target": (0, 0, 1.6), "pitch": 14, "yaw": 0, "hfov": 38, "width": 17},
+    "hero": {"target": (0, .4, 1.9), "pitch": 11, "yaw": -14, "hfov": 42, "width": 14},
 }
 LIGHT = {  # sun angles: elevation above the ground, azimuth the light comes FROM (0 = +X, 90 = +Y, 270 = camera)
     "key":  {"elevation": 50, "azimuth": 235, "strength": 4.2, "color": "#FFF1DC", "softness": 3},
@@ -31,7 +31,7 @@ LIGHT = {  # sun angles: elevation above the ground, azimuth the light comes FRO
 }
 PALETTE = {
     "robot_shell": "#EAE7EF", "robot_frame": "#23242F", "robot_paint": "#D9601F", "robot_glow": "#FFA12B",
-    "nature_body": "#3FA35F", "nature_wood": "#4A2A3C", "nature_tip": "#CBE06A", "nature_glow": "#FF4FA8",
+    "nature_body": "#35B07A", "nature_wood": "#4A2A3C", "nature_tip": "#DDEFA0", "nature_glow": "#FF4FA8",
     "robot_ground": "#4B535E", "nature_ground": "#454F42",
 }
 # slot: (x, y, yaw). Units are modelled facing -Y; the yaw turns them down the lane, 25 degrees towards the camera.
