@@ -1,6 +1,7 @@
 import { FIELD, buildingPose, sideSign } from '@contracts';
 import type { GameModule, Side, Vec3 } from '@contracts';
 import { FallingBuildings } from './falling';
+import { groundShade } from './ground-shade';
 import { shieldGlow } from './shield-glow';
 import { ShieldTracker } from './shields';
 import { SUN_HEIGHT, sunPose } from './sun';
@@ -46,6 +47,7 @@ export default {
         for (const building of [...match.buildings, ...falling.update(events, match.buildings, time)]) {
           const { type, side, plot, shielded } = building;
           const stance = { ...buildingPose(building), ...(shielded && { tint: shieldGlow(side, time, plot) }) };
+          for (const shade of groundShade(plot, stance)) scene.drawSprite?.(shade);
           scene.draw({ visual: type, ...stance });
           // Each level adds a part of its own on top of the ones before.
           for (let part = 2; part <= building.level; part++) scene.draw({ visual: `${type}-${part}`, ...stance });

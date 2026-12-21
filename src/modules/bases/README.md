@@ -65,4 +65,6 @@ Levels 2 and 3 each add one big part, in a model of its own such as `robot-tank-
 A building that its core's shield protects (`shielded`) takes on its heart's light every 3.5 seconds (`shield-glow.ts`), so that
 players see why units pass it by. Neighbours take turns.
 
+Under each building lies a soft patch of darker grass (`ground-shade.ts`), so that it looks settled. Empty plots have none.
+
 When a core's blast destroys a building, it stands until the wave reaches it (`falling.ts`).
