@@ -86,9 +86,9 @@ function mend(player: EffectPlayer, unit: Readonly<UnitState>): void {
   player.play(heal(spot, sizeOf(unit), seedFrom(player), player.detail()));
 }
 
-function collapse(player: EffectPlayer, { type, side, plot, level }: Readonly<BuildingState>): void {
-  const { position, heading, scale } = buildingPose(side, plot, level);
-  player.play(wilt({ visual: type, heading, scale }, position, seedFrom(player), player.detail()), { priority: 'event' });
+function collapse(player: EffectPlayer, building: Readonly<BuildingState>): void {
+  const { position, ...stance } = buildingPose(building);
+  player.play(wilt({ visual: building.type, ...stance }, position, seedFrom(player), player.detail()), { priority: 'event' });
 }
 
 export default {

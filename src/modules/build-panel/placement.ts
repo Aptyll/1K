@@ -82,7 +82,7 @@ export function createPlacement(game: Game) {
       if (plot !== pointed) continue;
       if (preview.fits) {
         scene.draw({
-          visual: option.building, ...buildingPose(option.side, plot, 1),
+          visual: option.building, ...buildingPose({ side: option.side, plot, level: 1 }),
           tint: blocked ? [1, 0.45, 0.4] : [0.6, 1, 0.7],
         });
         for (const { id, plot: other } of match.buildings) if (preview.linksTo.includes(id)) drawLine(at, plotPosition(other), own);
