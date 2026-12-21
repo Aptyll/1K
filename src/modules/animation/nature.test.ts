@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { UnitMemory } from './memory';
 import { poseNature } from './nature';
 
-function creature(action: UnitState['action']): UnitView {
-  const state: UnitState = { id: 1, type: 'nature-tank', side: 'nature', x: 0, z: 0, dirX: -1, dirZ: 0, hp: 10, maxHp: 10, action, role: 'tank', ownerId: 'a', order: 'march', goal: null };
+function creature(action: UnitState['action'], type = 'nature-tank'): UnitView {
+  const state: UnitState = { id: 1, type, side: 'nature', x: 0, z: 0, dirX: -1, dirZ: 0, hp: 10, maxHp: 10, action, role: 'tank', ownerId: 'a', order: 'march', goal: null };
   return { state, x: 0, z: 0 };
 }
 const memory = (over: Partial<UnitMemory> = {}): UnitMemory => ({
@@ -20,6 +20,10 @@ describe('nature motion', () => {
 
   it('lands the horns when the rules report the hit', () => {
     expect(poseNature(creature('attack'), memory({ sinceAttack: 0 }))).toMatchObject({ clip: 'attack', seconds: 0.452 });
+  });
+
+  it('lets go of the burr when the rules report the shot', () => {
+    expect(poseNature(creature('attack', 'nature-shooter'), memory({ sinceAttack: 0 }))).toMatchObject({ clip: 'attack', seconds: 0.467 });
   });
 
   it('winds up before the first blow of a fight', () => {

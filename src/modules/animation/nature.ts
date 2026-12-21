@@ -15,6 +15,8 @@ const TANK: Clips = { stride: 1.889, march: 0.9, idle: 2.733, attack: { length: 
 const CLIPS: Readonly<Record<string, Clips>> = {
   'nature-tank': TANK,
   'nature-giant': { stride: 2.396, march: 1.167, idle: 3.5, attack: { length: 1.633, contact: 0.583 } },
+  // Its contact is the moment the burr leaves the tail.
+  'nature-shooter': { stride: 1.413, march: 0.567, idle: 2.6, attack: { length: 1.2, contact: 0.467 } },
 };
 
 /** Nature gives way to a blow and springs back past upright, where a robot would stop dead. */

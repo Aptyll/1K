@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import motion  # noqa: E402
 import rig  # noqa: E402
+import units  # noqa: E402
 
 
 def load(path=None):
@@ -54,7 +55,7 @@ def check(name, skeleton):
                 problems.append(f"{bone} jumps {step:.0f} degrees in one frame")
     if name == "move":
         ground = clip.stride * size / (len(frames) - 1)
-        for leg, (_, _, foot) in motion.LEGS.items():
+        for leg, (_, _, foot) in skeleton.legs.items():
             for i, (a, b) in enumerate(zip(frames, frames[1:])):
                 phase = (i / (len(frames) - 1) - clip.lands[leg]) % 1
                 if phase < clip.planted - 1 / (len(frames) - 1):
@@ -67,14 +68,13 @@ def check(name, skeleton):
 if __name__ == "__main__":
     model = load(sys.argv[1] if len(sys.argv) > 1 else None)
     failed = False
-    for unit, (gait, attack, head_up) in motion.UNITS.items():
+    for unit in units.UNITS:
         if unit not in sys.argv[2:] and len(sys.argv) > 2:
             continue
         print(unit)
-        motion.use(gait, attack, head_up)
+        units.use(unit)
         for clip_name in motion.CLIPS:
             found = check(clip_name, model)
             failed |= bool(found)
-            label = {"move": gait, "attack": attack}.get(clip_name, clip_name)
-            print(label, "ok" if not found else "; ".join(found))
+            print(clip_name, "ok" if not found else "; ".join(found))
     sys.exit(failed)
