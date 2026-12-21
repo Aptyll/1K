@@ -192,7 +192,7 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
       };
       fighters.push({
         unit, stats, power: building.strength, laneZ: (random() * 2 - 1) * (FIELD.laneHalfWidth - 1),
-        wait: random() * 0.3, lastFight: -1000, lastInRange: -1000, target: null,
+        wait: random() * 0.3, lastFight: -1000, lastInRange: -1000, inLane: false, target: null,
       });
       state.units.push(unit);
       emit({ type: 'unit-spawned', unit, buildingId: building.id });

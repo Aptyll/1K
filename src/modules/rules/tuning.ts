@@ -59,6 +59,8 @@ export const TUNING = {
   /** Armor never blocks more than the rest of a hit. */
   minDamageShare: 0.2,
   regenDelay: 4,
+  /** Units of one side keep this many times their own width apart, so that each can be seen. */
+  elbowRoom: 1.25,
   /** Before the first blow of a fight. */
   windupSeconds: 0.5,
   maxUnitsPerSide: 220,
@@ -67,7 +69,7 @@ export const TUNING = {
   /** Extra building health for each level above 1. */
   levelHealth: 0.5,
   /** Robots: bonus for each neighbour of a different kind. */
-  linkBonus: 0.05,
+  linkBonus: 0.04,
   /** Nature: beats survived to reach each stage, and the bonus per stage. */
   growthBeats: [3, 8],
   growthBonus: 0.24,
@@ -77,7 +79,7 @@ export const TUNING = {
 
   core: {
     shields: 3,
-    shieldHp: 2000,
+    shieldHp: 1500,
     /** After a shield breaks, the core cannot be hurt for this long. */
     safeSeconds: 12,
     /** A breaking shield clears attackers and their buildings this many strips from the core, and wins back the land. */
@@ -89,6 +91,9 @@ export const TUNING = {
     range: 14,
     splash: 2.5,
     radius: 2.5,
+    /** From this minute on, hits on a shield grow by this share every minute, so that matches come to an end. */
+    weakensFrom: 7,
+    weakensPerMinute: 0.5,
   },
 
   cost: { tank: 70, runner: 50, shooter: 80, giant: 190, harvester: 60 } as Record<Role, number>,
@@ -96,22 +101,22 @@ export const TUNING = {
 
   units: {
     robots: {
-      tank: { count: 1, every: 1, hp: 292, damage: 19, cooldown: 1.3, range: 1.2, speed: 2.4, armor: 6, shotArmor: 3, radius: 1.1, siege: 1 },
+      tank: { count: 1, every: 1, hp: 280, damage: 19, cooldown: 1.3, range: 1.2, speed: 2.4, armor: 6, shotArmor: 3, radius: 1.1, siege: 1 },
       runner: { count: 3, every: 1, hp: 49, damage: 11, cooldown: 0.8, range: 0.9, speed: 4.6, armor: 0, radius: 0.55, siege: 1 },
       shooter: { count: 2, every: 1, hp: 65, damage: 13, cooldown: 1.1, range: 8, speed: 2.7, armor: 0, radius: 0.5, siege: 0.6, chain: 2 },
-      giant: { count: 1, every: 2, hp: 754, damage: 280, cooldown: 1.8, range: 9, speed: 2.2, armor: 3, radius: 1.4, siege: 1.4 },
+      giant: { count: 1, every: 2, hp: 754, damage: 280, cooldown: 1.8, range: 9, speed: 2.2, armor: 3, radius: 1.5, siege: 1.4 },
     },
     nature: {
       tank: { count: 1, every: 1, hp: 345, damage: 17, cooldown: 1.05, range: 1.2, speed: 2.4, armor: 5, shotArmor: 4, radius: 1.1, siege: 1, regen: 25 },
       runner: { count: 5, every: 1, hp: 42, damage: 8, cooldown: 0.95, range: 0.9, speed: 4.8, armor: 0, radius: 0.45, siege: 1 },
       shooter: { count: 2, every: 1, hp: 42, damage: 16, cooldown: 1.7, range: 7, speed: 2.7, armor: 0, radius: 0.5, siege: 0.6, splash: 1.7 },
-      giant: { count: 1, every: 2, hp: 1040, damage: 382, cooldown: 1.6, range: 1.8, speed: 2.4, armor: 3, radius: 1.4, siege: 1.4 },
+      giant: { count: 1, every: 2, hp: 1040, damage: 382, cooldown: 1.6, range: 1.8, speed: 2.4, armor: 3, radius: 1.5, siege: 1.4 },
     },
   } as Record<Side, Record<UnitRole, UnitStats>>,
 
   bots: {
     easy: { harvesters: 2, forward: 0.4, counter: 0, mistakes: 0.975, gatherBeats: 0 },
-    normal: { harvesters: 4, forward: 0.5, counter: 0.4, mistakes: 0.4, gatherBeats: 0 },
+    normal: { harvesters: 4, forward: 0.5, counter: 0.4, mistakes: 0.95, gatherBeats: 0 },
     hard: { harvesters: 9, forward: 0.5, counter: 0.9, mistakes: 0, gatherBeats: 0 },
   } as Record<Difficulty, BotStyle>,
 };
