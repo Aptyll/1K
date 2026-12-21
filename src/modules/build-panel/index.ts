@@ -5,6 +5,9 @@ import { createPlacement } from './placement';
 import { createSelectionCard } from './selection-card';
 import { Catalog, describeSelection } from './view';
 
+/** The hints stop once the player owns this many buildings. */
+const BUILDINGS_TO_LEARN = 3;
+
 /** What players use to buy, place, upgrade and sell buildings, and to see what they have selected. */
 export default {
   id: 'build-panel',
@@ -39,12 +42,13 @@ export default {
     }
     matchStarted();
 
-    /** Teaches the one thing a newcomer has to do, and then stays quiet. */
-    function hint(hasBuilt: boolean): string {
+    /** Teaches a newcomer their first moves, and then stays quiet. */
+    function hint(built: number): string {
+      if (built >= BUILDINGS_TO_LEARN) return '';
       if (controls.mode.type === 'place') return 'Left click a marked plot to build. Right click cancels';
       if (controls.mode.type !== 'select') return 'Left click where to go. Right click cancels';
       if (controls.buildMenuOpen) return 'Press the letter of a building';
-      return hasBuilt ? '' : 'Pick a building, then a plot on your land. It sends units every wave';
+      return built ? '' : 'Pick a building, then a plot on your land. It sends units every wave';
     }
 
     return {
@@ -60,7 +64,7 @@ export default {
           placement.hide();
           return;
         }
-        bar.update(player, hint(match.buildings.some(({ ownerId }) => ownerId === localPlayerId)));
+        bar.update(player, hint(match.buildings.filter(({ ownerId }) => ownerId === localPlayerId).length));
         const view = describeSelection(controls.selection, {
           match, catalog, localPlayerId, subgroup: controls.subgroup,
           preview: (building, plot) => game.simulation.previewBuild(localPlayerId, building, plot),

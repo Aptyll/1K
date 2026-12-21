@@ -100,9 +100,12 @@ export interface Context {
   preview(building: string, plot: number): PlotPreview;
 }
 
+/** Strength raises a harvester's pay, and the health and damage of the units from any other building. */
+const strengthText = (role: Role, strength: number): string =>
+  `${percent(strength)} ${role === 'harvester' ? 'gold' : 'health and damage'}`;
+
 function bonusLine(building: BuildingState, { match, catalog }: Context): string | null {
-  const gives = building.role === 'harvester' ? 'gold' : 'health and damage';
-  const bonus = `${percent(building.strength)} ${gives}`;
+  const bonus = strengthText(building.role, building.strength);
   if (building.side === 'nature') {
     if (building.growth === 0) return 'Sapling. Grows stronger the longer it stands';
     return `${building.growth === 1 ? 'Grown' : 'Ancient'}: ${bonus}`;
@@ -203,7 +206,7 @@ export function describeSelection(ids: readonly number[], context: Context): Sel
 
 export interface PlotNote {
   text: string;
-  tone: 'good' | 'plain' | 'bad';
+  tone: 'good' | 'bad';
 }
 
 /** What to say about the plot under the pointer while placing a building. */
@@ -217,7 +220,6 @@ export function describePlot(option: BuildOption, preview: PlotPreview, context:
     const waves = preview.pay > 0 ? Math.ceil(option.cost / preview.pay) : null;
     return { text: `+${preview.pay} gold every wave${waves ? `, paid back in ${waves} waves` : ''}`, tone: 'good' };
   }
-  if (option.side === 'nature') return null;
   const names = context.match.buildings.filter(({ id }) => preview.linksTo.includes(id)).map(({ type }) => context.catalog.building(type)?.name ?? type);
-  return names.length ? { text: `Links with ${listOf(names)}`, tone: 'good' } : { text: 'No links here', tone: 'plain' };
+  return names.length ? { text: `Links with ${listOf(names)}: ${strengthText(option.role, preview.strength)}`, tone: 'good' } : null;
 }

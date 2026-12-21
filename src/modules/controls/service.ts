@@ -294,6 +294,8 @@ export class ControlsService implements Controls {
       const player = this.player();
       const plot = this.freePlotNear(ground, mode.building);
       if (!player || plot === null) return;
+      // Too little gold, for example. The building panel says why, and the player can still wait or cancel.
+      if (this.game!.simulation.previewBuild(player.id, mode.building, plot).problem) return;
       this.send({ type: 'build', building: mode.building, plot });
     } else if (mode.type !== 'select') {
       this.order(mode.type === 'move' ? 'move' : 'attack', ground);

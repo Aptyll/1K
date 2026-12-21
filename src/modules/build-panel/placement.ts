@@ -1,9 +1,9 @@
 import { PLOT_COUNT, headingOf, plotPosition, sideSign } from '@contracts';
 import type { BuildOption, Game, MatchState, Vec3 } from '@contracts';
 import { fromHtml, setHtml, setText } from './dom';
-import { GOLD, LINK } from './icons';
+import { GOLD } from './icons';
 import { toScreen } from './projection';
-import { describePlot } from './view';
+import { describePlot, percent } from './view';
 import type { Catalog } from './view';
 
 /** How near the pointer must be to a plot to mean it, in metres. */
@@ -35,11 +35,14 @@ export function createPlacement(game: Game) {
     }
   }
 
-  /** Moves a label to a point in the world, and hides it when the point is off screen. */
-  function pin(label: HTMLElement, { x, z }: Point, height: number): void {
-    const at = toScreen([x, height, z], controls.view, innerWidth, innerHeight);
+  /** Moves a label to a point in the world, whole on screen, and hides it when the point is off it. */
+  function pin(label: HTMLElement, point: Point): void {
+    const at = toScreen([point.x, 0, point.z], controls.view, innerWidth, innerHeight);
     label.hidden = !at || at.x < 0 || at.x > innerWidth || at.y < 0 || at.y > innerHeight;
-    if (at) label.style.translate = `${at.x.toFixed(1)}px ${at.y.toFixed(1)}px`;
+    if (label.hidden || !at) return;
+    const half = label.offsetWidth / 2;
+    const x = Math.min(innerWidth - half, Math.max(half, at.x));
+    label.style.translate = `${x.toFixed(1)}px ${at.y.toFixed(1)}px`;
   }
 
   function hide(): void {
@@ -70,10 +73,10 @@ export function createPlacement(game: Game) {
         scene.draw({ visual: 'build-panel-plot', position: [at.x, 0, at.z], tint });
       }
       // The plot under the pointer says it in words instead.
-      const gain = !preview.fits || plot === pointed ? '' : preview.pay > 0 ? `${GOLD}+${preview.pay}` : preview.linksTo.length ? `${LINK}${preview.linksTo.length}` : '';
+      const gain = !preview.fits || plot === pointed ? '' : preview.pay > 0 ? `${GOLD}+${preview.pay}` : preview.linksTo.length ? percent(preview.strength) : '';
       if (gain) {
         setHtml(label, gain);
-        pin(label, at, 0);
+        pin(label, at);
       } else label.hidden = true;
 
       if (plot !== pointed) continue;
@@ -88,7 +91,10 @@ export function createPlacement(game: Game) {
       if (said) {
         setText(note, said.text);
         note.dataset.tone = said.tone;
-        pin(note, at, preview.fits ? 4.5 : 1);
+        // On the lane's side of the plot, where neither the building nor the rest of the interface covers it.
+        const towardsLane = at.z < 0 ? 1 : -1;
+        note.dataset.side = towardsLane > 0 ? 'below' : 'above';
+        pin(note, { x: at.x, z: at.z + towardsLane * 2.8 });
       } else note.hidden = true;
     }
     if (pointed === null) note.hidden = true;
@@ -113,9 +119,12 @@ export function createPlacement(game: Game) {
     update(match: Readonly<MatchState>, catalog: Catalog, overPanel: boolean): void {
       const { mode } = controls;
       const option = mode.type === 'place' ? catalog.building(mode.building) : undefined;
-      if (option) drawPlots(option, match, catalog, overPanel);
-      else hide();
-      drawSelected(match);
+      if (option) {
+        drawPlots(option, match, catalog, overPanel);
+      } else {
+        hide();
+        drawSelected(match);
+      }
     },
   };
 }

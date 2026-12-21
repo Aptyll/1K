@@ -61,9 +61,8 @@ export function createSelectionCard(game: Game) {
       setText(part(element, 'owner'), ownerName);
       setHtml(
         part(element, 'level'),
-        level === null ? '' : Array.from({ length: maxLevel }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join(''),
+        level === null ? '' : `${Array.from({ length: maxLevel }, (_, i) => `<i class="${i < level ? 'on' : ''}"></i>`).join('')}<small>Level ${level}</small>`,
       );
-      part(element, 'level').title = level === null ? '' : `Level ${level} of ${maxLevel}`;
       const share = maxHp > 0 ? hp / maxHp : 0;
       part(element, 'health').style.width = `${(share * 100).toFixed(1)}%`;
       part(element, 'health').classList.toggle('low', share < 0.35);

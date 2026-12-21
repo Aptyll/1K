@@ -17,7 +17,7 @@
   & .role .glow { fill: #ffa12b; }
   & .role[data-side='nature'] .glow { fill: var(--hud-nature-accent); }
   & .role .cut { fill: none; stroke: #14181f; stroke-width: 2; }
-  & .gold, & .link, & .glyph { display: inline-block; flex: none; width: calc(18 * var(--hud-u)); height: calc(18 * var(--hud-u)); fill: var(--hud-text); }
+  & .gold, & .glyph { display: inline-block; flex: none; width: calc(18 * var(--hud-u)); height: calc(18 * var(--hud-u)); fill: var(--hud-text); }
   & .gold { fill: var(--hud-gold); }
   & .gold .shade { fill: #b07a1c; }
 
@@ -39,7 +39,8 @@
   & .plate { --cut: calc(14 * var(--hud-u)); background: var(--hud-plate); }
 
   /* Buying */
-  & .bar { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
+  /* Centred, but never under the selection in a window that is narrow for its height. */
+  & .bar { position: absolute; bottom: 0; left: min(50vw, calc(100vw - 887 * var(--hud-u))); transform: translateX(-50%); }
   & .cards {
     position: relative;
     display: flex;
@@ -52,7 +53,7 @@
   &[data-side='nature'] .cards { clip-path: none; border-radius: calc(26 * var(--hud-u)) calc(26 * var(--hud-u)) 0 0; }
   & .card, & .menu, & .action, & .groups button { position: relative; background: rgb(255 255 255 / 0.07); }
   & .card { display: grid; justify-items: center; align-content: end; width: calc(104 * var(--hud-u)); padding-bottom: calc(6 * var(--hud-u)); }
-  & .card .role { width: calc(50 * var(--hud-u)); height: calc(50 * var(--hud-u)); margin-bottom: calc(2 * var(--hud-u)); }
+  & .card .role { width: calc(54 * var(--hud-u)); height: calc(54 * var(--hud-u)); }
   & .cost, & .price { display: flex; align-items: center; gap: calc(4 * var(--hud-u)); }
   & .card:hover, & .action:not(.disabled):hover, & .menu:hover, & .groups button:hover { background: rgb(255 255 255 / 0.16); }
   & .card:active, & .action:not(.disabled):active { background: rgb(255 255 255 / 0.24); }
@@ -128,7 +129,8 @@
   & .facts h2 { display: flex; align-items: center; gap: calc(8 * var(--hud-u)); font-size: calc(21 * var(--hud-u)); line-height: 1.1; }
   & .facts small { overflow: hidden; color: var(--hud-muted); font-size: calc(16 * var(--hud-u)); text-overflow: ellipsis; white-space: nowrap; }
   & .facts p { font-size: calc(16 * var(--hud-u)); line-height: 1.25; }
-  & .level { display: flex; gap: calc(3 * var(--hud-u)); }
+  & .level { display: flex; align-items: center; gap: calc(3 * var(--hud-u)); }
+  & .level small { margin-left: calc(4 * var(--hud-u)); }
   & .level i { width: calc(9 * var(--hud-u)); height: calc(9 * var(--hud-u)); background: rgb(255 255 255 / 0.2); }
   &[data-side='nature'] .level i { border-radius: 50%; }
   & .level .on { background: var(--hud-gold); }
@@ -145,6 +147,8 @@
   & .actions { display: grid; grid-template-columns: repeat(2, calc(88 * var(--hud-u))); gap: calc(6 * var(--hud-u)); }
   & .action { display: grid; justify-items: center; align-content: center; gap: calc(2 * var(--hud-u)); min-height: calc(51 * var(--hud-u)); }
   & .action .glyph { width: calc(22 * var(--hud-u)); height: calc(22 * var(--hud-u)); }
+  /* Only two buttons, so each is tall enough for a long key name on top. */
+  & .action:has(.price > *), & .action.disabled { align-content: end; padding-bottom: calc(6 * var(--hud-u)); }
   & .action .price:empty { display: none; }
   & .action.disabled { cursor: default; }
   & .action.disabled .glyph { opacity: 0.4; }
@@ -154,7 +158,14 @@
   /* Out on the field */
   & .gain, & .note { position: absolute; top: 0; left: 0; margin: 0; background: var(--hud-plate); white-space: nowrap; }
   & .gain { display: flex; align-items: center; gap: calc(4 * var(--hud-u)); padding: calc(3 * var(--hud-u)) calc(8 * var(--hud-u)); transform: translate(-50%, -50%); }
-  & .note { padding: calc(7 * var(--hud-u)) calc(12 * var(--hud-u)); transform: translate(-50%, -100%); font-size: calc(19 * var(--hud-u)); }
+  & .note { padding: calc(7 * var(--hud-u)) calc(12 * var(--hud-u)); transform: translateX(-50%); font-size: calc(19 * var(--hud-u)); }
+  & .note[data-side='above'] { transform: translate(-50%, -100%); }
   & .note[data-tone='good'] { color: #a9f0b8; }
   & .note[data-tone='bad'] { color: var(--hud-danger); }
+
+  /* Too narrow for everything side by side. */
+  @media (max-width: 1240px) {
+    & .bar { left: calc(683 * var(--hud-u)); }
+    & .selection { bottom: calc(132 * var(--hud-u)); }
+  }
 }
