@@ -3,9 +3,9 @@ import type { BuildingState, MatchState, UnitOrder, UnitState } from '@contracts
 /** Queued orders beyond this many are dropped. */
 export const MAX_QUEUED = 16;
 
-/** The living unit or building with this id. */
+/** The living unit or building with this id. Nothing can harm a shielded building, so it is no target. */
 export const findTarget = (state: MatchState, id: number): UnitState | BuildingState | undefined =>
-  state.units.find((unit) => unit.id === id && unit.hp > 0) ?? state.buildings.find((b) => b.id === id && b.hp > 0);
+  state.units.find((unit) => unit.id === id && unit.hp > 0) ?? state.buildings.find((b) => b.id === id && b.hp > 0 && !b.shielded);
 
 function begin(unit: UnitState, { order, goal, targetId }: UnitOrder): void {
   unit.order = order;
