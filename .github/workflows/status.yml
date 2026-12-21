@@ -1,0 +1,37 @@
+# Keeps the "Status board" issue up to date.
+name: status
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, closed, edited]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+concurrency:
+  group: status
+  cancel-in-progress: true
+jobs:
+  board:
+    # A pull request from a fork may not write to issues.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          gh api "repos/$REPO/pulls?state=all&sort=updated&direction=desc&per_page=100" > "$RUNNER_TEMP/pulls.json"
+          node tools/project-status.mjs "$RUNNER_TEMP/pulls.json" > "$RUNNER_TEMP/board.md"
+          number=$(gh api "repos/$REPO/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '[.[] | select(.title == "Status board")][0].number // empty')
+          if [ -n "$number" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$number" -F body=@"$RUNNER_TEMP/board.md" --silent
+          else
+            gh api "repos/$REPO/issues" -f title='Status board' -F body=@"$RUNNER_TEMP/board.md" --silent
+          fi

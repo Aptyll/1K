@@ -2,4 +2,5 @@
 
 Owner: thread "Design battlefield concept art"
 
-The ground, the lane and everything within |z| <= `FIELD.halfWidth`, apart from bases and buildings.
+The backdrop beyond |z| = `FIELD.halfWidth`, and the moving border between the sides (its look comes from the thread
+"Create arcade game concept art"). The placeholder ground also covers the lane until the environments replace it.

@@ -31,11 +31,12 @@ player.play({
 
 ## Seeing effects
 
-    npm run dev      then open ?fx=robots, ?fx=robots-death, ?fx=nature or ?fx=battle, with &speed=0.25 for slow motion
+    npm run dev      then open ?fx=robots, ?fx=robots-death, ?fx=nature or ?fx=battle, with &seed=1 to skip the lobby and &speed=0.25 for slow motion
 
 ## Keeping fights readable
 
-- The unit stays the clearest thing on screen. Flashes last about 0.1 s, and ground marks are outlines, not fills.
-- Nothing except a shield lasts longer than about 1 s.
-- Robots: straight lines, right angles, amber, hard mechanical timing. Nature: curves, blossom pink, soft growth.
+- The unit stays the clearest thing on screen. Ordinary hits are a spark of about 0.1 s and 0.5 m, so that
+  the cannon, a death and the core's blast stand out. Ground marks are for heavy hits only, as outlines.
+- Nothing lasts longer than about 1 s.
+- Robots: straight lines, right angles, hard mechanical timing. Violet is working light (shots, shields), amber is hearts and power. Nature: curves, blossom pink, soft growth.
 - A projectile lands within `LONGEST_FLIGHT`, because the rules apply its damage at once.

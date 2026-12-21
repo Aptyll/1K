@@ -1,9 +1,8 @@
 import { expect, test } from 'vitest';
-import type { DrawItem, Scene, Sprite, UnitState, UnitView } from '@contracts';
-import { showEvent } from './index';
+import type { DrawItem, Scene, Sprite, UnitState } from '@contracts';
+import { EFFECTS, showEvent } from './index';
 import { tossed } from './motion';
 import { createPlayer } from './player';
-import { raiseShield } from './robots/shield';
 
 function createFakeScene() {
   const sprites: Sprite[] = [];
@@ -12,7 +11,6 @@ function createFakeScene() {
   return { scene, sprites, solids };
 }
 const unit: UnitState = { id: 1, type: 'u', side: 'robots', x: 3, z: 1, dirX: 1, dirZ: 0, hp: 60, maxHp: 60, action: 'attack' };
-const view: UnitView = { state: unit, x: 3, z: 1 };
 
 test('effects wait for their moment, even when a frame is longer than they are', () => {
   const ages: number[] = [];
@@ -45,6 +43,10 @@ test.each(['robots', 'nature'] as const)('every %s effect draws only real number
   }
   showEvent(player, { type: 'unit-spawned', unit: actor }, () => actor);
   showEvent(player, { type: 'unit-died', unit: actor }, () => actor);
+  showEvent(player, { type: 'base-hit', side, damage: 5 }, () => actor);
+  const core = { x: 0, z: 0, towardsEnemy: 1 } as const;
+  EFFECTS[side].attacked(player, { attacker: actor, from: [0, 1, 0], to: [6, 1, 0], jumps: [[8, 1, 2], [8, 1, 2]] });
+  EFFECTS[side].coreBlast?.(player, core, { radius: 35, shieldsLeft: 2 });
   for (let i = 0; i < 180; i++) player.frame(1 / 60, []);
   expect(sprites.length + solids.length).toBeGreaterThan(0);
   const numbers = [...sprites, ...solids].flatMap((item) => JSON.stringify(item, (_, v) => (typeof v === 'number' && !Number.isFinite(v) ? 'BAD' : v)));
@@ -52,21 +54,6 @@ test.each(['robots', 'nature'] as const)('every %s effect draws only real number
   sprites.length = solids.length = 0;
   player.frame(1 / 60, []);
   expect(sprites.length + solids.length).toBe(0);
-});
-
-test('a shield follows its unit, and ends when it breaks or the unit is gone', () => {
-  for (const ending of ['break', 'gone']) {
-    const { scene, sprites } = createFakeScene();
-    const player = createPlayer(scene);
-    const shield = raiseShield(player, 1);
-    for (let i = 0; i < 30; i++) player.frame(1 / 30, [view]);
-    expect(sprites.at(-1)!.position[0]).toBeGreaterThan(1.5);
-    if (ending === 'break') shield.break();
-    for (let i = 0; i < 30; i++) player.frame(1 / 30, ending === 'break' ? [view] : []);
-    sprites.length = 0;
-    player.frame(1 / 30, [view]);
-    expect(sprites).toEqual([]);
-  }
 });
 
 test('thrown pieces never sink into the ground, and come to rest', () => {

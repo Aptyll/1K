@@ -6,13 +6,14 @@ import type { Vec3 } from './world';
  * - ring: a circle's outline
  * - arc: part of a ring, centred on the sprite's right
  * - plate: a filled rectangle with cut corners and a brighter border
+ * - band: a filled strip, bright along its top edge and fading to nothing at its bottom
  * - frame: a rectangle's outline
  * - brackets: only the four corners of a frame
  * - streak: a pointed line, bright at its right end and fading to its left
  * - spike: a straight-sided point that starts at the centre and reaches the right end
  * - leaf: a filled shape with a point at each end
  */
-export type SpriteShape = 'glow' | 'disc' | 'ring' | 'arc' | 'plate' | 'frame' | 'brackets' | 'streak' | 'spike' | 'leaf';
+export type SpriteShape = 'glow' | 'disc' | 'ring' | 'arc' | 'plate' | 'band' | 'frame' | 'brackets' | 'streak' | 'spike' | 'leaf';
 
 /** A flat blended shape for effects, drawn over the solid world for this frame only. */
 export interface Sprite {
@@ -40,7 +41,7 @@ export interface Sprite {
   glow?: number;
   /** Line width in metres, for outlined shapes. */
   line?: number;
-  /** Portion that is present, 0 to 1: how far round an arc goes, or how long each bracket is. */
+  /** Portion that is present, 0 to 1: how far round an arc goes, how long each bracket is, or how wide a band's bottom is. */
   portion?: number;
   /** Moves it towards the viewer in depth only, in metres, so that it does not cut into what it touches. */
   lift?: number;

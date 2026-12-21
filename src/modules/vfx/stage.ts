@@ -1,8 +1,8 @@
 import { headingOf } from '@contracts';
-import type { CommandChannel, Game, MatchSession, ModuleInstance, Side, UnitState, UnitView } from '@contracts';
+import type { CommandChannel, Game, MatchSession, ModuleInstance, Side, UnitState, UnitView, Vec3 } from '@contracts';
 import { createPlayer } from './player';
 import type { EffectPlayer } from './player';
-import type { SideEffects } from './side';
+import type { Core, SideEffects } from './side';
 
 /**
  * Shows effects without waiting for them to happen in a match.
@@ -12,10 +12,18 @@ import type { SideEffects } from './side';
  *   ?fx=battle          two armies face to face, attacking and dying. &count=200 sets how many units
  *   &speed=0.25         slow motion
  *
- * Every side has: strike (2 m), bolt (6 m), cannon (12 m), spawn, death, and its own `previews`.
+ * Every side has: strike (2 m), bolt (6 m), arc (a bolt that jumps on), cannon (12 m), spawn, death,
+ * core-hit, core-blast, and its own `previews`.
  */
-const ATTACKS: Record<string, number> = { strike: 2, bolt: 6, cannon: 12 };
-const PERIOD = 2.2;
+const ATTACKS: Record<string, number> = { strike: 2, bolt: 6, arc: 6, cannon: 12 };
+/** Where the arc preview jumps to, from its target. */
+const JUMPS = [[2.2, -2.1], [4.4, 0.2]] as const;
+const BLAST_RADIUS = 35;
+/** Seconds into the blast when its attackers die. */
+const CLEARED_AT = 0.3;
+/** Attackers round a core at the centre of the stage. */
+const AROUND_CORE = [[5, -3], [5.4, 0], [5, 3], [7.4, -4], [7.8, -1.4], [7.6, 1.6], [7.2, 4.4], [10, -2.6], [10.4, 0.6], [9.8, 3.4]] as const;
+const PERIOD = 2.4;
 
 const silent = (): CommandChannel => ({ send() {}, poll: () => [], close() {} });
 const EMPTY_MATCH: MatchSession = { setup: { seed: 1, players: [] }, localPlayerId: '', commands: silent() };
@@ -37,14 +45,14 @@ function drawUnits(game: Game, views: readonly UnitView[]): void {
   }
 }
 
-function attack(effects: SideEffects, player: EffectPlayer, { id, type, x, z }: UnitState, target: UnitState): void {
-  effects.attacked(player, { attackerId: id, attackerType: type, from: [x, 1, z], to: [target.x, 1, target.z] });
+function attack(effects: SideEffects, player: EffectPlayer, attacker: UnitState, target: UnitState, jumps: readonly Vec3[] = []): void {
+  effects.attacked(player, { attacker, from: [attacker.x, 1, attacker.z], to: [target.x, 1, target.z], jumps });
 }
 
 /** The hard case for readability: ranks that never stop fighting. About one attack in eight kills, and one unit in twelve is heavy. */
 function createBattle(game: Game, effects: Record<Side, SideEffects>, speed: number, count: number): ModuleInstance {
   const player = createPlayer(game.scene);
-  const rows = 11;
+  const rows = 7;
   const fighters = Array.from({ length: count }, (_, i) => {
     const side: Side = i % 2 ? 'nature' : 'robots';
     const place = Math.floor(i / 2);
@@ -91,10 +99,12 @@ export function createStage(game: Game, effects: Record<Side, SideEffects>): Mod
   const speed = Number(query.get('speed') ?? 1);
   if (wanted === 'battle') return createBattle(game, effects, speed, Number(query.get('count') ?? 120));
 
-  const [side, only] = wanted.split('-') as [Side, string | undefined];
+  const side = wanted.split('-')[0] as Side;
+  const only = wanted.slice(side.length + 1);
   if (!(side in effects)) throw new Error(`?fx=${wanted} must start with robots or nature`);
-  const all = [...Object.keys(ATTACKS), 'spawn', 'death', ...Object.keys(effects[side].previews ?? {})];
-  const names = only ? [only] : all;
+  const all = [...Object.keys(ATTACKS), 'spawn', 'death', 'core-hit', 'core-blast', ...Object.keys(effects[side].previews ?? {})];
+  // The core's effects are too big to stand in a row with the others.
+  const names = only ? [only] : all.filter((name) => !name.startsWith('core'));
   if (only && !all.includes(only)) throw new Error(`${side} has no effect "${only}". It has: ${all.join(', ')}`);
 
   const player = createPlayer(game.scene);
@@ -103,8 +113,16 @@ export function createStage(game: Game, effects: Record<Side, SideEffects>): Mod
     const gap = ATTACKS[name] ?? 4;
     const direction = side === 'robots' ? 1 : -1;
     const enemySide: Side = side === 'robots' ? 'nature' : 'robots';
-    return { name, unit: makeUnit(game, index * 2 + 1, side, (-gap / 2) * direction, z), enemy: makeUnit(game, index * 2 + 2, enemySide, (gap / 2) * direction, z) };
+    const enemy = makeUnit(game, index * 2 + 2, enemySide, (gap / 2) * direction, z);
+    const offsets = name === 'arc' ? JUMPS : name.startsWith('core') ? AROUND_CORE : [];
+    const crowd = offsets.map(([x, dz], k) => makeUnit(game, 1000 + index * 50 + k, enemySide, (name === 'arc' ? enemy.x : 0) + x * direction, z + dz));
+    return { name, unit: makeUnit(game, index * 2 + 1, side, (-gap / 2) * direction, z), enemy, crowd };
   });
+
+  const core: Core = { x: 0, z: 0, towardsEnemy: side === 'robots' ? 1 : -1 };
+  if (only.startsWith('core')) {
+    game.scene.addStatic([{ visual: side === 'robots' ? 'robot-base' : 'nature-base', position: [0, 0, 0], heading: headingOf(core.towardsEnemy, 0) }]);
+  }
 
   let time = PERIOD - 0.4;
   let shown = 0;
@@ -114,9 +132,14 @@ export function createStage(game: Game, effects: Record<Side, SideEffects>): Mod
       const round = Math.floor(time / PERIOD);
       const age = time % PERIOD;
       const views: UnitView[] = [];
-      for (const { name, unit: actor, enemy } of spots) {
+      for (const { name, unit: actor, enemy, crowd } of spots) {
+        if (name.startsWith('core')) {
+          // The blast destroys its attackers, and they return for the next round.
+          if (name === 'core-hit' || age < CLEARED_AT || age > 2) views.push(...crowd.map((state) => ({ state, x: state.x, z: state.z })));
+          continue;
+        }
         const absent = (name === 'death' && age < 1.4 && round > 0) || (name === 'spawn' && (age > 1.8 || round === 0));
-        const present = absent ? [enemy] : [actor, enemy];
+        const present = absent ? [enemy] : [actor, enemy, ...crowd];
         views.push(...present.map((state) => ({ state, x: state.x, z: state.z })));
       }
       if (round > shown) {
@@ -124,7 +147,13 @@ export function createStage(game: Game, effects: Record<Side, SideEffects>): Mod
         for (const spot of spots) {
           const { name, unit: actor, enemy } = spot;
           const own = effects[side];
-          if (name in ATTACKS) attack(own, player, actor, enemy);
+          if (name === 'arc') attack(own, player, actor, enemy, spot.crowd.map(({ x, z }) => [x, 1, z]));
+          else if (name in ATTACKS) attack(own, player, actor, enemy);
+          else if (name === 'core-hit') own.coreHit?.(player, core);
+          else if (name === 'core-blast') {
+            own.coreBlast?.(player, core, { radius: BLAST_RADIUS, shieldsLeft: (3 - (round % 3)) % 3 });
+            player.after(CLEARED_AT, () => spot.crowd.forEach((attacker) => effects[attacker.side].died(player, attacker)));
+          }
           else if (name === 'spawn') own.spawned(player, actor);
           else if (name === 'death') own.died(player, actor);
           else own.previews?.[name]?.(player, spot);

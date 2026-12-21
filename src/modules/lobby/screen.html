@@ -1,0 +1,81 @@
+<main class="screen">
+  <section class="stage" aria-label="Lobby">
+    <header>
+      <div>
+        <h1 id="lobby-title">Your lobby</h1>
+        <p id="lobby-mode-note"></p>
+      </div>
+      <div id="lobby-modes" class="switch" role="group" aria-label="Mode"></div>
+      <button id="lobby-leave" class="plain">Leave lobby</button>
+    </header>
+    <div id="lobby-seats"></div>
+    <footer>
+      <section id="lobby-chat" aria-label="Lobby chat">
+        <div id="lobby-lines" aria-live="polite"></div>
+        <form id="lobby-chat-form">
+          <input id="lobby-chat-text" maxlength="200" autocomplete="off" placeholder="Say something" aria-label="Chat message">
+          <button class="plain">Send</button>
+        </form>
+      </section>
+      <div id="lobby-go"></div>
+    </footer>
+  </section>
+
+  <aside aria-label="Friends and invites">
+    <div id="lobby-me">
+      <label for="lobby-name">Playing as</label>
+      <input id="lobby-name" autocomplete="off" spellcheck="false" maxlength="16">
+    </div>
+    <section id="lobby-room">
+      <div class="row">
+        <h2>Invite people</h2>
+        <select id="lobby-access" aria-label="Who can join"></select>
+      </div>
+      <div class="code"><output id="lobby-code"></output><button id="lobby-copy" class="go">Copy link</button></div>
+      <p id="lobby-access-note"></p>
+      <form id="lobby-join-form">
+        <input id="lobby-join-text" autocomplete="off" spellcheck="false" placeholder="Paste a link or code" aria-label="Invite link or room code to join" aria-describedby="lobby-join-error">
+        <button>Join</button>
+      </form>
+      <p id="lobby-join-error" class="error" role="alert"></p>
+    </section>
+
+    <section id="lobby-people">
+      <div class="row">
+        <div id="lobby-tabs" class="switch" role="group" aria-label="People"></div>
+        <button id="lobby-add">Add friend</button>
+      </div>
+      <input id="lobby-search" type="search" autocomplete="off" placeholder="Search friends" aria-label="Search friends">
+      <div id="lobby-target"></div>
+      <div id="lobby-list"></div>
+    </section>
+
+    <p id="lobby-demo">Preview: these friends are made up, and invite links don't reach real people yet. <button id="lobby-demo-invite" class="link">Send me an invite</button></p>
+  </aside>
+</main>
+
+<div id="lobby-toasts" role="status"></div>
+
+<dialog id="lobby-add-box" aria-labelledby="lobby-add-title">
+  <form method="dialog"><button class="plain close">Close</button></form>
+  <h2 id="lobby-add-title">Add a friend</h2>
+  <p>No account needed. Swap codes once, and you'll see each other here.</p>
+  <form id="lobby-code-form">
+    <label for="lobby-friend-text">Their friend code</label>
+    <div class="pair">
+      <input id="lobby-friend-text" autocomplete="off" spellcheck="false" maxlength="12" placeholder="For example FERN 2345" aria-describedby="lobby-friend-error">
+      <button class="go">Add</button>
+    </div>
+    <p id="lobby-friend-error" class="error" role="alert"></p>
+  </form>
+  <div class="row own"><div>Your friend code<output id="lobby-my-code"></output></div><button id="lobby-copy-mine">Copy</button></div>
+  <p class="quiet">Just want to play together? Send the invite link instead. It works for anyone.</p>
+</dialog>
+
+<div class="in-match">
+  <div id="lobby-result" class="result" role="status" hidden>
+    <h2 id="lobby-result-title"></h2>
+    <button data-do="back" class="go">Back to lobby</button>
+  </div>
+  <button id="lobby-quit" class="plain" data-do="quit">Lobby</button>
+</div>
