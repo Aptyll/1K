@@ -46,7 +46,7 @@ function span(element: HTMLElement, a: number, b: number): void {
 }
 
 /** Top centre: the lane as one line, with a core at each end and the front where the sides meet. */
-export function createScoreboard(): { element: HTMLElement; update(view: HudView, dt: number): void } {
+export function createScoreboard(): { element: HTMLElement; reset(): void; update(view: HudView, dt: number): void } {
   const element = fromHtml(`
     <section class="scoreboard" aria-label="Match">
       <svg class="shape" viewBox="0 0 860 80" preserveAspectRatio="none" aria-hidden="true">
@@ -89,12 +89,14 @@ export function createScoreboard(): { element: HTMLElement; update(view: HudView
     };
   });
   let edgesShown = '';
-  let front = 0;
+  /** Null until the first frame of a match, so that nothing slides over from the match before. */
+  let front: number | null = null;
   /** Follows the front slowly, so that the gap between them shows land that just changed hands. */
   let trail = 0;
 
   return {
     element,
+    reset: () => void (front = null),
     update(view, dt) {
       setText(time, formatTime(view.clock));
       time.classList.toggle('ending', view.isCountdown && view.clock <= 30);
@@ -106,7 +108,7 @@ export function createScoreboard(): { element: HTMLElement; update(view: HudView
         const share = state.maxHp > 0 ? state.hp / state.maxHp : 0;
         setText(hp, String(Math.ceil(state.hp)));
         setText(names, state.names.join(' + '));
-        setText(cornered, state.cornered > 1 ? `+${Math.round((state.cornered - 1) * 100)}% dmg` : '');
+        setText(cornered, state.cornered > 1 ? `Cornered +${Math.round((state.cornered - 1) * 100)}%` : '');
         shields.hidden = state.shields === null;
         if (state.shields !== null && shields.dataset.left !== String(state.shields)) {
           shields.dataset.left = String(state.shields);
@@ -119,6 +121,7 @@ export function createScoreboard(): { element: HTMLElement; update(view: HudView
         root.classList.toggle('hit', side === view.localSide && view.coreUnderAttack);
       }
 
+      if (front === null) front = trail = view.frontX;
       front = approach(front, view.frontX, 4, dt);
       trail = approach(trail, front, 0.5, dt);
       span(land, -FIELD.baseX, front);
