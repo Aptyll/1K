@@ -123,11 +123,11 @@ The exact values are in [`src/contracts/world.ts`](src/contracts/world.ts).
 - **Triangles:** at most about 3,000 for a runner, 5,000 for a shooter, 8,000 for a tank and 15,000 for a giant or a
   building. A match may show 300 units. These are starting guesses, not measurements.
 - **Textures:** square powers of two, 1024 for a unit and at most 2048, packed inside the `.glb`.
-- **Clips:** `idle`, `move`, `attack`, `death`, `spawn`. Looping clips start and end on the same pose.
+- **Clips:** `idle`, `move`, `attack`, `hit`, `death`, `spawn`. Looping clips start and end on the same pose.
+  They stay in place, because the game moves the unit. Clips use bones, with at most 4 per vertex, not shape keys.
 
-**The renderer does not show skeletons or clips yet.** It draws models in the rest pose. Export them anyway,
-because the rendering module will pick them up. Textures and materials work, and
-[`src/modules/rendering/README.md`](src/modules/rendering/README.md) lists what a material can use.
+Look at a clip with `?view=gallery&only=<id>&clip=attack`, and add `&at=0.5` to freeze it at that second.
+[`src/modules/rendering/README.md`](src/modules/rendering/README.md) lists what a material and a skeleton can use.
 
 ## Speed budgets
 

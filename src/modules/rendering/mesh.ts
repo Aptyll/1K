@@ -3,6 +3,7 @@ import { DEFAULT_MATERIAL, drawKey } from './material';
 import type { Material } from './material';
 import { fromEuler, multiply, normalize } from './matrix';
 import type { Mat4 } from './matrix';
+import type { Skeleton } from './skeleton/rig';
 import { computeTangents } from './tangents';
 
 /** Matches `Vertex` in surface.wgsl, at shader locations 0 to 5. */
@@ -34,6 +35,8 @@ export interface Model {
   mesh: Mesh;
   materials: readonly Material[];
   images: readonly { bytes: Uint8Array<ArrayBuffer>; type: string }[];
+  /** Only on models that can move. */
+  skeleton?: Skeleton;
 }
 
 export interface Geometry {

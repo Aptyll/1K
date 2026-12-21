@@ -4,12 +4,15 @@ import { TEXTURE_SLOTS, encodeMaterials } from './material';
 import type { Material } from './material';
 import { modelFromParts } from './mesh';
 import type { Model } from './mesh';
+import type { LoadedRig, Poser } from './skeleton/poser';
 import { createTextureLoader } from './textures';
 
 /** A model on the graphics card. */
 export interface GpuModel {
   vertices: GPUBuffer;
   indices: GPUBuffer;
+  /** Only on models that can move. */
+  skeleton?: { rig: LoadedRig; influences: GPUBuffer };
   /** One draw call each. */
   groups: readonly { first: number; count: number; material: Material; bindings: GPUBindGroup }[];
 }
@@ -27,7 +30,7 @@ async function readModel(visual: VisualDef): Promise<Model> {
   return modelFromGlb(await response.arrayBuffer());
 }
 
-export function createModelStore(device: GPUDevice): ModelStore {
+export function createModelStore(device: GPUDevice, poser: Poser): ModelStore {
   const textures = createTextureLoader(device);
   const layout = device.createBindGroupLayout({
     entries: [
@@ -47,12 +50,16 @@ export function createModelStore(device: GPUDevice): ModelStore {
     layout,
     fetch: async (visual) => store.upload(await readModel(visual)),
     async upload(model) {
-      const { mesh, materials } = model;
+      const { mesh, materials, skeleton } = model;
       const loaded = await textures.load(model);
       const table = createBuffer(encodeMaterials(materials), GPUBufferUsage.STORAGE);
       return {
         vertices: createBuffer(mesh.vertices, GPUBufferUsage.VERTEX),
         indices: createBuffer(mesh.indices, GPUBufferUsage.INDEX),
+        skeleton: skeleton && {
+          rig: poser.addRig(skeleton.rig),
+          influences: createBuffer(skeleton.influences, GPUBufferUsage.VERTEX),
+        },
         groups: mesh.groups.map(({ first, count, material }) => ({
           first,
           count,

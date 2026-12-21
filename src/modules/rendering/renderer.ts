@@ -4,10 +4,13 @@ import { itemMatrix, viewProjection } from './matrix';
 import { modelFromParts } from './mesh';
 import { createModelStore } from './models';
 import type { GpuModel } from './models';
+import { Poser } from './skeleton/poser';
 import { DEPTH_FORMAT, PICTURE_FORMAT, SAMPLES, createSurfacePipelines } from './surface';
 
 /** Matches `Instance` in frame.wgsl. */
 const FLOATS_PER_INSTANCE = 20;
+/** Where `firstJoint` is in an instance. */
+const FIRST_JOINT = 19;
 /** Matches `Frame` in frame.wgsl. */
 const FRAME_FLOATS = 56;
 const MISSING = 'missing';
@@ -16,8 +19,7 @@ const STAND_IN = 'stand-in';
 const STAND_IN_PARTS: ShapePart[] = [{ shape: 'sphere', size: [0.9, 1.6, 0.9], at: [0, 0.8, 0], color: '#8a93a0' }];
 
 interface Copy {
-  visual: string;
-  position: Vec3;
+  item: DrawItem;
   data: Float32Array;
 }
 
@@ -25,7 +27,7 @@ function createCopy(item: DrawItem): Copy {
   const data = new Float32Array(FLOATS_PER_INSTANCE);
   data.set(itemMatrix(item));
   data.set(item.tint ?? [1, 1, 1], 16);
-  return { visual: item.visual, position: item.position, data };
+  return { item, data };
 }
 
 const distanceSquared = (a: Vec3, b: Vec3): number => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
@@ -50,9 +52,10 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
       { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
     ],
   });
-  const store = createModelStore(device);
+  const poser = await Poser.create(device);
+  const store = createModelStore(device, poser);
   const [pipelineFor, finish] = await Promise.all([
-    createSurfacePipelines(device, [frameLayout, store.layout]),
+    createSurfacePipelines(device, [frameLayout, store.layout, poser.layout]),
     createFinishPass(device, format),
   ]);
 
@@ -135,6 +138,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
         statics.add(group);
         return () => void statics.delete(group);
       },
+      clipLength: (visual, clip) => models.get(visual)?.skeleton?.rig.clips.get(clip)?.seconds,
     },
 
     async load(visuals) {
@@ -158,7 +162,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
       let count = 0;
       for (const group of [...statics, drawn]) {
         for (const copy of group) {
-          const id = modelIdFor(copy.visual);
+          const id = modelIdFor(copy.item.visual);
           if (!id) continue;
           const batch = batches.get(id);
           if (batch) batch.push(copy);
@@ -177,11 +181,14 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
         for (const group of model.groups) {
           if (group.material.blending !== 'blended') solid.push({ model, group, firstCopy: copyIndex, copies: batch.length });
           else
-            batch.forEach(({ position }, i) =>
-              seeThrough.push({ model, group, firstCopy: copyIndex + i, copies: 1, distance: distanceSquared(position, view.eye) }),
+            batch.forEach(({ item }, i) =>
+              seeThrough.push({ model, group, firstCopy: copyIndex + i, copies: 1, distance: distanceSquared(item.position, view.eye) }),
             );
         }
-        for (const { data } of batch) instances.set(data, copyIndex++ * FLOATS_PER_INSTANCE);
+        for (const { item, data } of batch) {
+          if (model.skeleton) new Uint32Array(data.buffer)[FIRST_JOINT] = poser.add(model.skeleton.rig, item);
+          instances.set(data, copyIndex++ * FLOATS_PER_INSTANCE);
+        }
       }
       // See-through surfaces only look right on top of what is behind them.
       seeThrough.sort((a, b) => b.distance - a.distance);
@@ -190,6 +197,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
       const { color, depth } = fitToCanvas();
       writeFrame(view, light);
       const encoder = device.createCommandEncoder();
+      poser.encode(encoder);
       const [r, g, b] = light.fogColor;
       const picture = color.createView();
       const pass = encoder.beginRenderPass({
@@ -197,9 +205,11 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
         depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
       });
       pass.setBindGroup(0, frameGroup!);
+      pass.setBindGroup(2, poser.bindGroup);
       for (const { model, group, firstCopy, copies } of [...solid, ...seeThrough]) {
-        pass.setPipeline(pipelineFor(group.material));
+        pass.setPipeline(pipelineFor(group.material, !!model.skeleton));
         pass.setVertexBuffer(0, model.vertices);
+        if (model.skeleton) pass.setVertexBuffer(1, model.skeleton.influences);
         pass.setIndexBuffer(model.indices, 'uint32');
         pass.setBindGroup(1, group.bindings);
         pass.drawIndexed(group.count, copies, group.first, 0, firstCopy);
