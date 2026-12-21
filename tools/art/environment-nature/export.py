@@ -23,13 +23,21 @@ def main():
     for k, o in objects.items():
         name = "nature-" + k.replace("_", "-"); bpy.context.scene.collection.objects.link(o)
         export(os.path.join(MODULE, "content", name, name + ".glb")); bpy.context.scene.collection.objects.unlink(o)
-    rows = "\n".join(f"  ['nature-{n.replace('_', '-')}', {x:.2f}, {-y:.2f}, {rot % 6.2832:.2f}, {s:.2f}]," for n, x, y, rot, s in layout.dressing())
+    table = lambda items: "\n".join(f"  ['nature-{n.replace('_', '-')}', {x:.2f}, {-y:.2f}, {rot % 6.2832:.2f}, {s:.2f}]," for n, x, y, rot, s in items)
     with open(os.path.join(MODULE, "dressing.ts"), "w") as f:
         f.write(f"""/** Made by tools/art/environment-nature/export.py from layout.py. Do not edit by hand. */
 
-/** Visual, x, z, heading and scale of the plants and rocks on one stretch of {layout.STRETCH} m. */
-export const DRESSING: readonly (readonly [string, number, number, number, number])[] = [
-{rows}
+/** Visual, x, z, heading and scale. */
+type Placed = readonly [visual: string, x: number, z: number, heading: number, scale: number];
+
+/** Plants in the free corner beside the gorge. They stand there once. */
+export const EDGE: readonly Placed[] = [
+{table(layout.EDGE)}
+];
+
+/** Plants and rocks on one stretch of {layout.STRETCH} m. */
+export const DRESSING: readonly Placed[] = [
+{table(layout.dressing())}
 ];
 """)
 

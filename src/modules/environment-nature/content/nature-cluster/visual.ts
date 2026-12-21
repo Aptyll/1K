@@ -1,8 +1,8 @@
 import type { VisualDef } from '@contracts';
-import model from './nature-fern.glb?url';
+import model from './nature-cluster.glb?url';
 
 export default {
-  id: 'nature-fern',
+  id: 'nature-cluster',
   kind: 'prop',
   model,
 } satisfies VisualDef;

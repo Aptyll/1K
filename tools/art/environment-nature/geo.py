@@ -56,32 +56,6 @@ def tube(M, P, R, colf, mat="bark", seg=12, ref=(0, 1, 0), squash=1.0, ridge=0.0
     F += [tuple(range(seg))[::-1], tuple((n - 1) * seg + j for j in range(seg))]
     M.add(np.concatenate(V), F, np.concatenate(C), mat); return T, N, B
 
-U = np.array([-1, -.62, -.13, 0, .13, .62, 1.])
-def leaf(M, base, d, up, L, W, droop=.3, fold=.25, dark="leaf_dark", lite="leaf_light", rib="leaf_rib", nl=9, peak=.42, curl=0., mat="leaf"):
-    """Thick, folded blade. d = growth direction, up = face normal, droop bends it down, curl rolls the tip in."""
-    d = unit(d); up = unit(np.asarray(up, float) - np.dot(up, d) * d); s = np.cross(d, up)
-    t = np.linspace(0, 1, nl); th = np.cumsum(np.r_[0, np.diff(t)] * (droop * 2.2 + curl * 6 * t ** 3))
-    dx = np.r_[0, np.cumsum(np.cos(th[1:]) * np.diff(t))]; dz = -np.r_[0, np.cumsum(np.sin(th[1:]) * np.diff(t))]
-    w = np.where(t < peak, np.sin(np.pi / 2 * np.clip(t / peak, 0, 1)) ** .7, np.cos(np.pi / 2 * (t - peak) / (1 - peak)) ** .85)
-    w = np.maximum(w * W / 2, .012 * W); w[0] = .13 * W
-    k = len(U); top = []; bot = []; ct = []; cb = []
-    for i in range(nl):
-        c = np.asarray(base) + L * (dx[i] * d + dz[i] * up); nn = np.cos(th[i]) * up + np.sin(th[i]) * d
-        lift = fold * np.abs(U) * w[i] * 1.4 - .05 * W * np.exp(-(U / .16) ** 2) * (1 - t[i])
-        top.append(c + np.outer(U * w[i], s) + np.outer(lift, nn))
-        bot.append(top[-1] - np.outer(.07 * W * (1 - U ** 2) * (1 - .6 * t[i]) + 1e-4, nn))
-        g = lerp(col(dark), col(lite), smooth(.05, 1, t[i])); cc = np.tile(g, (k, 1))
-        cc[2:5] = lerp(g, col(rib), .55 * (1 - .6 * t[i])); cc[[0, -1]] = lerp(g, col(lite), .45)
-        ct.append(cc); cb.append(cc * .6)
-    n = nl * k; f = []
-    for i in range(nl - 1):
-        for j in range(k - 1):
-            a, b, c, e = i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j
-            f += [(a, b, c, e), (n + e, n + c, n + b, n + a)]
-        for j in (0, k - 1):
-            a, e = i * k + j, (i + 1) * k + j; f.append((a, e, n + e, n + a) if j == 0 else (n + a, n + e, e, a))
-    M.add(np.concatenate(top + bot), f, np.concatenate(ct + cb), mat)
-
 def ball(M, c, r, color, mat, sub=3, scale=(1, 1, 1)):
     bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1)
     v = np.array([q.co for q in bm.verts]); f = [[q.index for q in p.verts] for p in bm.faces]; bm.free()
