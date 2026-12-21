@@ -1,4 +1,4 @@
-"""Shared benchmark scene: both sides on one stretch of lane.
+"""Shared benchmark scene: both sides on one stretch of the one shared world.
 
   python benchmark.py OUT.png [--view game|hero] [--role tank|runner|shooter|giant|all] [--only SLOT ...]
                       [--local SLOT=PATH ...] [--scale 100] [--samples 64] [--no-check]
@@ -32,13 +32,13 @@ LIGHT = {  # sun angles: elevation above the ground, azimuth the light comes FRO
 PALETTE = {
     "robot_shell": "#EAE7EF", "robot_frame": "#23242F", "robot_paint": "#D9601F", "robot_glow": "#FFA12B",
     "nature_body": "#35B07A", "nature_wood": "#4A2A3C", "nature_tip": "#DDEFA0", "nature_glow": "#FF4FA8",
-    "robot_ground": "#4B535E", "nature_ground": "#454F42",
+    "road": "#4E4D4C", "curb": "#6E6A63", "meadow": "#586539",
 }
 # slot: (x, y, yaw). Units are modelled facing -Y; the yaw turns them down the lane, 25 degrees towards the camera.
 UNIT_PLACE = {"robot": (-1, 65), "nature": (1, -65)}  # direction from the border, yaw
 ROLE_PLACE = {"tank": (3.4, 0), "runner": (6.2, -3.6), "shooter": (8.6, 2.6), "giant": (13.2, -.6)}  # distance from the border, y
 FORMER = {"robot-tank": "robot-hero", "nature-tank": "nature-B"}  # slot names used before the roster was agreed
-PLACE = {"lane-robot": (0, 0, 0), "lane-nature": (0, 0, 0), "backdrop": (0, 0, 0), "frontline": (0, 0, 0),
+PLACE = {"road": (0, 0, 0), "land": (0, 0, 0), "frontline": (0, 0, 0),
          "landmark-robot": (-12, 10.5, 0), "landmark-nature": (12, 10.5, 0)}
 
 
@@ -93,16 +93,14 @@ def standin(slot, col, M):
         for s in (-1, 1):
             block(col, M["nature_tip"], (.26, 1.3, .26), (s * .62, -1.95, 1.35), (28, 0, s * 16), .3, .1)
         block(col, M["nature_glow"], (.4, 1.5, .3), (0, .1, 2.12), (4, 0, 0), .3, .12)
-    elif slot in ("lane-robot", "lane-nature"):
-        side = slot.split("-")[1]
-        s = -1 if side == "robot" else 1
-        for i in range(6):
-            for y in (-4, 0, 4):
-                block(col, M[side + "_ground"], (3.96, 3.96, .4), (s * (2 + 4 * i), y, -.2), bevel=.03)
-            for t in (-1, 1):
-                block(col, M[side + "_edge"], (3.96, 1, .55), (s * (2 + 4 * i), t * 6.5, -.1), bevel=.08)
+    elif slot == "road":
+        block(col, M["road"], (60, 12, .4), (0, 0, -.2), bevel=.03)
         for t in (-1, 1):
-            block(col, M[side + "_yard"], (40, 24, .4), (s * 20, t * 19, -.22), bevel=.0)
+            block(col, M["curb"], (60, 1, .7), (0, t * 6.5, -.05), bevel=.08)
+    elif slot == "land":  # the same meadow on both banks, open over the river
+        for x in (-19, 19):
+            for t in (-1, 1):
+                block(col, M["meadow"], (26, 24, .4), (x, t * 19, -.32), bevel=0)
     elif slot == "landmark-robot":
         block(col, M["robot_shell"], (5, 4, 4), (0, 0, 2), top=.8, bevel=.3)
         block(col, M["robot_paint"], (2.4, .3, 2.6), (0, -2.0, 1.3), bevel=.08)
@@ -281,8 +279,6 @@ def main():
     camera(sc, CAMERA[a.view])
 
     M = {k: material(k, v, glow=1.6 if k.endswith("glow") else 0) for k, v in PALETTE.items()}
-    M["robot_edge"], M["robot_yard"] = material("re", "#6B737C"), material("ry", "#59605F")
-    M["nature_edge"], M["nature_yard"] = material("ne", "#3B4636"), material("ny", "#3F4C38")
     units = {"robot": [], "nature": []}
     roles = list(ROLE_PLACE) if a.role == "all" else [a.role]
     for slot in ["%s-%s" % (side, role) for side in UNIT_PLACE for role in roles] + list(PLACE):
