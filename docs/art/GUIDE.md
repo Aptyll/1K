@@ -63,7 +63,7 @@ Deep plum is almost as dark as the road, so creatures use the shared `creature-b
 
 Nature is never mostly white or cream, because the robots are. Nature never glows violet. Nobody glows cyan.
 
-Nature's large green surfaces lean toward the jade above, not toward yellow-green. Yellow-green is close to the meadow, and for people without blue cones it is close to pearl. Horns, faces and leaf tips stay pale yellow-green, because they show which way a creature faces.
+Horns, faces and leaf tips of creatures stay pale yellow-green, because they show which way a creature faces. For people without blue cones some creatures come close to pearl. Cooler greens were tried on Hollowmane and did not help, so the rings carry the side there, and a color blind setting is the next thing to try.
 
 Meridian, the robot giant, is the one two-tone robot: a warm gray body, darker than pearl, with a pearl crest and fists. Pearl on pearl hid it among the smaller robots. Keep the gray clear of beige.
 
