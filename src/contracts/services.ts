@@ -1,4 +1,5 @@
 import type { MatchSetup, Simulation } from './match';
+import type { Sprite } from './sprites';
 import type { DrawItem, VisualDef } from './visuals';
 import type { Vec3 } from './world';
 
@@ -6,6 +7,8 @@ import type { Vec3 } from './world';
 export interface Scene {
   /** Draws an item for this frame only. */
   draw(item: DrawItem): void;
+  /** Draws a blended shape for this frame only. A renderer without blending leaves it out. */
+  drawSprite?(sprite: Sprite): void;
   /** Keeps items in the world until the returned function is called. */
   addStatic(items: readonly DrawItem[]): () => void;
 }

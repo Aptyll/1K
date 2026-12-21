@@ -4,6 +4,7 @@ import { itemMatrix, viewProjection } from './matrix';
 import { FLOATS_PER_VERTEX, meshFromParts } from './mesh';
 import type { Mesh } from './mesh';
 import shaderSource from './shader.wgsl?raw';
+import { createSpritePass } from './sprites';
 
 const SAMPLES = 4;
 const DEPTH_FORMAT: GPUTextureFormat = 'depth24plus';
@@ -68,6 +69,7 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
     multisample: { count: SAMPLES },
   });
 
+  const sprites = createSpritePass(device, { format, depthFormat: DEPTH_FORMAT, samples: SAMPLES });
   const globalsBuffer = device.createBuffer({ size: GLOBALS_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const meshes = new Map<string, GpuMesh>();
   const statics = new Set<{ visual: string; data: Float32Array }[]>();
@@ -143,6 +145,7 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
   return {
     scene: {
       draw: (item) => void drawn.push({ visual: item.visual, data: encodeInstance(item) }),
+      drawSprite: sprites.add,
       addStatic(items) {
         const group = items.map((item) => ({ visual: item.visual, data: encodeInstance(item) }));
         statics.add(group);
@@ -212,6 +215,7 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
         pass.drawIndexed(mesh.indexCount, batch.length, 0, 0, firstInstance);
         firstInstance += batch.length;
       }
+      sprites.draw(pass, view, canvas.width / canvas.height);
       pass.end();
       device.queue.submit([encoder.finish()]);
     },
