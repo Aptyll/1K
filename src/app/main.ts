@@ -68,6 +68,7 @@ async function start(): Promise<void> {
       match = newMatch(session);
       for (const instance of instances) instance.matchStarted?.();
     },
+    pause: () => match.pause(),
     leaveMatch() {
       const handled = instances.some((instance) => instance.matchLeft?.());
       if (!handled) game.startMatch(createLocalSession(Date.now() % 1_000_000));
@@ -94,16 +95,20 @@ async function start(): Promise<void> {
   }
 
   const updateStats = query.get('stats') ? createStats(game.overlay('stats')) : undefined;
-  runEveryFrame((time, dt) => {
+  /** Clock of everything but the camera, so that effects and animations stop with the match. */
+  let time = 0;
+  runEveryFrame((_, realDt) => {
     const workStarted = performance.now();
+    const dt = match.paused ? 0 : realDt;
+    time += dt;
     const { units, events } = match.advance(dt);
     // First, so that everything drawn over the picture this frame uses the same view as the picture.
-    const view = camera.update(dt);
+    const view = camera.update(realDt);
     controls.setView(view);
     const frame = { time, dt, match: match.simulation.state, units, events };
     for (const instance of instances) instance.frame?.(frame);
     renderer.render(view, lighting.update(time));
-    updateStats?.(dt, performance.now() - workStarted, units.length);
+    updateStats?.(realDt, performance.now() - workStarted, units.length);
   }, () => settings.current.graphics.frameLimit);
 }
 

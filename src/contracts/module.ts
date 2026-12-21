@@ -12,7 +12,7 @@ export interface UnitView {
 }
 
 export interface Frame {
-  /** Seconds since the app started, and since the last frame. */
+  /** Seconds since the app started, and since the last frame. Both stand still while the match is paused. */
   time: number;
   dt: number;
   match: Readonly<MatchState>;
@@ -35,6 +35,11 @@ export interface Game {
   send(command: Command): void;
   /** Replaces the current match. */
   startMatch(session: MatchSession): void;
+  /**
+   * Stops the match until the returned function is called or another match starts.
+   * Returns null and does nothing unless exactly one person plays, on this machine.
+   */
+  pause(): (() => void) | null;
   /** Takes the local player out of the match, without asking. */
   leaveMatch(): void;
   /** Starts another match with the same players, and if wanted with computer players of another difficulty. */
