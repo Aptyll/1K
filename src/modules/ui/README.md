@@ -1,5 +1,23 @@
-# In-match UI
+# In-match HUD
 
-Owner: nobody yet
+Owner: thread "Design in-match HUD"
 
-Everything on screen during a match. Read the match from the frame, and act only through `game.send`.
+What a player reads during a match. It never takes mouse or keyboard input from the battlefield.
+
+| Where | What |
+| --- | --- |
+| Top centre | Core health, clock, and the lane as one line with the border on it |
+| Top right | Your gold and income |
+| Top left | Teammates and their gold, only when you have some |
+| Bottom left | Minimap |
+| Bottom centre and right | Left free for the building panel |
+
+- **`match-view.ts`** turns the match into what the HUD shows. When the rules change, change only this file.
+  Shields, waves, land strips and the damage bonus are already drawn, and stay hidden until it supplies them.
+- **`hud.css`** sets the shared look on `:root`. Other interface modules may use the `--hud-*` variables.
+  Size everything in multiples of `--hud-u`, which is 1 px on a 1080p screen.
+- **Telling sides apart:** robots are cream, square and cut at the corners. Nature is green, round and
+  leaf-shaped. Never rely on colour alone.
+- **`placeholder-build.ts`** is temporary. Delete it once the building panel works.
+
+The font is Barlow Semi Condensed, under the licence in `barlow-license.txt`.

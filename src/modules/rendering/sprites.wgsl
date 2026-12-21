@@ -145,21 +145,7 @@ fn fragmentMain(in: Varyings) -> @location(0) vec4f {
   let pixel = max(length(fwidth(in.at)) * 0.7071, 1e-4);
   let shape = shapeAt(sprite, in.at, pixel);
   let cover = shape.x * sprite.opacity;
-  let color = display(mix(sprite.rim, sprite.color, shape.y));
+  // Linear, because tone mapping happens later for the whole picture.
+  let color = mix(sprite.rim, sprite.color, shape.y);
   return vec4f(color * cover, cover * (1.0 - sprite.glow));
-}
-
-// Khronos PBR Neutral, the art guide's tone curve, then linear light to sRGB.
-// Once a later pass does this for the whole picture, return the colour unchanged.
-fn display(linear: vec3f) -> vec3f {
-  let start = 0.76;
-  let least = min(linear.r, min(linear.g, linear.b));
-  var color = linear - select(0.04, least - 6.25 * least * least, least < 0.08);
-  let peak = max(color.r, max(color.g, color.b));
-  if (peak > start) {
-    let room = 1.0 - start;
-    let newPeak = 1.0 - room * room / (peak + room - start);
-    color = mix(color * newPeak / peak, vec3f(newPeak), 1.0 - 1.0 / (0.15 * (peak - newPeak) + 1.0));
-  }
-  return pow(clamp(color, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2));
 }

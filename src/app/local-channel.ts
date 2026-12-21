@@ -14,12 +14,12 @@ export function createLocalChannel(): CommandChannel {
   };
 }
 
-/** One player on the robots' side against a bot. */
-export const createLocalSession = (seed: number): MatchSession => ({
+/** One player on the robots' side against a bot, or two bots. */
+export const createLocalSession = (seed: number, botsOnly = false): MatchSession => ({
   setup: {
     seed,
     players: [
-      { id: 'player-1', name: 'Player', side: 'robots', control: 'human' },
+      { id: 'player-1', name: 'Player', side: 'robots', control: botsOnly ? 'bot' : 'human' },
       { id: 'bot-1', name: 'Bot', side: 'nature', control: 'bot' },
     ],
   },

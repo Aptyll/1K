@@ -24,7 +24,17 @@ export interface CameraRig {
   update(dt: number): CameraView;
 }
 
-/** Colours are linear RGB, and may go above 1. */
+/** A light so far away that it shines the same way everywhere. */
+export interface DirectionalLight {
+  /** Unit vector pointing towards the light. */
+  direction: Vec3;
+  color: Vec3;
+}
+
+/**
+ * Colours are linear RGB, and may go above 1. A white matte surface that faces
+ * a light of colour 1 comes out as 1.
+ */
 export interface LightingState {
   /** Unit vector pointing towards the sun. */
   sunDirection: Vec3;
@@ -34,6 +44,14 @@ export interface LightingState {
   fogColor: Vec3;
   /** Fog per metre. 0 is none. */
   fogDensity: number;
+  /** Opens up the side of a unit that the sun misses. Casts no shadow. */
+  fill?: DirectionalLight;
+  /** Traces outlines only, and so leaves flat ground alone. Casts no shadow. */
+  rim?: DirectionalLight;
+  /** Multiplies the finished image before tone mapping. Default 1. */
+  exposure?: number;
+  /** Strength of the glow around bright areas. Default 0. */
+  bloom?: number;
 }
 
 export interface LightingRig {
@@ -42,7 +60,11 @@ export interface LightingRig {
 
 export interface Renderer {
   readonly scene: Scene;
-  /** Prepares visuals. One that fails to load is reported and drawn as a magenta box. */
+  /**
+   * Prepares visuals, and resolves when all are ready. Until then, units and
+   * buildings show as a plain stand-in, and props and effects are left out.
+   * One that fails to load is reported and drawn as a magenta box.
+   */
   load(visuals: readonly VisualDef[]): Promise<void>;
   /** Draws the frame, then forgets every item passed to `scene.draw`. */
   render(view: CameraView, lighting: LightingState): void;

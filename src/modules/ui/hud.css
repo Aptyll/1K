@@ -1,0 +1,218 @@
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  font-weight: 600;
+  font-display: swap;
+  src: url('./barlow-semi-condensed-600.woff2') format('woff2');
+}
+
+/* Shared with the other interface modules. Every size is a multiple of --hud-u. */
+:root {
+  /* 1 px at 1920 x 1080. The floor keeps the smallest text at 12 px on a laptop. */
+  --hud-u: clamp(0.8px, min(100vh / 1080, 100vw / 1920), 3px);
+  --hud-plate: rgb(20 24 31 / 0.84);
+  --hud-line: rgb(239 230 214 / 0.16);
+  --hud-text: #f6f0e4;
+  --hud-muted: #b9bcc2;
+  --hud-robots: #efe6d6;
+  --hud-robots-accent: #f0762f;
+  --hud-nature: #45b368;
+  --hud-nature-accent: #ff6db6;
+  --hud-gold: #ffd35c;
+  --hud-danger: #ff6a55;
+  --hud-font: 'Barlow Semi Condensed', system-ui, sans-serif;
+}
+
+[data-module='ui'] {
+  color: var(--hud-text);
+  font: 600 calc(17 * var(--hud-u)) / 1 var(--hud-font);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+
+  & [hidden] { display: none !important; }
+  & svg { display: block; width: 100%; height: 100%; }
+  & strong { font-weight: 600; }
+
+  & .sigil, & .gold { flex: none; width: calc(20 * var(--hud-u)); height: calc(20 * var(--hud-u)); }
+  & .sigil[data-side='robots'], & [data-side='robots'] .sigil { fill: var(--hud-robots); }
+  & .sigil[data-side='nature'], & [data-side='nature'] .sigil { fill: var(--hud-nature); }
+  & .gold { fill: var(--hud-gold); }
+  & .gold .shade { fill: #b07a1c; }
+
+  /* Plates have the cut corner of the robots, or the leaf curve of nature, on the corner that faces the field. */
+  & .plate { --cut: calc(14 * var(--hud-u)); position: absolute; background: var(--hud-plate); }
+  & .wallet { clip-path: polygon(0 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+  & .team { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%); }
+  & .minimap { clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); }
+  &[data-side='nature'] .plate { --curve: calc(22 * var(--hud-u)); clip-path: none; }
+  &[data-side='nature'] .wallet { border-bottom-left-radius: var(--curve); }
+  &[data-side='nature'] .team { border-bottom-right-radius: var(--curve); }
+  &[data-side='nature'] .minimap { border-top-right-radius: var(--curve); }
+
+  & .scoreboard {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: calc(860 * var(--hud-u));
+    height: calc(80 * var(--hud-u));
+    transform: translateX(-50%);
+  }
+  & .scoreboard .shape { position: absolute; inset: 0; fill: var(--hud-plate); }
+  & .scoreboard time {
+    position: absolute;
+    top: calc(7 * var(--hud-u));
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: calc(28 * var(--hud-u));
+  }
+  & .scoreboard .ending { color: var(--hud-danger); }
+
+  /* Fills until the next wave leaves and everyone is paid. */
+  & .wave {
+    position: absolute;
+    top: calc(37 * var(--hud-u));
+    left: 50%;
+    width: calc(72 * var(--hud-u));
+    height: calc(4 * var(--hud-u));
+    transform: translateX(-50%);
+    background: rgb(255 255 255 / 0.14);
+  }
+  & .wave i { display: block; height: 100%; background: var(--hud-gold); }
+
+  & .core { position: absolute; top: calc(10 * var(--hud-u)); width: calc(56 * var(--hud-u)); height: calc(56 * var(--hud-u)); }
+  & .core[data-side='robots'] { left: calc(28 * var(--hud-u)); }
+  & .core[data-side='nature'] { right: calc(28 * var(--hud-u)); }
+  & .core .ring { overflow: visible; fill: none; stroke-width: 5; }
+  & .core .back { fill: rgb(0 0 0 / 0.3); stroke: rgb(255 255 255 / 0.12); }
+  & .core .left { stroke: var(--hud-robots); }
+  & .core[data-side='nature'] .left { stroke: var(--hud-nature); }
+  & .core .lost { stroke: var(--hud-danger); transition: stroke-dasharray 0.5s 0.4s; }
+  & .core .sigil { position: absolute; inset: calc(14 * var(--hud-u)); width: auto; height: auto; }
+
+  & .facts {
+    position: absolute;
+    top: 0;
+    left: calc(70 * var(--hud-u));
+    display: flex;
+    align-items: center;
+    gap: calc(12 * var(--hud-u));
+    width: calc(274 * var(--hud-u));
+    height: calc(30 * var(--hud-u));
+    white-space: nowrap;
+  }
+  & .core[data-side='nature'] .facts { left: auto; right: calc(70 * var(--hud-u)); flex-direction: row-reverse; }
+  & .core strong { font-size: calc(25 * var(--hud-u)); }
+  & .core .names { overflow: hidden; text-overflow: ellipsis; line-height: 1.3; color: var(--hud-muted); }
+  & .shields { flex: none; display: flex; gap: calc(4 * var(--hud-u)); }
+  & .core[data-side='nature'] .shields { flex-direction: row-reverse; }
+  & .shields svg { width: calc(16 * var(--hud-u)); height: calc(20 * var(--hud-u)); fill: var(--hud-robots); overflow: visible; }
+  & .core[data-side='nature'] .shields svg { fill: var(--hud-nature); }
+  & .core .shields svg.broken { fill: none; stroke: rgb(255 255 255 / 0.32); stroke-width: 1.5; }
+  & .cornered { flex: none; color: var(--hud-robots-accent); }
+  & .core[data-side='nature'] .cornered { color: var(--hud-nature-accent); }
+  & .cornered:empty { display: none; }
+  & .core.low strong { color: var(--hud-danger); }
+  & .core.hit .ring { animation: hud-hit 0.8s ease-out infinite; }
+
+  & .line {
+    position: absolute;
+    left: calc(98 * var(--hud-u));
+    right: calc(98 * var(--hud-u));
+    bottom: calc(14 * var(--hud-u));
+    height: calc(14 * var(--hud-u));
+    background: var(--hud-nature);
+  }
+  & .line i { position: absolute; top: 0; bottom: 0; }
+  & .line .robots { background: var(--hud-robots); }
+  & .line [data-side='robots'] { background: var(--hud-robots-accent); }
+  & .line [data-side='nature'] { background: var(--hud-nature-accent); }
+  /* Striped while the land is still being taken. */
+  & .line .push { mask: repeating-linear-gradient(115deg, #000 0 calc(4 * var(--hud-u)), transparent 0 calc(8 * var(--hud-u))); }
+  & .line .edge { width: max(1px, calc(2 * var(--hud-u))); margin-left: calc(-1 * var(--hud-u)); background: rgb(20 24 31 / 0.45); }
+  & .line .middle {
+    top: calc(-4 * var(--hud-u));
+    bottom: calc(-4 * var(--hud-u));
+    left: 50%;
+    width: calc(2 * var(--hud-u));
+    margin-left: calc(-1 * var(--hud-u));
+    background: var(--hud-muted);
+  }
+  & .line .front {
+    position: absolute;
+    top: 50%;
+    width: calc(30 * var(--hud-u));
+    height: calc(30 * var(--hud-u));
+    transform: translate(-50%, -50%);
+    stroke: #14181f;
+    stroke-width: 2;
+    paint-order: stroke;
+  }
+  & .front .robots { fill: var(--hud-robots-accent); }
+  & .front .nature { fill: var(--hud-nature-accent); }
+
+  & .wallet {
+    top: 0;
+    right: calc(56 * var(--hud-u));
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--hud-u));
+    height: calc(48 * var(--hud-u));
+    padding: 0 calc(16 * var(--hud-u)) 0 calc(22 * var(--hud-u));
+  }
+  & .wallet strong { min-width: 3.2ch; font-size: calc(26 * var(--hud-u)); }
+  & .wallet .income { color: var(--hud-gold); }
+
+  & .team { top: 0; left: 0; padding: calc(8 * var(--hud-u)) calc(18 * var(--hud-u)); }
+  & .team div { display: flex; align-items: center; gap: calc(8 * var(--hud-u)); height: calc(32 * var(--hud-u)); }
+  & .team .name { width: calc(120 * var(--hud-u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+
+  & .minimap { left: 0; bottom: 0; padding: calc(8 * var(--hud-u)); }
+  /* The page pins every canvas to the window, so undo that here. */
+  & .minimap canvas { position: static; display: block; width: calc(340 * var(--hud-u)); aspect-ratio: var(--aspect); }
+
+  & .alert {
+    position: absolute;
+    top: calc(92 * var(--hud-u));
+    left: 50%;
+    margin: 0;
+    padding: calc(8 * var(--hud-u)) calc(16 * var(--hud-u));
+    transform: translateX(-50%);
+    background: var(--hud-plate);
+    color: var(--hud-danger);
+    font-size: calc(20 * var(--hud-u));
+  }
+  & .alert:empty { visibility: hidden; }
+
+  & .result {
+    position: absolute;
+    top: 24%;
+    left: 0;
+    right: 0;
+    display: grid;
+    justify-items: center;
+    gap: calc(10 * var(--hud-u));
+    padding: calc(28 * var(--hud-u));
+    background: linear-gradient(90deg, transparent, var(--hud-plate) 30% 70%, transparent);
+  }
+  & .result .sigil { width: calc(56 * var(--hud-u)); height: calc(56 * var(--hud-u)); }
+  & .result h1 { margin: 0; font-size: calc(72 * var(--hud-u)); font-weight: 600; }
+  & .result p { margin: 0; color: var(--hud-muted); font-size: calc(22 * var(--hud-u)); }
+
+  & .build-placeholder { position: absolute; bottom: 20px; width: 100%; display: flex; gap: 8px; justify-content: center; }
+  & .build-placeholder button { pointer-events: auto; padding: 10px 18px; font-size: 16px; }
+
+  /* In a narrow window the side panels move below the scoreboard. */
+  @media (max-width: 1180px) {
+    & .wallet, & .team { top: calc(88 * var(--hud-u)); }
+    & .alert { top: calc(140 * var(--hud-u)); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & .core.hit .ring { animation: none; }
+    & .core .lost { transition: none; }
+  }
+}
+
+@keyframes hud-hit {
+  from { filter: brightness(1.8); transform: scale(1.12); }
+}
