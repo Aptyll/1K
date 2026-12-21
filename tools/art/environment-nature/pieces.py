@@ -119,7 +119,7 @@ def curb(step=.025):
     v, fa, co = sculpt(f, (-3.7, -.5, -.12), (3.7, .5, .68), step, paint, ao=(.04, .1, .2, .4), crop=8); M = Mesh(); M.add(v, fa, co, "bark"); M.add([[-3.5, -.58, -.07], [3.5, -.58, -.07], [3.5, .58, -.07], [-3.5, .58, -.07]], [(3, 2, 1, 0)], col("ground") * .6, "ground-moss"); M.open = True; return M
 
 # ---------------- ground: drawn shapes with real edges, so they stay crisp at any distance ----------------
-STRANDS = np.array([1.9, 2.5, 1.6, 2.4, 1.5, 2.1]); STRANDS = STRANDS / STRANDS.sum() * 12
+STRANDS = np.array([2.3, 3.6, 2.5, 3.6]); STRANDS = STRANDS / STRANDS.sum() * 12
 STRAND_EDGE = np.r_[0, np.cumsum(STRANDS)] - 6
 STRAND_MID = STRAND_EDGE[:-1] + STRANDS / 2
 STRIP = 7.0
@@ -135,12 +135,16 @@ def road(variant=0, nx=28):
     x = np.linspace(-STRIP / 2, STRIP / 2, nx + 1); w = 2 * np.pi / STRIP; win = np.cos(np.pi * x / STRIP) ** 2; r = np.random.default_rng(20 + variant); share = np.random.default_rng(4); E = []
     for k, e in enumerate(STRAND_EDGE):
         inner = 0 < k < len(STRANDS); E.append(e + inner * (.09 * np.sin(w * x + share.uniform(0, 6.28)) + win * ((-1) ** (k + variant) * r.uniform(.3, .62) + .14 * np.sin(w * x + r.uniform(0, 6.28)))))
-    M = Mesh(); N = []; tint = np.array([-.5, .5, -.1, .9, .1, -.6])
+    M = Mesh(); N = []; tint = np.array([-.4, .5, -.1, .6])
     for k in range(len(STRANDS)):
         lo, hi = E[k], E[k + 1]; W = hi - lo; body = lerp(col("flag_dark"), col("flag_light"), .5 + .3 * tint[k]); z = lambda v: np.full(len(x), v)
         lip = .075 + .025 * np.sin(w * x + k * 2)
         lines = [(lo, z(-.03)), (lo + .10, z(-.005)), (lo + .38 * W, z(.02)), (hi - lip, z(.035)), (hi, z(.028))]
         bands(M, N, x, lines, [(col("flag_gap"), col("flag_gap")), (body * .86, body), (body, body * 1.05), (col("flag_edge"), col("flag_edge"))])
+    # A root that splits off at one joint, crosses its neighbour and dives under at the next, so the road reads as grown and not as planks.
+    for a, b, x0, x1, W in ((1, 2, -3.3, 3.2, 1.25),) if variant == 0 else ((3, 2, -3.2, 3.3, 1.35),):
+        u = np.linspace(0, 1, nx + 1); xs = lerp(x0, x1, u); at = lambda k: np.interp(xs, x, E[k]); mid = lerp(at(a), at(b), smooth(.12, .88, u)); half = W / 2 * np.sin(np.pi * u) ** .6; lip = np.minimum(.08, half * .4); z = lambda v: np.full(nx + 1, v); body = lerp(col("flag_dark"), col("flag_light"), .75)
+        bands(M, N, xs, [(mid - half, z(.03)), (mid - half + lip, z(.045)), (mid + half - lip, z(.06)), (mid + half, z(.05))], [(col("flag_gap"), col("flag_gap")), (body * .9, body * 1.05), (col("flag_edge"), col("flag_edge"))])
     M.normals = np.concatenate(N); return M
 
 def yard(y=13., d=12.):
