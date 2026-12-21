@@ -20,7 +20,7 @@ PIECES = os.environ.get("BENCHMARK_PIECES", os.path.join(HERE, "..", "pieces"))
 
 # Everything shared by all threads. Change it only through the art direction thread.
 CAMERA = {
-    "game": {"target": (0, 1.6, .6), "pitch": 48, "yaw": 0, "hfov": 30, "width": 40},
+    "game": {"target": (0, 1.5, .6), "pitch": 48, "yaw": 0, "hfov": 30, "width": 48},
     "hero": {"target": (0, .4, 1.9), "pitch": 11, "yaw": -14, "hfov": 42, "width": 14},
 }
 LIGHT = {  # sun angles: elevation above the ground, azimuth the light comes FROM (0 = +X, 90 = +Y, 270 = camera)
