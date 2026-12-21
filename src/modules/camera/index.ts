@@ -5,7 +5,8 @@ import { Shake } from './shake';
 
 /** Opens with your base at one side and your half of the lane ahead of it. */
 const OPENING_X = 38;
-const BASE_HIT = 0.35;
+/** From 0 to 1. Only for the few biggest moments, so that they stay special. */
+const IMPACT = { coreFalls: 1, shieldBreaks: 0.8, giantDies: 0.5 };
 
 const rig = new Rig();
 const shake = new Shake();
@@ -48,8 +49,9 @@ function start(game: Game): ModuleInstance {
     frame({ dt, match, events }) {
       if (watching) rig.drift(frontOf(match), dt);
       for (const event of events) {
-        if (event.type === 'match-won') shake.hit(1);
-        else if (event.type === 'base-hit' && rig.sees(sideSign(event.side) * FIELD.baseX)) shake.hit(BASE_HIT);
+        if (event.type === 'match-won' && event.reason === 'core') shake.hit(IMPACT.coreFalls);
+        if (event.type === 'shield-broken' && rig.sees(sideSign(event.side) * FIELD.baseX)) shake.hit(IMPACT.shieldBreaks);
+        if (event.type === 'unit-died' && event.unit.role === 'giant' && rig.sees(event.unit.x)) shake.hit(IMPACT.giantDies);
       }
     },
   };

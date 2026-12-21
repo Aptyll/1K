@@ -15,7 +15,7 @@ It listens to no mouse or keys of its own.
 | Turning | Up to 45 degrees while the key is held, then back. |
 | Limits | Stops a little past the field. Zooming out near an end slides the view in, and zooming back returns it. |
 | Opening | Your base at one side, your half of the lane ahead. A match nobody plays, as behind the lobby, follows the fighting until someone moves the camera. |
-| Shake | Only when a base in view is hit, or falls. At most about 9 pixels at 1080p, never adds up, and is off with "reduce motion". |
+| Shake | Only when a core falls, or a shield breaks or a giant dies in view. At most about 9 pixels at 1080p, never adds up, and is off with "reduce motion". |
 
 `rig.ts` holds the movement, `shake.ts` the shake, and `index.ts` connects them to the match. The numbers to tune are at the
 top of each file.
