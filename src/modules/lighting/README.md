@@ -39,5 +39,3 @@ Beginner mistakes to check for, in the game view and never only close up:
 
 Checked on 2026-12-21 against pull request 9 in the game view: `shade.ts` puts both roads within 2 lightness
 points of the picture. It leaves out highlights, the rim and textures. Check again when the shader's light changes.
-
-Still to come from the renderer: shadows from the key, and bloom.
