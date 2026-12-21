@@ -66,19 +66,26 @@ describe('MatchView', () => {
     expect(view.read(match, []).notice?.text ?? '').not.toContain('cornered');
   });
 
-  it('gives a hint to a player who does not build, but not to one who may be saving up', () => {
+  it('points out unspent gold briefly and at most three times, but not while the player may be saving up', () => {
     const view = new MatchView({ setup, localPlayerId: 'a' }, options);
     const match = createMatch();
-    expect(view.read(match, []).notice).toBeNull();
-    match.tick = 120;
-    expect(view.read(match, []).notice?.text).toContain('Pick a building');
     const building = { ownerId: 'a' } as BuildingState;
-    expect(view.read(match, [{ type: 'building-placed', building }]).notice).toBeNull();
+    match.tick = 120;
+    view.read(match, [{ type: 'building-placed', building }]);
     match.tick = 620;
     match.players[0]!.gold = 150;
     expect(view.read(match, []).notice).toBeNull();
+
     match.players[0]!.gold = 210;
-    expect(view.read(match, []).notice?.text).toContain('210 gold');
+    const shownAt: number[] = [];
+    let shown = false;
+    for (; match.tick < 10_000; match.tick++) {
+      const { notice } = view.read(match, []);
+      if (notice && !shown) shownAt.push(match.tick);
+      shown = notice !== null;
+    }
+    // 6 seconds on and 45 off, at 20 ticks a second.
+    expect(shownAt).toEqual([620, 1640, 2660]);
   });
 });
 

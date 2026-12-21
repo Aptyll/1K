@@ -9,6 +9,8 @@ const CORNERED_FROM = 1.2;
 const EXPLAIN_TIME = 7;
 /** Waves without building before the player gets a hint. */
 const IDLE_WAVES = 2;
+/** The hint about unspent gold: how long it shows, the pause after it, in seconds, and how often in one match. */
+const GOLD_HINT = { shows: 6, pause: 45, times: 3 };
 
 export interface Teammate {
   id: string;
@@ -73,7 +75,9 @@ export class MatchView {
   /** The price of the dearest building. With less gold than this, the player may be saving up. */
   private readonly dearest: number;
   private lastHit = -Infinity;
-  private lastBuilt: number | null = null;
+  private lastBuilt = 0;
+  private goldHintAt = -Infinity;
+  private goldHints = 0;
   private readonly corneredSince: Partial<Record<Side, number>> = {};
 
   constructor(
@@ -135,18 +139,20 @@ export class MatchView {
 
   private hint({ tick, winner, beat }: Readonly<MatchState>, localSide: Side, gold: number): Notice | null {
     if (winner || !this.wantsHints) return null;
-    const idleWaves = (tick - (this.lastBuilt ?? 0)) / beat.everyTicks;
-    if (this.lastBuilt === null && idleWaves >= 0.5) {
-      return { kind: 'hint', text: 'Pick a building below, then a plot on your land' };
-    }
     const explains = (side: Side) => tick - (this.corneredSince[side] ?? -Infinity) < EXPLAIN_TIME * TICKS_PER_SECOND;
     const enemySide = localSide === 'robots' ? 'nature' : 'robots';
     if (explains(localSide)) return { kind: 'hint', text: 'You are cornered, so your units hit harder' };
     if (explains(enemySide)) return { kind: 'hint', text: 'The enemy is cornered, so their units hit harder' };
-    if (idleWaves >= IDLE_WAVES && gold >= this.dearest) {
-      return { kind: 'hint', text: `You have ${Math.floor(gold)} gold to spend. Build or upgrade` };
+
+    const idle = tick - this.lastBuilt >= IDLE_WAVES * beat.everyTicks && gold >= this.dearest;
+    if (!idle) return null;
+    const { shows, pause, times } = GOLD_HINT;
+    if (tick - this.goldHintAt >= (shows + pause) * TICKS_PER_SECOND && this.goldHints < times) {
+      this.goldHintAt = tick;
+      this.goldHints++;
     }
-    return null;
+    if (tick - this.goldHintAt >= shows * TICKS_PER_SECOND) return null;
+    return { kind: 'hint', text: `You have ${Math.floor(gold)} gold to spend. Build or upgrade` };
   }
 }
 
