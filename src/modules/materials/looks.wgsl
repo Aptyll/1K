@@ -4,24 +4,21 @@ fn plain(p: MaterialPoint) -> Look {
   return Look(p.baseColor, p.metallic, p.roughness, 0.1, vec3f(1.0), 0.0, 0.2, vec3f(1.0), vec3f(0.0), vec3f(0.0), 1.0, p.emission, 1.0);
 }
 
-// Polished pearl: a pale body with soft lilac shadows, under a clear coat whose reflections drift
-// from cream to rose to violet as the surface turns away.
+// Polished pearl: a clean pale body under a clear coat. The violet stays on the shadow side and in the
+// reflections at the edge, so robots read as the light side and never drift towards nature's pink.
 fn pearlShell(p: MaterialPoint) -> Look {
   var look = plain(p);
-  let nv = clamp(dot(p.normal, p.view), 0.0, 1.0);
-  let turn = 1.0 - nv;
-  let rose = vec3f(1.0, 0.85, 0.86);
-  let violet = vec3f(0.74, 0.66, 1.0);
-  let film = mix(mix(vec3f(1.0, 0.97, 0.90), rose, smoothstep(0.12, 0.45, turn)), violet, smoothstep(0.40, 0.75, turn));
-  look.albedo = p.baseColor * mix(vec3f(0.68), film * 0.64, 0.75);
+  let turn = 1.0 - clamp(dot(p.normal, p.view), 0.0, 1.0);
+  // Slightly cool, because the sun is warm: the lit side ends up close to the artist's colour.
+  look.albedo = p.baseColor * vec3f(0.63, 0.66, 0.66);
   look.metallic = 0.0;
   look.roughness = 0.42;
   look.softness = 0.30;
   look.shade = vec3f(0.62, 0.60, 1.0);
   look.coat = 1.0;
   look.coatRoughness = 0.09;
-  look.mirrorTint = film * 1.1;
-  look.sheen = mix(rose, violet, smoothstep(0.45, 0.8, turn)) * vec3f(0.30, 0.24, 0.42);
+  look.mirrorTint = mix(vec3f(1.08, 1.06, 1.04), vec3f(0.92, 0.90, 1.10), smoothstep(0.35, 0.75, turn));
+  look.sheen = vec3f(0.22, 0.18, 0.42);
   look.rim = 1.0;
   return look;
 }
@@ -92,21 +89,18 @@ fn lightShield(p: MaterialPoint, foot: Footprint) -> vec4f {
   return vec4f(color, clamp(0.30 + 0.55 * edge + 0.16 * bands, 0.0, 0.92));
 }
 
-// Living wood: long ridges that follow the growth, pale on the crest, with a touch of moss on top.
+// Living wood in three broad flat tones that follow the form: pale on top, the model's own colour on
+// the sides, deep plum underneath. There is no pattern on purpose, because even detail reads as
+// camouflage on horns and legs. Grooves belong in the model, where they can follow the growth.
 fn bark(p: MaterialPoint, foot: Footprint) -> Look {
   var look = plain(p);
-  let twist = 0.05 * sin(p.local.y * 5.3 + p.local.x * 2.1);
-  let along = vec3f(p.local.x + twist, p.local.y * 0.18, p.local.z - twist);
-  let fold = abs(detail(along, 0.13, foot.metres));
-  let blotches = detail(p.local, 0.5, foot.metres);
-  // Broad plates with narrow dark grooves between them. From far away only the plates are left.
-  let crest = mix(0.75, smoothstep(0.02, 0.30, fold), 1.0 - smoothstep(0.2, 0.6, foot.metres / 0.13));
-  let shape = mix(0.50, 1.25, crest) + 0.14 * blotches;
-  look.albedo = p.baseColor * shape * mix(vec3f(0.85, 0.85, 1.15), vec3f(1.10, 1.00, 0.95), crest);
-  let moss = smoothstep(0.75, 1.10, p.normal.y + 0.35 * blotches);
-  look.albedo = mix(look.albedo, vec3f(0.07, 0.15, 0.05), moss * 0.5);
+  // Bends the borders between the tones, so they look drawn by hand.
+  let height = p.normal.y + 0.16 * detail(p.local, 0.9, foot.metres);
+  let under = 1.0 - smoothstep(-0.32, -0.20, height);
+  let top = smoothstep(0.52, 0.64, height);
+  look.albedo = p.baseColor * mix(mix(vec3f(0.95), vec3f(0.55, 0.50, 0.72), under), vec3f(1.95, 1.60, 1.40), top);
   look.metallic = 0.0;
-  look.roughness = 0.78 - 0.18 * crest;
+  look.roughness = 0.70;
   look.softness = 0.20;
   look.shade = vec3f(0.62, 0.52, 1.0);
   look.rim = 0.9;

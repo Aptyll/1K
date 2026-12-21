@@ -23,7 +23,7 @@ standard look. `tools/art/materials.py` makes ready ones in the art guide's colo
 | `heart-glow` | The one warm heart of a robot or base. It also lights the shells around it, so use it for nothing else |
 | `lamp-glow` | Any other solid light, in any colour: violet nodes and blades, amber eyes |
 | `light-shield` | A see-through sheet of light |
-| `bark` | Wood, roots, horns |
+| `bark` | Wood, roots, horns. Three flat tones by direction, no pattern: model a few long grooves on big trunks |
 | `leaf` | Leaves and petals of a creature |
 | `foliage` | Leaves of trees and undergrowth. No edge light, so it stays behind the units |
 | `blossom-glow` | Glowing blossom |

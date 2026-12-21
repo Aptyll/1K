@@ -44,8 +44,8 @@ def sheet(name, rows, columns, point, material, **options):
     return add(name, verts, faces, material, **options)
 
 
-def tube(name, points, radii, material, sides=10):
-    """A closed tube through the points."""
+def tube(name, points, radii, material, sides=10, grooves=0, depth=0.0):
+    """A closed tube through the points. Grooves run along it and turn slowly, as wood grows."""
     points = [Vector(p) for p in points]
     verts, faces = [], []
     side = Vector((0, 1, 0))
@@ -56,7 +56,8 @@ def tube(name, points, radii, material, sides=10):
         other = along.cross(across)
         for s in range(sides):
             a = 2 * math.pi * s / sides
-            verts.append(p + (across * math.cos(a) + other * math.sin(a)) * radii[i])
+            fold = abs(math.sin((a * grooves + 1.6 * i / len(points) * math.pi) / 2)) ** 0.5 if grooves else 1
+            verts.append(p + (across * math.cos(a) + other * math.sin(a)) * radii[i] * (1 - depth * (1 - fold)))
     for i in range(len(points) - 1):
         for s in range(sides):
             a, b = i * sides + s, i * sides + (s + 1) % sides
@@ -194,7 +195,7 @@ def nature_side():
     root = Vector((2.2, 0.1, 0))
     path = [(0, 0, -0.1), (-0.06, 0, 0.25), (0.06, 0.02, 0.65), (0.30, 0.03, 1.05), (0.46, 0, 1.45), (0.36, -0.02, 1.85), (0.05, -0.04, 2.15), (-0.32, -0.06, 2.28), (-0.62, -0.10, 2.20)]
     path = smooth_path([root + Vector(p) for p in path], 4)
-    tube("trunk", path, [0.44 * (1 - t) ** 0.8 + 0.05 for t in (i / (len(path) - 1) for i in range(len(path)))], bark, 20)
+    tube("trunk", path, [0.44 * (1 - t) ** 0.8 + 0.05 for t in (i / (len(path) - 1) for i in range(len(path)))], bark, 48, grooves=6, depth=0.24)
     for degrees, reach in ((200, 1.05), (258, 0.9), (318, 1.15), (15, 0.95), (100, 0.9)):
         a = math.radians(degrees)
         d = Vector((math.cos(a), math.sin(a), 0))

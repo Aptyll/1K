@@ -17,7 +17,7 @@ struct Look {
   mirrorTint: vec3f,
   // Light that passes through from behind, as in a leaf.
   through: vec3f,
-  // Coloured gleam that grows as the surface turns away from the eye.
+  // Coloured gleam on the shadow side, growing as the surface turns away from the eye.
   sheen: vec3f,
   // How strongly the rim light and a bright edge outline the shape.
   rim: f32,
@@ -192,7 +192,7 @@ fn respond(look: Look, p: MaterialPoint, l: MaterialLight, normal: vec3f, turnin
     color += highlight(normal, p.view, l.sunDirection, coatRoughness, vec3f(0.04)) * l.sunColor * look.coat;
   }
 
-  color += look.sheen * (ambient + l.sunColor * (0.25 + 0.75 * sun)) * smoothstep(0.35, 0.95, 1.0 - nv);
+  color += look.sheen * (ambient + l.sunColor * 0.4) * (1.0 - lit) * smoothstep(0.35, 0.95, 1.0 - nv);
   color += body * heartLight(p, normal);
 
   // A drawn edge light. It outlines shapes against the road, but leaves flat ground alone.
