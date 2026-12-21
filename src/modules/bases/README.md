@@ -4,8 +4,6 @@ Owner: thread "Design faction bases and buildings"
 
 How both cores and every building look, and drawing the ones in the match. A building's id matches its rules.
 
-Next: show nature's growth.
-
 ## The cores
 
 - **Sunhold** (`robot-base`): three dark arms carry pearl armor round a captive sun. Its ring of flames is `robot-sun`,
@@ -69,3 +67,5 @@ When a core's blast destroys a building, it stands until the wave reaches it (`f
 
 A building that goes up or gains a level springs to its new size within half a second, in a flash of its heart's light, and its
 newest part grows out of it (`rising.ts`).
+
+Nature's growth and the robots' links do not show on a building, because they rarely change what a player does. The design lead agreed.
