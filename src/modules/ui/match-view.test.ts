@@ -66,6 +66,30 @@ describe('MatchView', () => {
     expect(view.read(match, []).notice?.text ?? '').not.toContain('cornered');
   });
 
+  it('explains a broken shield to each side, above the attack warning', () => {
+    const broken = { type: 'shield-broken', side: 'robots', shieldsLeft: 2, blastRadius: 49, gold: 350 } as const;
+    const hit = { type: 'base-hit', side: 'robots', damage: 1 } as const;
+    const defender = new MatchView({ setup, localPlayerId: 'a' }, options);
+    const attacker = new MatchView({ setup, localPlayerId: 'c' }, options);
+    const match = createMatch();
+    const own = defender.read(match, [hit, broken]);
+    expect(own.notice).toMatchObject({ kind: 'loss', detail: expect.stringContaining('350 gold') });
+    expect(own.coreUnderAttack).toBe(false);
+    expect(attacker.read(match, [hit, broken]).notice).toMatchObject({ kind: 'gain', text: 'Enemy shield broken, 2 left' });
+    match.tick = 99;
+    expect(defender.read(match, []).notice?.kind).toBe('loss');
+    match.tick = 100;
+    expect(defender.read(match, []).notice).toBeNull();
+  });
+
+  it("puts the player's own shield first when both break at once, and leaves the last one to the end screen", () => {
+    const broken = (side: 'robots' | 'nature', shieldsLeft: number) => ({ type: 'shield-broken', side, shieldsLeft, blastRadius: 49 }) as const;
+    for (const events of [[broken('robots', 2), broken('nature', 1)], [broken('nature', 1), broken('robots', 2)]]) {
+      expect(new MatchView({ setup, localPlayerId: 'a' }, options).read(createMatch(), events).notice?.kind).toBe('loss');
+    }
+    expect(new MatchView({ setup, localPlayerId: 'a' }, options).read(createMatch(), [broken('robots', 0)]).notice).toBeNull();
+  });
+
   it('points out unspent gold briefly and at most three times, but not while the player may be saving up', () => {
     const view = new MatchView({ setup, localPlayerId: 'a' }, options);
     const match = createMatch();

@@ -2,6 +2,13 @@ import { expect, test } from 'vitest';
 import { modelFromGlb } from './glb';
 import type { Model } from './mesh';
 
+const ACCESSORS = [
+  { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+  { bufferView: 0, byteOffset: 36, componentType: 5126, count: 3, type: 'VEC3' },
+  { bufferView: 1, componentType: 5123, count: 3, type: 'SCALAR' },
+  { bufferView: 0, byteOffset: 72, componentType: 5126, count: 3, type: 'VEC2' },
+];
+
 /** Packs one triangle with UVs and two one-byte images, plus any overrides to the glTF description. */
 function createGlb(overrides: object = {}): ArrayBuffer {
   const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, /* normals */ 0, 0, 1, 0, 0, 1, 0, 0, 1, /* uvs */ 0, 1, 1, 1, 0, 0]);
@@ -11,12 +18,7 @@ function createGlb(overrides: object = {}): ArrayBuffer {
     nodes: [{ translation: [5, 0, 0], children: [1] }, { mesh: 0, scale: [-1, 1, 1] }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 3 }, indices: 2, material: 0 }] }],
     materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.5, 0.25, 1, 1] }, emissiveFactor: [0, 1, 0] }],
-    accessors: [
-      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
-      { bufferView: 0, byteOffset: 36, componentType: 5126, count: 3, type: 'VEC3' },
-      { bufferView: 1, componentType: 5123, count: 3, type: 'SCALAR' },
-      { bufferView: 0, byteOffset: 72, componentType: 5126, count: 3, type: 'VEC2' },
-    ],
+    accessors: ACCESSORS,
     bufferViews: [{ byteLength: 96 }, { byteOffset: 96, byteLength: 6 }, { byteOffset: 102, byteLength: 1 }, { byteOffset: 103, byteLength: 1 }],
     ...overrides,
   };
@@ -82,6 +84,40 @@ test('a texture mapping is applied to the UVs, and different mappings are refuse
   expect(vertexOf(modelFromGlb(createGlb({ ...TEXTURED, materials: [moved] })), 1).uv).toEqual([4.5, 2]);
   const mixed = { ...moved, name: 'road', normalTexture: { index: 1 } };
   expect(() => modelFromGlb(createGlb({ ...TEXTURED, materials: [mixed] }))).toThrow('"road" must all use the same UV map');
+});
+
+const LEVEL_NODES = [
+  { children: [1, 3], translation: [5, 0, 0] },
+  { mesh: 0, name: 'tree', extensions: { MSFT_lod: { ids: [2] } }, extras: { MSFT_screencoverage: [0.25, 0] } },
+  { mesh: 0, scale: [2, 2, 2] },
+  { mesh: 0, translation: [0, 0, 1] },
+];
+
+test('simpler versions of a model are read, and the rest belongs to every version', () => {
+  const model = modelFromGlb(createGlb({ nodes: LEVEL_NODES }));
+  expect(model.levelLimits).toEqual([0.25]);
+  expect(model.mesh.groups).toEqual([0, 1, undefined].map((level, i) => ({ first: i * 3, count: 3, material: 0, level })));
+  // The simpler version hangs from the same parent. It counts for neither the size nor anything else of the full one.
+  expect(vertexOf(model, 4).position).toEqual([7, 0, 0]);
+  expect(model.mesh.size).toBeCloseTo(2 * Math.hypot(0.5, 0.5, 0.5));
+});
+
+test('a simpler version follows the movement of the full one', () => {
+  const animations = [
+    { name: 'move', channels: [{ sampler: 0, target: { node: 1, path: 'translation' } }], samplers: [{ input: 4, output: 0 }] },
+  ];
+  const times = { bufferView: 0, byteOffset: 8, componentType: 5126, count: 2, type: 'SCALAR' };
+  const { skeleton } = modelFromGlb(createGlb({ nodes: LEVEL_NODES, animations, accessors: [...ACCESSORS, times] }));
+  const joints = [0, 3, 6].map((vertex) => skeleton!.influences[vertex * 8]);
+  expect(joints[1]).toBe(joints[0]);
+  expect(joints[2]).not.toBe(joints[0]);
+});
+
+test('unclear distance versions are refused', () => {
+  const nodes = (extras: object, other = {}) => ({ nodes: [LEVEL_NODES[0], { ...LEVEL_NODES[1], extras }, LEVEL_NODES[2], { ...LEVEL_NODES[3], ...other }] });
+  expect(() => modelFromGlb(createGlb(nodes({})))).toThrow('"tree" does not say when');
+  const { extensions, extras } = LEVEL_NODES[1]!;
+  expect(() => modelFromGlb(createGlb(nodes(extras!, { extensions, extras })))).toThrow('only one of its objects');
 });
 
 test('files it cannot read are refused with a reason', () => {

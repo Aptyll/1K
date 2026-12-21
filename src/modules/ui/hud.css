@@ -188,7 +188,22 @@
     font-size: calc(20 * var(--hud-u));
   }
   & .notice[data-kind='danger'] { color: var(--hud-danger); }
-  & .notice:empty { visibility: hidden; }
+  & .notice[data-kind=''] { visibility: hidden; }
+  & .notice small:empty { display: none; }
+  /* A turning point of the match: larger, with a line in the colour of what it means for the player. */
+  & .notice:is([data-kind='loss'], [data-kind='gain']) {
+    display: grid;
+    justify-items: center;
+    gap: calc(9 * var(--hud-u));
+    padding: calc(14 * var(--hud-u)) calc(30 * var(--hud-u));
+    border-bottom: calc(3 * var(--hud-u)) solid var(--tone);
+    font-size: calc(32 * var(--hud-u));
+    white-space: nowrap;
+    animation: hud-drop 0.25s ease-out;
+  }
+  & .notice[data-kind='loss'] { --tone: var(--hud-danger); }
+  & .notice[data-kind='gain'] { --tone: var(--hud-gold); }
+  & .notice small { font-size: calc(20 * var(--hud-u)); }
 
   /* At the height of the lane. */
   & .fight {
@@ -253,7 +268,12 @@
   &[data-hide-clock] time { visibility: hidden; }
   [data-reduce-motion] & .core.hit .ring { animation: none; }
   [data-reduce-motion] & .fight svg { animation: none; }
+  [data-reduce-motion] & .notice { animation: none; }
   [data-reduce-motion] & .core .lost { transition: none; }
+}
+
+@keyframes hud-drop {
+  from { opacity: 0; translate: 0 calc(-14 * var(--hud-u)); }
 }
 
 @keyframes hud-point {

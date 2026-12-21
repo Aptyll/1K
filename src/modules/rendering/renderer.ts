@@ -1,6 +1,7 @@
 import type { CameraView, DrawItem, LightingState, MaterialLibrary, Renderer, SettingsStore, ShapePart, Vec3, VisualKind } from '@contracts';
 import { planesOf, touches } from './cull';
 import { createFinishPass } from './finish';
+import { levelFor } from './levels';
 import { itemMatrix, viewProjection } from './matrix';
 import type { Mat4 } from './matrix';
 import { modelFromParts } from './mesh';
@@ -204,19 +205,22 @@ export async function createRenderer(canvas: HTMLCanvasElement, { materials, set
       const { color, depth } = fitToCanvas();
       const { camera, sun } = writeFrame(view, light);
       const [seen, casting] = [planesOf(camera), planesOf(sun)];
-      const batches = new Map<string, Copy[]>();
+      /** Copies of each visual, for each of its distance versions. */
+      const batches = new Map<string, Copy[][]>();
       let count = 0;
       for (const group of [...statics, drawn]) {
         for (const copy of group) {
           const { visual, position, scale = 1 } = copy.item;
           const id = modelIdFor(visual);
           if (!id) continue;
-          const radius = models.get(id)!.radius * scale;
+          const model = models.get(id)!;
+          const radius = model.radius * scale;
           // A copy outside the view still matters if its shadow may fall into it.
           if (!touches(seen, position, radius) && !touches(casting, position, radius)) continue;
-          const batch = batches.get(id);
-          if (batch) batch.push(copy);
-          else batches.set(id, [copy]);
+          const level = levelFor(model.levelLimits, model.size * scale, Math.sqrt(distanceSquared(position, view.eye)), view.fovY);
+          let levels = batches.get(id);
+          if (!levels) batches.set(id, (levels = []));
+          (levels[level] ??= []).push(copy);
           count++;
         }
       }
@@ -226,9 +230,9 @@ export async function createRenderer(canvas: HTMLCanvasElement, { materials, set
       const solid: Draw[] = [];
       const seeThrough: (Draw & { distance: number })[] = [];
       let copyIndex = 0;
-      for (const [id, batch] of batches) {
-        const model = models.get(id)!;
+      const add = (model: GpuModel, level: number, batch: readonly Copy[]) => {
         for (const group of model.groups) {
+          if ((group.level ?? level) !== level) continue;
           if (group.material.blending !== 'blended') solid.push({ model, group, firstCopy: copyIndex, copies: batch.length });
           else
             batch.forEach(({ item }, i) =>
@@ -239,7 +243,8 @@ export async function createRenderer(canvas: HTMLCanvasElement, { materials, set
           if (model.skeleton) new Uint32Array(data.buffer)[FIRST_JOINT] = poser.add(model.skeleton.rig, item);
           instances.set(data, copyIndex++ * FLOATS_PER_INSTANCE);
         }
-      }
+      };
+      for (const [id, levels] of batches) levels.forEach((batch, level) => add(models.get(id)!, level, batch));
       // See-through surfaces only look right on top of what is behind them.
       seeThrough.sort((a, b) => b.distance - a.distance);
       device.queue.writeBuffer(instanceBuffer!, 0, instances, 0, count * FLOATS_PER_INSTANCE);

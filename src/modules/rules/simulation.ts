@@ -222,9 +222,10 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
       own.hp = own.shields > 0 ? own.maxHp : 0;
       own.safeUntilTick = state.tick + toTicks(TUNING.core.safeSeconds);
       const blastRadius = TUNING.core.blastStrips * LAND.stripWidth;
-      emit({ type: 'shield-broken', side, shieldsLeft: own.shields, blastRadius });
+      const gold = own.shields > 0 ? TUNING.core.rebuildGold : 0;
+      emit({ type: 'shield-broken', side, shieldsLeft: own.shields, blastRadius, gold });
       if (own.shields === 0) continue;
-      for (const player of state.players) if (player.side === side) player.gold += TUNING.core.rebuildGold;
+      for (const player of state.players) if (player.side === side) player.gold += gold;
       const core = corePosition(side);
       for (const unit of state.units) if (unit.side !== side && Math.abs(unit.x - core.x) < blastRadius) unit.hp = 0;
       const cleared = (b: BuildingState) => b.side !== side && depthOf(b.plot, side) < TUNING.core.blastStrips;

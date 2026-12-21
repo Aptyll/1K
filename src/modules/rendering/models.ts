@@ -14,11 +14,14 @@ export interface GpuModel {
   indices: GPUBuffer;
   /** Around the model's origin, in metres. */
   radius: number;
+  /** Diameter, in metres. */
+  size: number;
+  levelLimits: readonly number[];
   castsShadow: boolean;
   /** Only on models that can move. */
   skeleton?: { rig: LoadedRig; influences: GPUBuffer };
   /** One draw call each. */
-  groups: readonly { first: number; count: number; material: Material; pipeline: GPURenderPipeline; bindings: GPUBindGroup }[];
+  groups: readonly { first: number; count: number; level?: number; material: Material; pipeline: GPURenderPipeline; bindings: GPUBindGroup }[];
 }
 
 export interface ModelStore {
@@ -72,14 +75,17 @@ export function createModelStore(
         vertices: createBuffer(mesh.vertices, GPUBufferUsage.VERTEX),
         indices: createBuffer(mesh.indices, GPUBufferUsage.INDEX),
         radius: mesh.radius,
+        size: mesh.size,
+        levelLimits: model.levelLimits ?? [],
         castsShadow: true,
         skeleton: skeleton && {
           rig: poser.addRig(skeleton.rig),
           influences: createBuffer(skeleton.influences, GPUBufferUsage.VERTEX),
         },
-        groups: mesh.groups.map(({ first, count, material }, i) => ({
+        groups: mesh.groups.map(({ first, count, level, material }, i) => ({
           first,
           count,
+          level,
           material: materials[material]!,
           pipeline: pipelines[i]!,
           bindings: device.createBindGroup({

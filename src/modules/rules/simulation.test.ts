@@ -88,7 +88,9 @@ test('a breaking shield clears its half of the land', () => {
   run(simulation, 1, [build(13, 'tank', 'b')]);
   expect(state.buildings).toHaveLength(2);
   state.bases.robots.hp = 0;
-  run(simulation, 1);
+  const goldBefore = state.players[0]!.gold;
+  const broken = run(simulation, 1).find((event) => event.type === 'shield-broken');
+  expect(broken).toMatchObject({ side: 'robots', shieldsLeft: 2, gold: state.players[0]!.gold - goldBefore });
   expect(state.land.border).toBe(LAND.strips / 2);
   expect(state.buildings.map(({ plot }) => plot)).toEqual([24]);
 });
