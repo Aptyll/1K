@@ -15,6 +15,8 @@ export interface Control {
   units: Map<string, Side>;
   statics: DrawItem[];
   nearBlocks: number;
+  /** The visual that stands at both curbs where the border is. */
+  marker?: string;
 }
 
 interface Colors {
@@ -40,9 +42,9 @@ const post = (height: number, { body }: Colors): ShapePart[] => [
 ];
 
 function control(name: string, fails: Control['fails'], change: {
-  robot?: Colors; nature?: Colors; second?: typeof tower; shape?: typeof tower; ground?: [string, string]; noise?: boolean; nearBlocks?: number;
+  robot?: Colors; nature?: Colors; second?: typeof tower; shape?: typeof tower; ground?: [string, string]; noise?: boolean; nearBlocks?: number; marker?: string;
 } = {}): Control {
-  const { robot = ROBOT, nature = NATURE, shape, ground = ['#3a4a63', '#161d0e'], noise = false, nearBlocks = 0 } = change;
+  const { robot = ROBOT, nature = NATURE, shape, ground = ['#3a4a63', '#161d0e'], noise = false, nearBlocks = 0, marker } = change;
   const first = shape ?? tower;
   const second = change.second ?? crawler;
   const unit = (id: string, parts: ShapePart[]): VisualDef => ({ id, kind: 'unit', parts });
@@ -61,10 +63,12 @@ function control(name: string, fails: Control['fails'], change: {
       unit('nature-first', first(2.2, nature)),
       unit('nature-second', second(2.2, nature)),
       { id: 'field-test', kind: 'prop', parts: lane },
+      ...(marker ? [{ id: 'field-test-marker', kind: 'prop' as const, parts: [{ shape: 'box' as const, size: [2.4, 1.1, 0.3] as const, at: [0, 0.55, 0] as const, color: marker }] }] : []),
     ],
     units: new Map([['robot-first', 'robots'], ['robot-second', 'robots'], ['nature-first', 'nature'], ['nature-second', 'nature']]),
     statics: [{ visual: 'field-test', position: [0, 0, 0] }],
     nearBlocks,
+    ...(marker && { marker: 'field-test-marker' }),
   };
 }
 
@@ -80,6 +84,8 @@ export const CONTROLS: readonly Control[] = [
   control('every role the same shape', ['Roles differ'], { second: tower }),
   control('no front or back', ['Facing shows', 'Roles differ'], { shape: post, second: post, nature: { body: '#5fd384', back: '#5fd384' } }),
   control('the same road on both sides', ['Border shows'], { ground: ['#2f3d3f', '#2f3d3f'] }),
+  control('one road, with markers at the border', [], { ground: ['#2f3d3f', '#2f3d3f'], marker: '#ff6a2a' }),
+  control('markers the color of the road', ['Border shows'], { ground: ['#2f3d3f', '#2f3d3f'], marker: '#33403f' }),
   control('a noisy road', ['Lane is calm'], { noise: true }),
   control('tall buildings near the camera', ['Nothing hides the fight'], { nearBlocks: 5 }),
 ];
