@@ -85,14 +85,14 @@ def tree(height=5.6, seed=0):
     hand = -1 if seed % 2 else 1
     boats = []
     for (x, y, z), length, depth, thick, tilt, turn in (
-        ((-0.90, -0.15, 2.45), 1.95, 1.15, 0.66, -0.14, 0.14),
-        ((0.85, 0.10, 3.50), 1.75, 1.05, 0.62, 0.16, -0.18),
-        ((-0.25, 0.15, 4.65), 1.35, 0.90, 0.58, -0.10, 0.12),
+        ((-1.05, -0.10, 2.25), 1.85, 0.90, 0.58, -0.14, 0.12),
+        ((1.10, 0.05, 3.65), 1.60, 0.82, 0.54, 0.16, -0.14),
+        ((-0.40, 0.10, 5.00), 1.25, 0.72, 0.50, -0.10, 0.10),
     ):
         centre = np.array([hand * x, y, z]) * k
         boats.append((centre, length * k * 1.12, crescent(centre, length * k, depth * k, thick * k, hand * tilt, hand * turn + random.uniform(-0.1, 0.1))))
-    sway = np.array([(0.25, 0, -0.2), (0.35, 0, 0.8), (-0.55, 0, 2.0), (-0.45, 0, 2.7), (0.55, 0.05, 3.2), (0.45, 0.05, 3.8), (-0.15, 0.1, 4.6)])
-    limbs = [Limb(sway * [hand * k, k, k], np.array([0.52, 0.34, 0.29, 0.25, 0.21, 0.17, 0.12]) * k, ridges=5)]
+    sway = np.array([(0.30, 0, -0.2), (0.40, 0, 0.8), (-0.75, 0, 1.8), (-0.70, 0, 2.5), (0.85, 0.05, 3.2), (0.80, 0.05, 3.9), (-0.30, 0.1, 5.0)])
+    limbs = [Limb(sway * [hand * k, k, k], np.array([0.52, 0.35, 0.31, 0.27, 0.24, 0.20, 0.13]) * k, ridges=5)]
     for i in range(3):
         a = i * math.tau / 3 + 0.6 + random.uniform(-0.3, 0.3)
         foot = hand * 0.27
@@ -107,7 +107,7 @@ def tree(height=5.6, seed=0):
     def paint(p, n):
         return lerp(color("trunk_dark"), color("trunk_light"), smooth(-0.4, 0.5, n[:, 1] * 0.5 - n[:, 0] * 0.5 + n[:, 2] * 0.4)[:, None])
 
-    trunk = sculpt(wood, np.array([-1.4, -1.3, -0.12]) * k, np.array([1.4, 1.3, 4.7]) * k, 0.045 * k, paint, "trunk", matte("bark"))
+    trunk = sculpt(wood, np.array([-1.4, -1.3, -0.12]) * k, np.array([1.5, 1.3, 5.1]) * k, 0.045 * k, paint, "trunk", matte("bark"))
     return [trunk, leaves(boats, ("crown_under", "crown_side", "crown_top"), 0.06 * k, "crown")]
 
 
@@ -150,8 +150,8 @@ INNER, OUTER, END = 6.9, 45.0, 85.0
 LIP = [(0.10, -0.9), (0.0, -0.45), (0.10, -0.12), (0.38, 0.0)]
 #: Broad lighter patches: centre in game axes, and half its size.
 PATCHES = [
-    (15, -17.5, 7.0, 2.8), (31, -11.5, 6.2, 2.4), (46, -19, 7.5, 3.0), (64, -11, 6.5, 2.8), (24, -28, 9.0, 3.2), (56, -31, 9.0, 3.4),
-    (13, 13.6, 5.4, 2.3), (30, 11.0, 6.6, 2.3), (45, 15.5, 6.6, 2.7), (64, 11, 6.2, 2.6), (22, 25, 8.0, 3.0),
+    (14, -17, 5.6, 2.4), (36, -14.6, 13.0, 4.8), (64, -15, 9.0, 4.4), (22, -30, 11.0, 4.0), (52, -31, 12.0, 4.2),
+    (16, 13.4, 5.6, 2.4), (39, 14.6, 12.5, 4.2), (66, 13, 8.0, 3.6), (24, 28, 11.0, 4.0),
 ]  # fmt: skip
 
 
