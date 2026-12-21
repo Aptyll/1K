@@ -105,11 +105,12 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
     refresh();
   }
 
-  function upgrade(player: PlayerState, building: BuildingState): void {
+  function upgrade(player: PlayerState, building: BuildingState, elite: boolean): void {
     const cost = TUNING.cost[building.role];
     if (building.level >= TUNING.maxLevel || player.gold < cost) return;
     player.gold -= cost;
     building.level = (building.level + 1) as BuildingState['level'];
+    if (elite && building.level === TUNING.maxLevel && building.role !== 'harvester') building.elite = true;
     const more = TUNING.buildingHp[building.role] * TUNING.levelHealth;
     building.maxHp += more;
     building.hp += more;
@@ -138,7 +139,7 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
     } else {
       const [building] = ownBuildings(player, [command.buildingId]);
       if (!building) return;
-      if (command.type === 'upgrade') upgrade(player, building);
+      if (command.type === 'upgrade') upgrade(player, building, command.elite === true);
       else if (command.type === 'sell') removeBuildings((b) => b === building, TUNING.sellRefund, 'building-sold');
     }
   }
@@ -182,19 +183,21 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
     const stats = TUNING.units[side][building.role];
     if (age.get(building.id)! % stats.every !== 0) return;
     const at = plotPosition(building.plot);
-    const count = Math.min(stats.count * building.level, TUNING.maxUnitsPerSide - alive[side]);
+    const { elite } = building;
+    const power = building.strength * (elite ? TUNING.elitePower : 1);
+    const count = Math.min(stats.count * (elite ? building.level - 1 : building.level), TUNING.maxUnitsPerSide - alive[side]);
     for (let i = 0; i < count; i++) {
       alive[side]++;
-      const hp = stats.hp * building.strength;
+      const hp = stats.hp * power;
       const unit: UnitState = {
         id: nextId++, type: unitType(side, building.role), role: building.role, side, ownerId: building.ownerId,
         x: at.x + forwardOf(side) * 1.5 + (random() - 0.5) * 3,
         z: Math.sign(at.z) * (FIELD.laneHalfWidth + random()),
-        dirX: forwardOf(side), dirZ: 0, hp, maxHp: hp, action: 'move',
+        dirX: forwardOf(side), dirZ: 0, hp, maxHp: hp, ...(elite && { elite }), action: 'move',
         order: 'march', goal: building.rally && { ...building.rally },
       };
       fighters.push({
-        unit, stats, power: building.strength, laneZ: pickLaneZ(random()),
+        unit, stats, power, laneZ: pickLaneZ(random()),
         wait: random() * 0.3, lastFight: -1000, lastInRange: -1000, inLane: false, target: null,
       });
       state.units.push(unit);

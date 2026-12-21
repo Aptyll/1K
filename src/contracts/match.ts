@@ -29,7 +29,8 @@ export type Role = 'tank' | 'runner' | 'shooter' | 'giant' | 'harvester';
 /** Everything a player can do. Plain JSON, because it travels over the network. */
 export type Command = { playerId: string } & (
   | { type: 'build'; building: string; plot: number }
-  | { type: 'upgrade'; buildingId: number }
+  /** The last upgrade of a unit building sends more units, or with `elite` fewer, stronger ones. */
+  | { type: 'upgrade'; buildingId: number; elite?: true }
   | { type: 'sell'; buildingId: number }
   /** Without x and z, 'attack' marches on the enemy core. 'hold' and 'stop' need no point. */
   | { type: 'order'; unitIds: readonly number[]; order: 'move' | 'attack' | 'hold' | 'stop'; x?: number; z?: number;
@@ -69,6 +70,8 @@ export interface UnitState {
   dirZ: number;
   hp: number;
   maxHp: number;
+  /** Stronger than others of its type. */
+  elite?: true;
   action: 'idle' | 'move' | 'attack';
   /**
    * march: attack-move to `goal`, or to the enemy core if it is null. guard: stand, but chase what comes near.
@@ -97,6 +100,8 @@ export interface BuildingState {
   hp: number;
   maxHp: number;
   level: 1 | 2 | 3;
+  /** At the highest level: it sends fewer, stronger units. */
+  elite?: true;
   rally: { x: number; z: number } | null;
   /** Robots: ids of the neighbours it is linked to. */
   links: number[];

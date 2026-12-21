@@ -125,6 +125,24 @@ test('an upgrade sends one more set of units', () => {
   expect(simulation.state.units).toHaveLength(TUNING.units.robots.runner.count * 2);
 });
 
+test('the last upgrade can send fewer, stronger units', () => {
+  const simulation = createSimulation(quiet);
+  const { state } = simulation;
+  state.players[0]!.gold = 1000;
+  run(simulation, 1, [build(15, 'runner')]);
+  const [building] = state.buildings;
+  const upgrade: Command = { type: 'upgrade', playerId: 'a', buildingId: building!.id, elite: true };
+  run(simulation, 1, [upgrade]);
+  expect(building).toMatchObject({ level: 2 });
+  expect(building!.elite).toBeUndefined();
+  run(simulation, 1, [upgrade]);
+  expect(building).toMatchObject({ level: 3, elite: true });
+  run(simulation, BEAT);
+  const { count, hp } = TUNING.units.robots.runner;
+  expect(state.units).toHaveLength(count * 2);
+  expect(state.units[0]).toMatchObject({ elite: true, maxHp: hp * TUNING.elitePower });
+});
+
 test('robot neighbours of a different kind link, and nature grows', () => {
   const simulation = createSimulation(quiet);
   run(simulation, 1, [build(0, 'runner'), build(1), build(24, 'tank', 'b')]);

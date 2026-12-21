@@ -28,8 +28,10 @@ function readCommand(value: unknown, playerId: string): Command | null {
         ? { type: 'build', playerId, building: value.building, plot: value.plot }
         : null;
     case 'upgrade':
+      if (!isWhole(value.buildingId) || (value.elite !== undefined && value.elite !== true)) return null;
+      return { type: 'upgrade', playerId, buildingId: value.buildingId, ...(value.elite && { elite: true }) };
     case 'sell':
-      return isWhole(value.buildingId) ? { type: value.type, playerId, buildingId: value.buildingId } : null;
+      return isWhole(value.buildingId) ? { type: 'sell', playerId, buildingId: value.buildingId } : null;
     case 'order': {
       const { unitIds, x, z, targetId, queued } = value;
       const order = ORDERS.find((known) => known === value.order);
