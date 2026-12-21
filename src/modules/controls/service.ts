@@ -1,6 +1,6 @@
-import { PLOT_COUNT, headingOf, plotPosition, sideSign } from '@contracts';
+import { PLOT_COUNT, plotPosition } from '@contracts';
 import type {
-  ActionId, CameraInput, CameraView, Command, Controls, Frame, Game, PointerMode, SettingsStore, Side, Vec3,
+  ActionId, CameraInput, CameraView, Command, Controls, Frame, Game, PointerMode, SettingsStore, Vec3,
 } from '@contracts';
 import { ACTIONS, buildingActions } from './actions';
 import { Bindings } from './bindings';
@@ -446,7 +446,6 @@ export class ControlsService implements Controls {
       this.alert(x, z);
     }
     this.drawSelection(dt);
-    if (this.mode.type === 'place' && player) this.drawPlacement(this.mode.building, player.side);
 
     const { healthBars } = this.settings.current.gameplay;
     const all = healthBars === 'always' || this.isHeld('health-bars');
@@ -485,18 +484,6 @@ export class ControlsService implements Controls {
       if (left > 0) scene.draw({ visual: 'controls-ring', position: [marker.x, 0, marker.z], scale: 1.4 * left, tint: marker.hostile ? enemy : own });
     }
     this.markers = this.markers.filter(({ age }) => age < MARKER_SECONDS);
-  }
-
-  private drawPlacement(building: string, side: Side): void {
-    const { scene } = this.game!;
-    const chosen = this.placementPlot;
-    const own = this.colors.own.linear;
-    const faint = own.map((value) => value * 0.35) as unknown as Vec3;
-    for (const plot of this.freePlots(building)) {
-      const { x, z } = plotPosition(plot);
-      scene.draw({ visual: 'controls-ring', position: [x, 0, z], scale: 2.4, tint: plot === chosen ? own : faint });
-      if (plot === chosen) scene.draw({ visual: building, position: [x, 0, z], heading: headingOf(-sideSign(side), 0), tint: [0.6, 1, 0.7] });
-    }
   }
 }
 
