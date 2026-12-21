@@ -1,6 +1,7 @@
 import { FIELD, buildingPose, sideSign } from '@contracts';
 import type { GameModule, Side, Vec3 } from '@contracts';
 import { FallingBuildings } from './falling';
+import { RisingBuildings } from './rising';
 import { shieldGlow } from './shield-glow';
 import { ShieldTracker } from './shields';
 import { SUN_HEIGHT, sunPose } from './sun';
@@ -26,9 +27,13 @@ export default {
   start({ scene }) {
     scene.addStatic(SIDES.map((side) => ({ visual: CORES[side].base, position: corePosition(side), heading: CORES[side].heading })));
     const falling = new FallingBuildings();
+    const rising = new RisingBuildings();
     const trackers = { robots: new ShieldTracker(), nature: new ShieldTracker() };
     return {
-      matchStarted: () => falling.clear(),
+      matchStarted() {
+        falling.clear();
+        rising.clear();
+      },
       frame({ match, time, events }) {
         for (const side of SIDES) {
           const { shield, heading } = CORES[side];
@@ -43,12 +48,17 @@ export default {
         const [x, , z] = corePosition('robots');
         scene.draw({ visual: 'robot-sun', position: [x, SUN_HEIGHT, z], ...sunPose(time) });
 
+        rising.update(events, time);
         for (const building of [...match.buildings, ...falling.update(events, match.buildings, time)]) {
-          const { type, side, plot, shielded } = building;
-          const stance = { ...buildingPose(building), ...(shielded && { tint: shieldGlow(side, time, plot) }) };
+          const { type, side, plot, shielded, level } = building;
+          const moment = rising.moment(building, time);
+          const tint = moment?.tint ?? (shielded ? shieldGlow(side, time, plot) : undefined);
+          const stance = { ...buildingPose(building), ...(tint && { tint }), ...(moment && { scale: moment.scale }) };
           scene.draw({ visual: type, ...stance });
-          // Each level adds a part of its own on top of the ones before.
-          for (let part = 2; part <= building.level; part++) scene.draw({ visual: `${type}-${part}`, ...stance });
+          // Each level adds a part of its own on top of the ones before. The newest one grows out of the building.
+          for (let part = 2; part <= level; part++) {
+            scene.draw({ visual: `${type}-${part}`, ...stance, ...(moment && part === level && { scale: moment.part }) });
+          }
         }
       },
     };
