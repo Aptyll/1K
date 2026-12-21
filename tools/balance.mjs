@@ -44,6 +44,7 @@ const rows = [
 ];
 const variants = {
   'no harvesters': { harvesters: 0 }, 'greedy': { harvesters: 12 }, 'builds at home': { forward: 0 }, 'builds on border': { forward: 1 },
+  'always elite': { elite: 1 }, 'never elite': { elite: 0 },
   'gathers 1 beat': { gatherBeats: 1 }, 'gathers 3 beats': { gatherBeats: 3 },
   ...Object.fromEntries(UNIT_ROLES.map((only) => [`only ${only}`, { only }])),
 };

@@ -28,6 +28,7 @@ export const createBuildOptions = (): BuildOption[] =>
       spawns: role === 'harvester' ? null : unitType(side, role),
       count: role === 'harvester' ? 0 : TUNING.units[side][role].count,
       everyBeats: role === 'harvester' ? 1 : TUNING.units[side][role].every,
+      elite: role === 'harvester' ? null : { count: TUNING.units[side][role].count * (TUNING.maxLevel - 1), power: TUNING.elitePower },
       description: DESCRIPTIONS[role],
       beats: UNIT_ROLES.find((other) => BEATEN_BY[other] === role) ?? null,
       losesTo: role === 'harvester' ? null : BEATEN_BY[role],

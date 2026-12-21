@@ -128,13 +128,14 @@ test('every command a player can give arrives complete', () => {
   // The type check fails here when a command or an optional field is added, as a reminder to let it through in check.ts.
   const commands: { [T in Exclude<Command['type'], 'set-control'>]: Required<Extract<Command, { type: T }>> } = {
     build: { type: 'build', playerId, building: 'robot-foundry', plot: 3 },
-    upgrade: { type: 'upgrade', playerId, buildingId: 5 },
+    upgrade: { type: 'upgrade', playerId, buildingId: 5, elite: true },
     sell: { type: 'sell', playerId, buildingId: 5 },
     order: { type: 'order', playerId, unitIds: [1, 2], order: 'attack', x: 3, z: -4.5, targetId: 9, queued: true },
     rally: { type: 'rally', playerId, buildingIds: [5], point: { x: 1, z: 2 } },
     surrender: { type: 'surrender', playerId },
   };
   const smaller: Command[] = [
+    { type: 'upgrade', playerId, buildingId: 5 },
     { type: 'order', playerId, unitIds: [1], order: 'stop' },
     { type: 'rally', playerId, buildingIds: [5], point: null },
   ];

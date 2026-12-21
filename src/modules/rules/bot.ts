@@ -27,6 +27,13 @@ export function createBot({ id: playerId, side }: { id: string; side: 'robots' |
     return pick(UNIT_ROLES);
   }
 
+  /** Shooters hit a crowd at once, and a giant wastes its blow on one of a crowd. */
+  function wantsElite(state: MatchState): boolean {
+    if (style.elite !== undefined) return style.elite === 1;
+    const levels = (role: Role) => state.buildings.reduce((sum, b) => sum + (b.side !== side && b.role === role ? b.level : 0), 0);
+    return levels('shooter') > levels('giant');
+  }
+
   /** Builds on the best free plot, or upgrades when there is none worth having. */
   function place(state: MatchState, role: Role): Command | null {
     const player = state.players.find(({ id }) => id === playerId)!;
@@ -40,7 +47,9 @@ export function createBot({ id: playerId, side }: { id: string; side: 'robots' |
     }
     const upgradable = state.buildings.filter((b) => b.ownerId === playerId && b.role === role && b.level < TUNING.maxLevel);
     if (upgradable.length > 0 && (!best || best.score < -2.5 || random() < 0.35)) {
-      return { type: 'upgrade', playerId, buildingId: upgradable.reduce((a, b) => (b.strength > a.strength ? b : a)).id };
+      const { id, level } = upgradable.reduce((a, b) => (b.strength > a.strength ? b : a));
+      const elite = level === TUNING.maxLevel - 1 && wantsElite(state);
+      return { type: 'upgrade', playerId, buildingId: id, ...(elite && { elite }) };
     }
     return best && { type: 'build', playerId, building: buildingType(side, role), plot: best.plot };
   }
