@@ -3,16 +3,24 @@
 A free tug of war auto-battler that you click and play in the browser, on a computer. Near-future robots come from the left, wild
 magical nature from the right, and they meet on one lane seen from a wide, top-down angle.
 
-Everything here is placeholder content on a small custom WebGPU renderer, with no game engine.
+It runs on our own small WebGPU renderer, with no game engine. Most of what you see today is placeholder art and rules.
+
+## Milestone
+
+One full match against the computer, playable in a browser from start to finish.
+
+## Run it
 
     npm install
     npm run dev      # play it, in a current Chrome or Edge
     npm run check    # everything the pull request check runs
 
+The game opens in the lobby. Add `?seed=5` to go straight to a match.
 Move the camera with the left and right arrows, zoom with the wheel, and use the button to build.
 Open `?view=gallery` to look at every model, or `?view=gallery&only=robot-scout` for one.
 
-**Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing anything.**
+**Before changing anything, read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).** The "Status board" issue shows
+what is in the game, in review, next and blocked, with a diagram of how the modules connect.
 
 ## How it fits together
 
