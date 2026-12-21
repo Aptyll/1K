@@ -2,8 +2,8 @@ import type { CameraView, Vec3 } from '@contracts';
 import { cross, dot, normalize, subtract } from './matrix';
 import type { Mat4 } from './matrix';
 
-/** Surfaces between these heights receive shadows. Above, everything is in the sun. */
-const LOWEST = -1;
+/** Surfaces between these heights receive shadows. Above, everything is in the sun. The river is the lowest. */
+const LOWEST = -8.5;
 const HIGHEST = 7;
 /** The tallest thing that throws a shadow. */
 const TALLEST_CASTER = 25;
