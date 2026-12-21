@@ -20,6 +20,7 @@ The design is one page: https://claude.ai/artifact/EmhH6F7FBpnfLPVyEJJTos
     node tools/balance.mjs duels          # each kind against each kind, for equal gold
     node tools/balance.mjs matches 20     # computer against computer
     node tools/balance.mjs speed          # time per tick
+    node tools/playtest.mjs 20            # simulated newcomers against each computer level
 
 `matches` takes a row filter and overrides, so a number can be tried without editing it:
 `node tools/balance.mjs matches 12 "hard v hard" '{"beatSeconds":10}'`
