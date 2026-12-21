@@ -5,7 +5,7 @@ import struct
 
 from . import ArtError
 from .bake import Bake
-from .gather import plain_name
+from .gather import HEART_MARKER, plain_name
 
 SLOTS = {"color": "baseColorTexture", "orm": "metallicRoughnessTexture"}
 
@@ -94,10 +94,24 @@ def _link_levels(gltf: dict, names: list[str], coverage: list[float]) -> None:
     _use(gltf, "MSFT_lod")
 
 
+def _add_heart_marker(gltf: dict, centre: tuple[float, float, float], radius: float) -> None:
+    x, y, z = centre
+    gltf["nodes"].append({"name": HEART_MARKER, "translation": [x, z, -y], "scale": [radius] * 3})
+    gltf["scenes"][gltf.get("scene", 0)]["nodes"].append(len(gltf["nodes"]) - 1)
+
+
 def finish(
-    path: str, model_id: str, level_names: list[str], coverage: list[float], baked: Bake | None, clips: list[str], uncolored: set[str]
+    path: str,
+    model_id: str,
+    level_names: list[str],
+    coverage: list[float],
+    baked: Bake | None,
+    clips: list[str],
+    uncolored: set[str],
+    heart: tuple[tuple[float, float, float], float] | None = None,
 ) -> None:
-    """`uncolored` names the materials that do not use the vertex colours of their mesh."""
+    """`uncolored` names the materials that do not use the vertex colours of their mesh.
+    `heart` is the centre and radius of a glowing heart in another model, in Blender's axes."""
     gltf, binary = _read(path)
     exported = [animation["name"] for animation in gltf.get("animations", [])]
     missing = [clip for clip in clips if clip not in exported]
@@ -115,4 +129,6 @@ def finish(
     for number, name in enumerate(level_names):
         node = next(node for node in gltf["nodes"] if node.get("name") == name)
         node["name"] = gltf["meshes"][node["mesh"]]["name"] = f"{model_id}-lod{number}" if number else model_id
+    if heart:
+        _add_heart_marker(gltf, *heart)
     _write(path, gltf, binary)

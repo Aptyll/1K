@@ -1,4 +1,4 @@
-import type { MatchSession, lobbyRules } from '@contracts';
+import type { Difficulty, MatchSession, lobbyRules } from '@contracts';
 
 type Lobby = lobbyRules.Lobby;
 type Mode = lobbyRules.Mode;
@@ -65,6 +65,7 @@ export interface Platform {
   move(seat: number): void;
   setMode(mode: Mode): void;
   setAccess(access: Access): void;
+  setDifficulty(seat: number, difficulty: Difficulty): void;
   setReady(ready: boolean): void;
   startMatch(): void;
   sendChat(text: string): void;

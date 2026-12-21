@@ -63,6 +63,8 @@
   .nature .seat { border-radius: 26px 0 0 0; }
   .seat strong { font-size: 22px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seat span { font-size: 15px; color: var(--soft); }
+  .seat .computer { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .seat select { width: auto; min-height: 32px; padding: 0 6px; font-size: 15px; font-weight: 600; color: #fff; }
   .seat .yes { color: var(--side); font-weight: 600; }
   .seat .pair { margin-top: 8px; gap: 6px; flex-wrap: wrap; }
   .seat button { min-height: 38px; padding: 0 14px; font-size: 15px; }
@@ -78,6 +80,7 @@
 
   aside { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
   #lobby-me { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+  #lobby-me button { flex: none; }
   #lobby-me label { flex: none; color: var(--soft); }
   #lobby-name { font-weight: 600; }
   #lobby-room { padding: 16px 18px; background: var(--raised); }

@@ -1,9 +1,12 @@
 import { lobbyRules } from '@contracts';
+import type { Difficulty } from '@contracts';
 
 /** The guest's name, kept in this browser so nobody has to sign up to play. */
 const KEY = '1k.lobby.name';
 const IDENTITY_KEY = '1k.lobby.player';
-const VISITED_KEY = '1k.lobby.visited';
+const PLAYED_KEY = '1k.lobby.played';
+/** Missing until the player's first win. */
+const DIFFICULTY_KEY = '1k.lobby.difficulty';
 const FIRST = ['Copper', 'Mossy', 'Swift', 'Quiet', 'Sunny', 'Rusty', 'Wild', 'Bright', 'Lucky', 'Stormy'];
 const SECOND = ['Fern', 'Rivet', 'Acorn', 'Piston', 'Thistle', 'Rotor', 'Bramble', 'Beacon', 'Willow', 'Magnet'];
 
@@ -53,13 +56,53 @@ export function loadIdentity(): Identity {
   return identity;
 }
 
-/** True once per browser. False where storage is blocked, so nobody is a newcomer every time. */
-export function firstVisit(): boolean {
+/** Until they finish a match, or use the lobby. False where storage is blocked, so nobody is a newcomer every time. */
+export function isNewcomer(): boolean {
   try {
-    if (localStorage.getItem(VISITED_KEY)) return false;
-    localStorage.setItem(VISITED_KEY, '1');
+    if (localStorage.getItem(PLAYED_KEY)) return false;
+    localStorage.setItem(PLAYED_KEY, '');
     return true;
   } catch {
     return false;
   }
+}
+
+export function markPlayed(): void {
+  try {
+    localStorage.setItem(PLAYED_KEY, '1');
+  } catch {
+    // See loadName.
+  }
+}
+
+function readDifficulty(): Difficulty | null {
+  try {
+    const saved = localStorage.getItem(DIFFICULTY_KEY) ?? '';
+    return Object.hasOwn(lobbyRules.DIFFICULTIES, saved) ? (saved as Difficulty) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDifficulty(difficulty: Difficulty): void {
+  try {
+    localStorage.setItem(DIFFICULTY_KEY, difficulty);
+  } catch {
+    // See loadName.
+  }
+}
+
+/** What computer players start on: easy until the first win, and after that the last choice. */
+export const loadDifficulty = (): Difficulty => readDifficulty() ?? 'easy';
+
+/** Before the first win a choice counts only for the lobby it was made in. */
+export function rememberDifficulty(difficulty: Difficulty): void {
+  if (readDifficulty()) writeDifficulty(difficulty);
+}
+
+/** The first win moves the player on to normal. True if this was the first. */
+export function recordWin(): boolean {
+  if (readDifficulty()) return false;
+  writeDifficulty('normal');
+  return readDifficulty() !== null;
 }

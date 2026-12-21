@@ -27,7 +27,7 @@ from pipeline import ArtError  # noqa: E402
 from pipeline.bake import bake as bake_look  # noqa: E402
 from pipeline.bake import principled, remove_uvs  # noqa: E402
 from pipeline.borrow import borrowed_scene  # noqa: E402
-from pipeline.gather import find_rig, gather, join, open_collection  # noqa: E402
+from pipeline.gather import find_heart_marker, find_rig, gather, join, open_collection  # noqa: E402
 from pipeline.glb_file import finish  # noqa: E402
 from pipeline.simplify import diameter, simplified, triangle_count  # noqa: E402
 
@@ -173,6 +173,7 @@ def _export(path: str, model_id: str, kind: str, look: str, texture_size: int, t
         rig = None
     elif not rig and bpy.data.actions:
         print("note: animation is left out, because the model has no skeleton.")
+    heart = find_heart_marker()
     parts = gather(rig)
     part_count = len(parts)
     detailed = join(parts, f"{model_id}-detailed")
@@ -222,7 +223,7 @@ def _export(path: str, model_id: str, kind: str, look: str, texture_size: int, t
                     bpy.data.objects.remove(level)
         draft = os.path.join(scratch, os.path.basename(path))
         _write_glb(draft, levels, rig, baked is not None)
-        finish(draft, model_id, [level.name for level in levels], [*coverage, 0], baked, clips, uncolored)
+        finish(draft, model_id, [level.name for level in levels], [*coverage, 0], baked, clips, uncolored, heart)
         if coverage:
             print("Simpler versions are used below " + " and ".join(f"{c * SCREEN_HEIGHT:.0f}" for c in coverage) + " pixels")
 

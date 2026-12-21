@@ -1,5 +1,5 @@
 import { lobbyRules } from '@contracts';
-import type { ClientMessage, Command, LobbyAction } from '@contracts';
+import type { ClientMessage, Command, Difficulty, LobbyAction } from '@contracts';
 
 /** Nothing a browser sends can be trusted, so each message is rebuilt field by field. */
 type Fields = Record<string, unknown>;
@@ -12,6 +12,8 @@ const isPlace = (value: unknown): value is number => Number.isFinite(value) && M
 /** More than a player could ever select. */
 const isIds = (value: unknown): value is number[] =>
   Array.isArray(value) && value.length <= 400 && value.every((id) => isWhole(id));
+const isDifficulty = (value: unknown): value is Difficulty =>
+  isText(value, 20) && Object.hasOwn(lobbyRules.DIFFICULTIES, value);
 const ORDERS = ['move', 'attack', 'hold', 'stop'] as const;
 /** Computer players have ids that start with `computer-`, so nobody else may. */
 const isPlayerId = (value: unknown): value is string =>
@@ -64,7 +66,7 @@ function readCommand(value: unknown, playerId: string): Command | null {
 
 function readAction(value: unknown): LobbyAction | null {
   if (!isFields(value)) return null;
-  const { type, seat, ready, name, mode, access, id } = value;
+  const { type, seat, ready, name, mode, access, id, difficulty } = value;
   switch (type) {
     case 'move':
       return isWhole(seat, 20) ? { type, seat } : null;
@@ -78,6 +80,8 @@ function readAction(value: unknown): LobbyAction | null {
       return isText(access, 20) && Object.hasOwn(lobbyRules.ACCESS, access)
         ? { type, access: access as lobbyRules.Access }
         : null;
+    case 'difficulty':
+      return isWhole(seat, 20) && isDifficulty(difficulty) ? { type, seat, difficulty } : null;
     case 'remove':
       return isText(id, 40) ? { type, id } : null;
     case 'start':
@@ -98,9 +102,10 @@ export function readMessage(text: string, playerId: string): ClientMessage | nul
   if (!isFields(value)) return null;
   switch (value.type) {
     case 'hello': {
-      const { version, id, secret, name } = value;
-      if (!isWhole(version) || !isPlayerId(id) || !isText(secret, 100) || secret.length < 20 || !isText(name, 200)) return null;
-      return { type: 'hello', version, id, secret, name };
+      const { version, id, secret, name, difficulty } = value;
+      if (!isWhole(version) || !isPlayerId(id) || !isText(secret, 100) || secret.length < 20) return null;
+      if (!isText(name, 200) || !isDifficulty(difficulty)) return null;
+      return { type: 'hello', version, id, secret, name, difficulty };
     }
     case 'lobby': {
       const action = readAction(value.action);

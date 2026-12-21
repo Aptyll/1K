@@ -104,7 +104,8 @@ export class RoomObject extends DurableObject<Env> {
       const others = this.ctx.getWebSockets().filter((other) => other !== socket && this.playerOf(other) === message.id);
       // Attached first, so that the room can already talk to this player.
       socket.serializeAttachment({ playerId: message.id, newCode: null } satisfies Connection);
-      const error = this.room.enter({ id: message.id, name: message.name, proof }, newCode ?? undefined);
+      const { id, name, difficulty } = message;
+      const error = this.room.enter({ id, name, proof, difficulty }, newCode ?? undefined);
       if (error) {
         socket.serializeAttachment({ playerId: null, newCode: null } satisfies Connection);
         return this.refuse(socket, error);
