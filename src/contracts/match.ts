@@ -92,6 +92,8 @@ export interface BuildingState {
   side: Side;
   ownerId: string;
   plot: number;
+  /** Stands on the home strips, where the core's shield keeps it from all harm. */
+  shielded: boolean;
   hp: number;
   maxHp: number;
   level: 1 | 2 | 3;
@@ -158,7 +160,8 @@ export type MatchEvent =
   | { type: 'building-hit'; building: Readonly<BuildingState>; damage: number }
   | { type: 'base-attacked'; side: Side; toX: number; toZ: number; splash: number }
   | { type: 'base-hit'; side: Side; damage: number }
-  | { type: 'shield-broken'; side: Side; shieldsLeft: number; blastRadius: number }
+  /** `gold` is what each defender gets to rebuild. */
+  | { type: 'shield-broken'; side: Side; shieldsLeft: number; blastRadius: number; gold?: number }
   | { type: 'strip-taken'; strip: number; side: Side }
   | { type: 'match-won'; side: Side | 'draw'; reason: 'core' | 'time' | 'surrender' };
 
@@ -189,6 +192,8 @@ export interface PlotPreview {
   /** The plot suits it. False for a taken plot or the wrong land, but not for a lack of gold. */
   fits: boolean;
   linksTo: number[];
+  /** The core's shield would protect it. */
+  shielded: boolean;
   /** The strength it would start with, as a multiplier. Its new links also strengthen the neighbours. */
   strength: number;
   /** Harvesters only: gold per beat. */

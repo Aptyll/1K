@@ -89,8 +89,20 @@ export function modelFromGlb(data: ArrayBuffer): Model {
 
   const builder = new MeshBuilder(materials);
   const rig = RigBuilder.for(glb);
-  function visit(nodeIndex: number, parent: Mat4): void {
+  let levelLimits: number[] | undefined;
+  /** `level` is set inside one version of the model, and `holder` is then the node whose movement it follows. */
+  function visit(nodeIndex: number, parent: Mat4, level?: number, holder?: number): void {
     const node = gltf.nodes![nodeIndex]!;
+    const simpler = level === undefined ? node.extensions?.MSFT_lod?.ids : undefined;
+    if (simpler?.length) {
+      const coverage = node.extras?.MSFT_screencoverage;
+      if (!coverage || coverage.length < simpler.length) throw new Error(`"${node.name}" does not say when to use its simpler versions`);
+      if (levelLimits) throw new Error('only one of its objects can have simpler versions. Join them first');
+      levelLimits = coverage.slice(0, simpler.length);
+      visit(nodeIndex, parent, 0);
+      simpler.forEach((id, i) => visit(id, parent, i + 1, nodeIndex));
+      return;
+    }
     const world = multiply(parent, localMatrix(node));
     for (const primitive of node.mesh === undefined ? [] : gltf.meshes![node.mesh]!.primitives) {
       if ((primitive.mode ?? TRIANGLES) !== TRIANGLES) continue;
@@ -115,16 +127,17 @@ export function modelFromGlb(data: ArrayBuffer): Model {
         },
         // The bones place a skinned mesh. Its own node does not.
         node.skin === undefined ? world : identity(),
+        level,
       );
       if (!rig) continue;
-      if (node.skin === undefined) rig.addRigid(nodeIndex, positions.length / 3);
+      if (node.skin === undefined) rig.addRigid(holder ?? nodeIndex, positions.length / 3);
       else {
         const { JOINTS_0, WEIGHTS_0 } = primitive.attributes;
         if (JOINTS_0 === undefined || WEIGHTS_0 === undefined) throw new Error('its skin has no weights');
         rig.addSkinned(node.skin, read(JOINTS_0), read(WEIGHTS_0));
       }
     }
-    for (const child of node.children ?? []) visit(child, world);
+    for (const child of node.children ?? []) visit(child, world, level, holder);
   }
   for (const root of gltf.scenes?.[gltf.scene ?? 0]?.nodes ?? []) visit(root, identity());
 
@@ -136,5 +149,5 @@ export function modelFromGlb(data: ArrayBuffer): Model {
   });
   const skeleton = rig?.build(mesh.origins, (vertex) => positionOf(mesh, vertex));
   // Copies are culled by their radius, and a clip may reach further than the rest pose.
-  return { mesh: skeleton ? { ...mesh, radius: Math.max(mesh.radius, skeleton.reach) } : mesh, materials, images, skeleton };
+  return { mesh: skeleton ? { ...mesh, radius: Math.max(mesh.radius, skeleton.reach) } : mesh, materials, images, skeleton, levelLimits };
 }

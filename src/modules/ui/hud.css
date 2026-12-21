@@ -173,7 +173,16 @@
   & .team div { display: flex; align-items: center; gap: calc(8 * var(--hud-u)); height: calc(32 * var(--hud-u)); }
   & .team .name { width: calc(120 * var(--hud-u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
 
-  & .minimap { left: 0; bottom: 0; padding: calc(8 * var(--hud-u)); }
+  & .map { position: absolute; left: 0; bottom: 0; }
+  & .minimap { position: static; padding: calc(8 * var(--hud-u)); }
+  & .tip {
+    width: fit-content;
+    margin: 0 0 calc(8 * var(--hud-u)) calc(8 * var(--hud-u));
+    padding: calc(7 * var(--hud-u)) calc(12 * var(--hud-u));
+    background: var(--hud-plate);
+    font-size: calc(18 * var(--hud-u));
+  }
+  & .tip kbd { padding: calc(2 * var(--hud-u)) calc(8 * var(--hud-u)); border-radius: calc(3 * var(--hud-u)); background: var(--hud-gold); color: #14181f; font: inherit; }
   /* The page pins every canvas to the window, so undo that here. */
   & .minimap canvas { position: static; pointer-events: auto; display: block; width: calc(340 * var(--hud-u)); aspect-ratio: var(--aspect); }
 
@@ -188,7 +197,22 @@
     font-size: calc(20 * var(--hud-u));
   }
   & .notice[data-kind='danger'] { color: var(--hud-danger); }
-  & .notice:empty { visibility: hidden; }
+  & .notice[data-kind=''] { visibility: hidden; }
+  & .notice small:empty { display: none; }
+  /* A turning point of the match: larger, with a line in the colour of what it means for the player. */
+  & .notice:is([data-kind='loss'], [data-kind='gain']) {
+    display: grid;
+    justify-items: center;
+    gap: calc(9 * var(--hud-u));
+    padding: calc(14 * var(--hud-u)) calc(30 * var(--hud-u));
+    border-bottom: calc(3 * var(--hud-u)) solid var(--tone);
+    font-size: calc(32 * var(--hud-u));
+    white-space: nowrap;
+    animation: hud-drop 0.25s ease-out;
+  }
+  & .notice[data-kind='loss'] { --tone: var(--hud-danger); }
+  & .notice[data-kind='gain'] { --tone: var(--hud-gold); }
+  & .notice small { font-size: calc(20 * var(--hud-u)); }
 
   /* At the height of the lane. */
   & .fight {
@@ -253,7 +277,12 @@
   &[data-hide-clock] time { visibility: hidden; }
   [data-reduce-motion] & .core.hit .ring { animation: none; }
   [data-reduce-motion] & .fight svg { animation: none; }
+  [data-reduce-motion] & .notice { animation: none; }
   [data-reduce-motion] & .core .lost { transition: none; }
+}
+
+@keyframes hud-drop {
+  from { opacity: 0; translate: 0 calc(-14 * var(--hud-u)); }
 }
 
 @keyframes hud-point {

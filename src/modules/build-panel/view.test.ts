@@ -13,7 +13,7 @@ const catalog = new Catalog([
 
 let nextId = 1;
 const building = (role: Role, more: Partial<BuildingState> = {}): BuildingState => ({
-  id: nextId++, type: `${more.side ?? 'robots'}-${role}-building`, role, side: 'robots', ownerId: 'me', plot: 3, hp: 50, maxHp: 100,
+  id: nextId++, type: `${more.side ?? 'robots'}-${role}-building`, role, side: 'robots', ownerId: 'me', plot: 3, shielded: false, hp: 50, maxHp: 100,
   level: 1, rally: null, links: [], growth: 0, strength: 1, upgradeCost: 60, sellValue: 30, ...more,
 });
 const unit = (role: Role, more: Partial<UnitState> = {}): UnitState => ({
@@ -22,7 +22,7 @@ const unit = (role: Role, more: Partial<UnitState> = {}): UnitState => ({
 });
 const matchWith = (gold: number, buildings: BuildingState[], units: UnitState[] = []) =>
   ({ players: [{ id: 'me', side: 'robots', gold, income: 40, surrendered: false }], buildings, units }) as unknown as MatchState;
-const preview = (more: Partial<PlotPreview> = {}): PlotPreview => ({ problem: null, fits: true, linksTo: [], pay: 0, strength: 1, ...more });
+const preview = (more: Partial<PlotPreview> = {}): PlotPreview => ({ problem: null, fits: true, linksTo: [], shielded: false, pay: 0, strength: 1, ...more });
 const select = (match: MatchState, ids: number[], pay = 0, subgroup: string | null = null) =>
   describeSelection(ids, { match, catalog, localPlayerId: 'me', subgroup, preview: () => preview({ pay }) })!;
 

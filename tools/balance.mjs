@@ -58,6 +58,7 @@ function playRow(index) {
     name.padEnd(26), 'robots win', share((r) => r.winner === 'robots'), '  minutes', mean((r) => r.minutes).toFixed(1).padStart(4),
     '  lead changes', mean((r) => r.leadChanges).toFixed(1), '  comebacks', share((r) => r.comeback),
     '  timeouts', share((r) => r.reason === 'time'), '  peak units', Math.round(mean((r) => r.peakUnits)),
+    '  first shield', mean((r) => r.firstBreak).toFixed(1), 'decides', share((r) => r.firstBreakLost),
   ].join(' ');
 }
 

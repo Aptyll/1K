@@ -43,11 +43,13 @@ describe('toneMap', () => {
   });
 });
 
-/** Main colours from the art guide, on the ground each side fights on. */
+/** Main colours from the art guide. */
 const SIDES = [
-  { side: 'robots', shell: '#EFE6D6', ground: '#4B535E', forward: 1 },
-  { side: 'nature', shell: '#3FA35F', ground: '#454F42', forward: -1 },
+  { side: 'robots', shell: '#EAE7EF', forward: 1 },
+  { side: 'nature', shell: '#35B07A', forward: -1 },
 ];
+/** The darkest and lightest slabs of the one stone road that both sides fight on. */
+const ROAD = ['#4B4A49', '#52504E'];
 /** The art guide's benchmark calls anything closer to the ground than this WEAK. */
 const CLEAR_DIFFERENCE = 15;
 /** Below this, a dark part such as a leg turns to flat black and loses its shape. */
@@ -68,12 +70,11 @@ describe.each([...presets])('the look "%s"', (_, preset) => {
 
   it('keeps shadows on the ground above black', () => {
     const shadow = { ...light, sunColor: [0, 0, 0] as const };
-    for (const { ground } of SIDES) expect(lightness(shade(linear(ground), UP, shadow))).toBeGreaterThan(CRUSHED);
+    for (const ground of ROAD) expect(lightness(shade(linear(ground), UP, shadow))).toBeGreaterThan(CRUSHED);
   });
 
-  describe.each(SIDES)('on $side', ({ shell, forward }) => {
-    // The front line moves, so both armies fight on both roads.
-    const grounds = SIDES.map(({ ground }) => lightness(shade(linear(ground), UP, light)));
+  describe.each(SIDES)('for $side', ({ shell, forward }) => {
+    const road = Math.max(...ROAD.map((color) => lightness(shade(linear(color), UP, light))));
     // Units march along the lane, turned 25 degrees towards the camera, as in the benchmark.
     const turn = (25 * Math.PI) / 180;
     const faces: [string, Vec3][] = [
@@ -82,8 +83,8 @@ describe.each([...presets])('the look "%s"', (_, preset) => {
       ['front', [forward * Math.cos(turn), 0, Math.sin(turn)]],
     ];
 
-    it.each(faces)('separates the %s of a unit from both roads', (_, normal) => {
-      expect(lightness(shade(linear(shell), normal, light)) - Math.max(...grounds)).toBeGreaterThanOrEqual(CLEAR_DIFFERENCE);
+    it.each(faces)('separates the %s of a unit from the road', (_, normal) => {
+      expect(lightness(shade(linear(shell), normal, light)) - road).toBeGreaterThanOrEqual(CLEAR_DIFFERENCE);
     });
 
     it('keeps the shape of the brightest surfaces', () => {

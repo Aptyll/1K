@@ -1,11 +1,11 @@
-import { FIELD, headingOf, plotPosition, sideSign } from '@contracts';
-import type { GameModule, MatchEvent, Side, UnitState, Vec3 } from '@contracts';
-import { BODY, BUILDING, CORE_WEAPON, TOWER_WEAPON, WEAPON } from './heights';
+import { FIELD, blastDelay, plotPosition, sideSign } from '@contracts';
+import type { BuildingState, DrawItem, GameModule, MatchEvent, Side, UnitState, Vec3 } from '@contracts';
+import { BODY, BUILDING, buildingHeading, CORE_WEAPON, TOWER_WEAPON, WALL, WEAPON } from './heights';
 import nature from './nature';
+import { add, distance, towards } from './motion';
 import { createPlayer } from './player';
 import type { EffectPlayer } from './player';
 import robots from './robots';
-import { BLAST, waveArrives } from './side';
 import type { Core, SideEffects } from './side';
 import { createStage } from './stage';
 
@@ -15,7 +15,6 @@ const HEAL_EVERY = 1;
 /** Seconds between flashes of a core's shield, however many units attack it. */
 const CORE_HIT_EVERY = 0.25;
 
-const enemyOf = (side: Side): Side => (side === 'robots' ? 'nature' : 'robots');
 const coreOf = (side: Side): Core => ({ x: sideSign(side) * FIELD.baseX, z: 0, towardsEnemy: side === 'robots' ? 1 : -1 });
 
 /** Hands an event to the side that caused it. `shieldsOf` counts the shields that a core has up. */
@@ -24,11 +23,14 @@ export function showEvent(player: EffectPlayer, event: MatchEvent, unitOf: (id: 
     const attacker = unitOf(event.unitId);
     if (!attacker) return;
     const target = event.targetId === null ? undefined : unitOf(event.targetId);
-    const height = target ? BODY[target.role] : BUILDING;
+    const from: Vec3 = [event.fromX, WEAPON[attacker.role], event.fromZ];
+    const middle: Vec3 = [event.toX, target ? BODY[target.role] : BUILDING, event.toZ];
+    // The rules aim at the middle of a building, but a hit belongs on its wall.
+    const to = event.targetId === null ? add(middle, towards(middle, from), Math.min(WALL, distance(middle, from) / 2)) : middle;
     EFFECTS[attacker.side].attacked(player, {
       attacker,
-      from: [event.fromX, WEAPON[attacker.role], event.fromZ],
-      to: [event.toX, height, event.toZ],
+      from,
+      to,
       jumps: event.chain.map(({ x, z }): Vec3 => [x, BODY.shooter, z]),
       splash: event.splash,
     });
@@ -40,6 +42,8 @@ export function showEvent(player: EffectPlayer, event: MatchEvent, unitOf: (id: 
     EFFECTS[event.side].defended?.(player, { by: 'core', from: [x, CORE_WEAPON, z], to: [event.toX, BODY.shooter, event.toZ], splash: event.splash });
   } else if (event.type === 'unit-died') {
     EFFECTS[event.unit.side].died(player, event.unit);
+  } else if (event.type === 'building-destroyed') {
+    EFFECTS[event.building.side].buildingLost?.(player, event.building);
   } else if (event.type === 'unit-spawned') {
     EFFECTS[event.unit.side].spawned(player, event.unit);
   } else if (event.type === 'base-hit') {
@@ -49,13 +53,11 @@ export function showEvent(player: EffectPlayer, event: MatchEvent, unitOf: (id: 
   }
 }
 
-/** The rules destroy attackers the moment a shield breaks. Keeps this one standing until the wave reaches it, and shows its death then. */
-export function dieInWave(player: EffectPlayer, unit: Readonly<UnitState>, side: Side, radius: number): void {
-  const core = coreOf(side);
-  const wait = BLAST.gather + waveArrives(Math.hypot(unit.x - core.x, unit.z - core.z), radius);
-  const heading = headingOf(unit.dirX, unit.dirZ);
-  player.play({ life: wait, draw: (_, { solid }) => solid({ visual: unit.type, position: [unit.x, 0, unit.z], heading, clip: { name: 'idle', seconds: 0 } }) }, { priority: 'event' });
-  player.after(wait, () => EFFECTS[unit.side].died(player, unit));
+/** Keeps a building standing until the wave reaches it, the way the bases module draws it. Units are kept by the animation module. */
+function holdBuilding(player: EffectPlayer, { side, plot, type, level }: Readonly<BuildingState>, seconds: number): void {
+  const { x, z } = plotPosition(plot);
+  const item: DrawItem = { visual: type, position: [x, 0, z], heading: buildingHeading(side), scale: 0.8 + level * 0.1 };
+  player.play({ life: seconds, draw: (_, { solid }) => solid(item) }, { priority: 'event' });
 }
 
 /** Shows what happens in a match as short effects. */
@@ -76,27 +78,22 @@ export default {
       frame({ time, dt, match, units, events }) {
         // A unit can attack and die in the same tick, so look among the dead as well.
         const known = new Map<number, Readonly<UnitState>>(units.map(({ state }) => [state.id, state]));
-        /** Blasts in this frame that destroy the other side's units, by the side that lost a shield. */
-        const blasts = new Map<Side, number>();
-        for (const event of events) {
-          if (event.type === 'unit-died') known.set(event.unit.id, event.unit);
-          if (event.type === 'shield-broken' && event.shieldsLeft > 0) blasts.set(event.side, event.blastRadius);
-        }
+        for (const event of events) if (event.type === 'unit-died') known.set(event.unit.id, event.unit);
         for (const event of events) {
           if (event.type === 'base-hit') {
             if (time - coreHitAt[event.side] < CORE_HIT_EVERY) continue;
             coreHitAt[event.side] = time;
           }
-          if (event.type === 'unit-died') {
-            const { unit } = event;
-            const by = enemyOf(unit.side);
-            const radius = blasts.get(by);
-            if (radius && Math.abs(unit.x - coreOf(by).x) < radius) {
-              dieInWave(player, unit, by, radius);
-              continue;
-            }
+          const show = () => showEvent(player, event, (id) => known.get(id), (side) => match.bases[side].shields);
+          let delay = 0;
+          if (event.type === 'unit-died') delay = blastDelay(events, event.unit.side, event.unit.x, event.unit.z);
+          if (event.type === 'building-destroyed') {
+            const { x, z } = plotPosition(event.building.plot);
+            delay = blastDelay(events, event.building.side, x, z);
+            if (delay > 0) holdBuilding(player, event.building, delay);
           }
-          showEvent(player, event, (id) => known.get(id), (side) => match.bases[side].shields);
+          if (delay > 0) player.after(delay, show);
+          else show();
         }
         // The rules do not announce healing, so compare with the last frame.
         health = new Map(units.map(({ state }) => {

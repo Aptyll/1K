@@ -19,15 +19,26 @@ export const VERTEX_LAYOUT = {
   ],
 } as const satisfies GPUVertexBufferLayout;
 
+export interface Group {
+  first: number;
+  count: number;
+  /** Any material of the run. */
+  material: number;
+  /** The one version of the model that it belongs to. Without it, every version has it. */
+  level?: number;
+}
+
 export interface Mesh {
   vertices: ArrayBuffer;
   indices: Uint32Array<ArrayBuffer>;
   /** For each vertex, its place in the order they were added. Normal maps can split a vertex in two. */
   origins: Uint32Array;
-  /** Runs of indices that are drawn with one set of textures. `material` is any material of the run. */
-  groups: readonly { first: number; count: number; material: number }[];
+  /** Runs of indices that are drawn with one set of textures. */
+  groups: readonly Group[];
   /** Around the model's origin, in metres. */
   radius: number;
+  /** Diameter of the full version around the middle of its box, in metres. The export measures the same. */
+  size: number;
   /** Centre and radius of the glowing heart, or zeros. */
   heart: readonly [x: number, y: number, z: number, radius: number];
 }
@@ -42,6 +53,8 @@ export interface Model {
   mesh: Mesh;
   materials: readonly Material[];
   images: readonly { bytes: Uint8Array<ArrayBuffer>; type: string }[];
+  /** For a model with simpler versions, when to change to each. See `levelFor`. */
+  levelLimits?: readonly number[];
   /** Only on models that can move. */
   skeleton?: Skeleton;
 }
@@ -65,18 +78,46 @@ interface Chunk {
   firstOrigin: number;
   firstVertex: number;
   source: Geometry;
+  level?: number;
+}
+
+function boxOf(chunks: readonly Chunk[]): { middle: Vec3; width: number } {
+  if (!chunks.length) return { middle: [0, 0, 0], width: 0 };
+  const low = [Infinity, Infinity, Infinity];
+  const high = [-Infinity, -Infinity, -Infinity];
+  for (const { positions } of chunks) {
+    positions.forEach((value, i) => {
+      low[i % 3] = Math.min(low[i % 3]!, value);
+      high[i % 3] = Math.max(high[i % 3]!, value);
+    });
+  }
+  const middle = (k: number) => (low[k]! + high[k]!) / 2;
+  return { middle: [middle(0), middle(1), middle(2)], width: high[0]! - low[0]! };
+}
+
+/** Diameter of a sphere around the middle of the box. */
+function sizeOf(chunks: readonly Chunk[]): number {
+  const [x, y, z] = boxOf(chunks).middle;
+  let radius = 0;
+  for (const { positions } of chunks) {
+    for (let i = 0; i < positions.length; i += 3) {
+      radius = Math.max(radius, Math.hypot(positions[i]! - x, positions[i + 1]! - y, positions[i + 2]! - z));
+    }
+  }
+  return radius * 2;
 }
 
 /** Gathers triangles from several sources into one mesh. */
 export class MeshBuilder {
   private chunks: Chunk[] = [];
-  private triangles = new Map<string, { material: number; indices: number[] }>();
+  private triangles = new Map<string, { material: number; level?: number; indices: number[] }>();
   private added = 0;
   private count = 0;
 
   constructor(private readonly materials: readonly Material[]) {}
 
-  add(source: Geometry, m: Mat4): void {
+  /** Leave out `level` for something that every version of the model has. */
+  add(source: Geometry, m: Mat4, level?: number): void {
     const material = this.materials[source.material]!;
     const count = source.positions.length / 3;
     const positions = new Float32Array(count * 3);
@@ -111,9 +152,9 @@ export class MeshBuilder {
     let tangents: Float32Array | undefined;
     if (material.textures.normal && source.uvs) ({ tangents, origins, indices } = computeTangents(positions, normals, source.uvs, indices));
 
-    this.chunks.push({ positions, normals, tangents, origins, firstOrigin: this.added, firstVertex: this.count, source });
-    const key = drawKey(material);
-    const group = this.triangles.get(key) ?? { material: source.material, indices: [] };
+    this.chunks.push({ positions, normals, tangents, origins, firstOrigin: this.added, firstVertex: this.count, source, level });
+    const key = `${level} ${drawKey(material)}`;
+    const group = this.triangles.get(key) ?? { material: source.material, level, indices: [] };
     this.triangles.set(key, group);
     for (const index of indices) group.indices.push(this.count + index);
     this.added += count;
@@ -128,10 +169,7 @@ export class MeshBuilder {
     const whole = new Uint32Array(vertices);
     const allOrigins = new Uint32Array(this.count);
     let radius = 0;
-    const low = [Infinity, Infinity, Infinity];
-    const high = [-Infinity, -Infinity, -Infinity];
     for (const { positions, normals, tangents, origins, firstOrigin, firstVertex, source } of this.chunks) {
-      const isHeart = this.materials[source.material]!.name === HEART_MATERIAL;
       const channels = source.colors ? source.colors.length / (source.positions.length / 3) : 0;
       for (let i = 0; i < origins.length; i++) {
         const from = origins[i]!;
@@ -139,10 +177,6 @@ export class MeshBuilder {
         allOrigins[firstVertex + i] = firstOrigin + from;
         for (let k = 0; k < 3; k++) {
           floats[word + k] = positions[from * 3 + k]!;
-          if (isHeart) {
-            low[k] = Math.min(low[k]!, positions[from * 3 + k]!);
-            high[k] = Math.max(high[k]!, positions[from * 3 + k]!);
-          }
           signed[word * 2 + 6 + k] = Math.round(normals[from * 3 + k]! * 32767);
         }
         radius = Math.max(radius, Math.hypot(positions[from * 3]!, positions[from * 3 + 1]!, positions[from * 3 + 2]!));
@@ -157,18 +191,18 @@ export class MeshBuilder {
       }
     }
 
-    const groups: { first: number; count: number; material: number }[] = [];
+    const groups: Group[] = [];
     const total = [...this.triangles.values()].reduce((sum, group) => sum + group.indices.length, 0);
     const indices = new Uint32Array(total);
     let first = 0;
     for (const group of this.triangles.values()) {
       indices.set(group.indices, first);
-      groups.push({ first, count: group.indices.length, material: group.material });
+      groups.push({ first, count: group.indices.length, material: group.material, level: group.level });
       first += group.indices.length;
     }
-    const middle = (k: number) => (low[k]! + high[k]!) / 2;
-    const heart = high[0]! < low[0]! ? ([0, 0, 0, 0] as const) : ([middle(0), middle(1), middle(2), (high[0]! - low[0]!) / 2] as const);
-    return { vertices, indices, origins: allOrigins, groups, radius, heart };
+    const full = this.chunks.filter(({ level }) => !level);
+    const hearts = boxOf(full.filter(({ source }) => this.materials[source.material]!.name === HEART_MATERIAL));
+    return { vertices, indices, origins: allOrigins, groups, radius, size: sizeOf(full), heart: [...hearts.middle, hearts.width / 2] };
   }
 }
 
