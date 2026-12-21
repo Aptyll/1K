@@ -1,6 +1,6 @@
-"""Writes the animated Keystone: a .blend for artists and a .glb for the game.
+"""Writes an animated robot: a .blend for artists and a .glb for the game.
 
-python export.py --model piece.blend --out folder
+python export.py --model piece.blend --out folder [--robot glint]
 
 Each clip becomes one Blender action. The scene is left on the first frame of
 the attack, which is the combat-ready pose.
@@ -12,14 +12,17 @@ import os
 import bpy
 from mathutils import Quaternion
 
-import keystone as k
+import glint
+import keystone
 import keystone_rig
 
 FPS = 60
 ACTION = {"march": "move"}  # the game's clip names
+ROBOTS = {"keystone": keystone, "glint": glint}
 
 
 def action(robot, clip):
+    k = robot.motion
     length, loops, _ = k.CLIPS[clip]
     rig = robot.rig
     rig.animation_data_create()
@@ -44,11 +47,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--robot", choices=ROBOTS, default="keystone")
     a = ap.parse_args()
+    k = ROBOTS[a.robot]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.fps = FPS
-    robot = keystone_rig.Keystone(a.model)
+    robot = keystone_rig.Robot(a.model, motion=k)
     for pb in robot.rig.pose.bones:
         pb.rotation_mode = "QUATERNION"
     acts = [action(robot, c) for c in k.CLIPS]
@@ -56,7 +61,7 @@ def main():
     robot.rig.matrix_world.identity()  # models face -Y
     sc.frame_set(0)
     os.makedirs(a.out, exist_ok=True)
-    glb = os.path.join(a.out, "keystone.glb")
+    glb = os.path.join(a.out, a.robot + ".glb")
     for act in acts:  # one track per clip, which is how glTF wants them
         t = robot.rig.animation_data.nla_tracks.new()
         t.name = act.name

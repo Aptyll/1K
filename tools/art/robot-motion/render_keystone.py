@@ -32,7 +32,7 @@ def reach(J):
 
 
 def solo(clip, model):
-    r = keystone_rig.Keystone(model)
+    r = keystone_rig.Robot(model)
     pad = None
     if clip == "attack":
         p = reach(r.J)
@@ -49,12 +49,12 @@ def solo(clip, model):
 
 def squad(model):
     """Three march in, plant, and strike in turn."""
-    lead = keystone_rig.Keystone(model)
+    lead = keystone_rig.Robot(model)
     tip = reach(lead.J)
     mats = rig.materials()
     crew = []
     for i, y in enumerate((3.6, 0.2, -3.2)):
-        r = lead if i == 0 else keystone_rig.Keystone(like=lead)
+        r = lead if i == 0 else keystone_rig.Robot(like=lead)
         home = [2.6, 1.8, 2.3][i]
         stop = (2 + 0.17) * k.PERIOD + [0.0, 0.24, 0.45][i]
         crew.append((r, y, home, stop, [0.30, 0.12, 0.42][i],
