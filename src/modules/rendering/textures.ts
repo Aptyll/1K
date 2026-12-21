@@ -64,19 +64,6 @@ export function createTextureLoader(device: GPUDevice): TextureLoader {
     device.queue.submit([encoder.finish()]);
   }
 
-  function copyImage(source: ImageBitmap, texture: GPUTexture): void {
-    const size = [source.width, source.height] as const;
-    try {
-      device.queue.copyExternalImageToTexture({ source }, { texture }, size);
-    } catch {
-      // Some browsers without a graphics card cannot do that, but can still read the pixels back.
-      const canvas = new OffscreenCanvas(...size).getContext('2d', { willReadFrequently: true })!;
-      canvas.drawImage(source, 0, 0);
-      const { data } = canvas.getImageData(0, 0, ...size);
-      device.queue.writeTexture({ texture }, data, { bytesPerRow: source.width * 4 }, size);
-    }
-  }
-
   function samplerFor({ textures }: Material): GPUSampler {
     const { wrapU = 'repeat', wrapV = 'repeat' } = Object.values(textures)[0] ?? {};
     const key = `${wrapU} ${wrapV}`;
@@ -125,7 +112,7 @@ export function createTextureLoader(device: GPUDevice): TextureLoader {
           mipLevelCount: Math.floor(Math.log2(Math.max(source.width, source.height))) + 1,
           usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
         });
-        copyImage(source, texture);
+        device.queue.copyExternalImageToTexture({ source }, { texture }, [source.width, source.height]);
         fillMips(texture);
         uploaded.set(key, texture);
       }

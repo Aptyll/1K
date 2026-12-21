@@ -60,6 +60,8 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
   if (!adapter) throw new Error('This device or browser does not offer WebGPU. Try a current version of Chrome or Edge.');
   const device = await adapter.requestDevice({ requiredFeatures: adapter.features.has(PACKED_FEATURE) ? [PACKED_FEATURE] : [] });
   device.addEventListener('uncapturederror', (event) => console.error(event.error.message));
+  let lost: string | undefined;
+  void device.lost.then(({ message }) => (lost = message));
 
   const context = canvas.getContext('webgpu')!;
   const format = navigator.gpu.getPreferredCanvasFormat();
@@ -189,6 +191,8 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     },
 
     render(view, light) {
+      // Otherwise the game would go on over a blank field. The app shows this to the player.
+      if (lost !== undefined) throw new Error(`The graphics card stopped answering. Reload the page to go on.\n\n${lost}`);
       const { color, depth } = fitToCanvas();
       const { camera, sun } = writeFrame(view, light);
       const [seen, casting] = [planesOf(camera), planesOf(sun)];
