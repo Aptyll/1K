@@ -137,8 +137,8 @@ fn leaf(p: MaterialPoint, foot: Footprint) -> Look {
   look.roughness = 0.62;
   look.softness = 0.20;
   look.shade = vec3f(0.30, 1.0, 0.52);
-  look.coat = 0.55;
-  look.coatRoughness = 0.30;
+  look.coat = 0.40;
+  look.coatRoughness = 0.55;
   look.mirrorTint = vec3f(0.95, 1.05, 0.85);
   look.through = p.baseColor * vec3f(1.5, 1.25, 0.35) * 0.30;
   look.rim = 0.9;
