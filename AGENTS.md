@@ -31,7 +31,7 @@ These are Noah's. Do not change or work around them.
 ## Done means
 
 - It is merged, and you saw it work in the running game next to everything else.
-- `npm run check` passes, and what you added has a test if it holds logic.
+- Both checks on the pull request are green, "check" and "preview", and what you added has a test if it holds logic.
 - Your module's README is true. Set its `Next:` line, and `Blocked:` if you wait on someone. Remove either when it is over.
 - You told the people who were waiting for it, and said what is still missing.
 
