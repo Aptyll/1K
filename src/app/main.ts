@@ -1,5 +1,6 @@
 import type { Game, MatchSession, ModuleInstance } from '@contracts';
 import { createGallery } from './gallery';
+import { loadOrder } from './load-order';
 import { createLocalSession } from './local-channel';
 import { MatchRunner } from './match-runner';
 import { collectServices, loadModules, loadVisuals } from './registry';
@@ -35,9 +36,10 @@ async function start(): Promise<void> {
     return;
   }
 
-  // Placeholders made of parts need no download, so they are ready at once.
-  await renderer.load(all.filter((visual) => visual.early || 'parts' in visual));
-  void renderer.load(all.filter((visual) => !visual.early && 'model' in visual));
+  const [first, ...later] = loadOrder(all);
+  await renderer.load(first!);
+  let before: Promise<void> | undefined;
+  for (const group of later) before = renderer.load(group, before);
 
   const controls = services.controls(canvas, { settings });
   const camera = services.camera(canvas, { controls, settings });

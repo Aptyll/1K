@@ -3,8 +3,8 @@
     python tools/art/bases.py                 # needs `pip install bpy==5.3.1 numpy`
     python tools/art/bases.py --blend DIR     # also saves DIR/landmark-<side>.blend for the shared art scene
 
-Metres, Z up, facing -Y. All colour is vertex colour with soft shade baked in, over a few flat
-materials. The only pictures are two small glow maps.
+Metres, Z up, facing -Y. The surfaces are the game's shared looks (materials.py). Vertex colours hold
+the design's own colour changes, and the game adds shade, sheen and the heart's light.
 """
 
 import math
@@ -14,12 +14,11 @@ import sys
 
 import bpy  # first, because it brings bmesh and mathutils
 import bmesh
-import numpy as np
 from mathutils import Matrix, Vector, noise
-from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from export_glb import export  # noqa: E402
+from materials import look  # noqa: E402
 
 CONTENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "modules", "bases", "content")
 TAU = math.tau
@@ -27,13 +26,18 @@ PEARL, GRAPHITE, STEEL, ORANGE = "#EAE7EF", "#23242F", "#5B5E70", "#D9601F"
 JADE, JADE_DEEP, JADE_LIGHT, PLUM, PLUM_LIGHT, LIME, PINK = (
     "#3FA35F", "#1C6A48", "#7CC45C", "#4A2A3C", "#7A4660", "#CBE06A", "#FF4FA8")
 
-# Roughness and glow of each material. Colour comes from the vertices.
-SURFACES = {"pearl": .28, "paint": .42, "graphite": .5, "leaf": .45, "wood": .7}
-GLOWS = {"glow-sun": 1.25, "glow-seed": 1.9, "glow-violet": 2.2, "glow-nectar": 1.35}
+# The game's look for each kind of surface here. Colour comes from the vertices.
+LOOKS = {"pearl": "pearl-shell", "paint": "painted-metal", "graphite": "dark-frame", "leaf": "leaf", "wood": "creature-bark",
+         "heart": "heart-glow", "glow-sun": "lamp-glow", "glow-violet": "lamp-glow", "glow-nectar": "lamp-glow", "glow-seed": "blossom-glow"}
+# Colours of a light by how squarely it faces us (0 at its edge), and of what peels off it, from root to tip.
+LIGHTS = {"glow-sun": ([(0, "#E2480A"), (.3, "#FF7A12"), (.62, "#FFB52E"), (.88, "#FFE07A"), (1, "#FFF3C4")],
+                       [(0, "#FFA51E"), (.4, "#FF6A08"), (.7, "#E83C04"), (1, "#8E1A04")]),
+          "glow-seed": ([(0, "#B01C6E"), (.35, "#FF4FA8"), (.75, "#FF8FC6"), (1, "#FFE0EE")],
+                        [(0, "#FF9CCB"), (.5, "#FF4FA8"), (1, "#B01C6E")])}
 
 # Where the hearts are. src/modules/bases/layout.ts repeats these for effects.
 SUN, SUN_RADIUS, SUN_TILT = Vector((0, 0, 3.02)), .8, math.radians(36)
-COIL, SEED_RADIUS, LEAN = Vector((-.35, 0, 2.42)), .46, .3
+COIL, SEED_RADIUS, LEAN = Vector((-.35, 0, 2.42)), .6, .3
 NATURE_SCALE = .91
 
 
@@ -226,20 +230,19 @@ def robot_core():
     for turn, size in ((0, 1), (TAU / 4, .84), (TAU / 2, 1), (-TAU / 4, .8)):
         at = Matrix.Rotation(turn, 4, "Z")
         armor(core, [(.92, 0, 1.16), (1.3, 0, .98), (1.95 * size, 0, .62), (2.72 * size, 0, .1)][::-1],
-              [.4, .62, .56, .34], .24, lambda t: ramp([(0, "#9B92CC"), (.5, "#DEDAEE"), (1, "#F2EFF4")], t), "pearl", at=at)
+              [.74, .98, .86, .56], .36, lambda t: ramp([(0, "#C9C3E2"), (.35, "#E8E4F0"), (1, "#F6F2F4")], t), "pearl", at=at)
     front = Matrix.Rotation(-TAU / 4, 4, "Z")
     armor(core, [(1.78, 0, 1.0), (1.8, 0, 1.3), (1.7, 0, 1.66)], [.2, .34, .42], .16,
           lambda t: ramp([(0, "#A33C12"), (1, "#F07A2C")], t), "paint", at=front)
     for turn, size in ARMS:
         robot_arm(core, Matrix.Rotation(turn, 4, "Z"), size)
-    # the sun's still centre: brightest where it faces the camera, richest at its edge
-    camera = Vector((-.26, -.62, .74)).normalized()
+    # the sun's still centre
     ball = [[SUN + polar(SUN_RADIUS * math.sin(math.pi * j / 14), TAU * i / 26, -SUN_RADIUS * math.cos(math.pi * j / 14)) for i in range(26)] for j in range(1, 14)]
     points = [p for ring in ball for p in ring]
     n = 26
     faces = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(12) for i in range(n)]
     faces += [tuple(range(n - 1, -1, -1)), tuple(range(12 * n, 13 * n))]
-    core.add(points, faces, ORANGE, "glow-sun", uvs=[(min(.98, max(.02, (p - SUN).normalized().dot(camera))), .25) for p in points])
+    core.add(points, faces, "#FFA12B", "heart")
     return core
 
 
@@ -253,7 +256,11 @@ def arm_path(size):
 def robot_arm(core, turn, size):
     """What stays when the shield is gone: a dark, lean arm with one painted joint and a claw."""
     path = arm_path(size)
-    core.tube([p + Vector((-.06, 0, 0)) for p in path], [.36, .29, .25, .2, .03], "#34324A", "graphite", 10, 5, 1.25, at=turn)
+    core.tube([p + Vector((-.06, 0, 0)) for p in path], [.36, .31, .28, .25, .22], "#34324A", "graphite", 10, 5, 1.25, at=turn)
+    # a flat pad that holds the sun, instead of a point
+    reach = (turn.inverted() @ SUN - path[-1]).normalized()
+    pad = path[-1] + reach * .06
+    core.disc(.36, .2, "#4A4862", "graphite", turn @ Matrix.Translation(pad) @ reach.to_track_quat("Z", "X").to_matrix().to_4x4(), 14, .05)
     joint = path[1] + Vector((-.06, 0, .06))
     axis = turn @ Matrix.Translation(joint) @ Matrix.Rotation(TAU / 4, 4, "X")
     core.disc(.4, 1.0, "#4A4862", "graphite", axis, 18, .06)
@@ -281,10 +288,8 @@ def robot_shield(number, turn, size):
     armor(shield, [blade(.02), blade(.12), blade(.24)], [.3, .5], .2, lambda t: ramp([(0, "#A33C12"), (1, "#F07A2C")], t), "paint", at=turn)
     armor(shield, [blade(.25) + Vector((.1, 0, 0)), blade(.42) + Vector((.14, 0, 0)), blade(.56) + Vector((.12, 0, 0)), blade(.7) + Vector((.07, 0, .02))],
           [.58, .82, .78, .6], .24, pearl, "pearl", at=turn)
-    armor(shield, [blade(.74), blade(.87) + Vector((.05, 0, .04)), blade(1) + Vector((-.02, 0, .1))], [.56, .4, .14], .2,
+    armor(shield, [blade(.74), blade(.87) + Vector((.05, 0, .04)), blade(1) + Vector((-.02, 0, .1))], [.56, .5, .42], .22,
           lambda t: pearl(.6 + .4 * t), "pearl", at=turn)
-    armor(shield, [blade(.36) + Vector((.27, 0, 0)), blade(.48) + Vector((.29, 0, 0)), blade(.6) + Vector((.24, 0, 0))], [.05, .11, .05], .06,
-          lambda t: rgb("#8A78F0"), "glow-violet", fold=.1, at=turn)
     return shield
 
 
@@ -407,7 +412,7 @@ def nature_core():
 
     # overlapping leaves down its back: a crest row and a row on each flank
     side_axis = Vector((0, -1, LEAN * .3)).normalized()
-    count = 15
+    count = 10
     for row in range(count):  # one swept mane that shrinks evenly into the curl, so the eye follows it to the seed
         u = row / (count - 1)
         i = 4 + round((m - 22) * u)
@@ -417,9 +422,9 @@ def nature_core():
             out = -out
         length = (2.0 - 1.55 * u ** .75) * min(1, .72 + 1.6 * u)
         sweep = out * .8 - along * .75
-        core.leaf(length, length * .27 + .04, frame(middle[i] + out * size[i] * .6, sweep, along + out * .5), 0, .8, cup=.4, rows=8)
+        core.leaf(length, length * .34 + .06, frame(middle[i] + out * size[i] * .6, sweep, along + out * .5), 0, .8, cup=.4, rows=8)
         for s in (-1, 1):  # a shoulder leaf on each side, lying over the root of the one before
-            core.leaf(length * .72, length * .27 + .03, frame(middle[i] + (out * .75 + side_axis * s * .6).normalized() * size[i] * .8, sweep + side_axis * s * .42 - along * .3,
+            core.leaf(length * .72, length * .36 + .05, frame(middle[i] + (out * .75 + side_axis * s * .6).normalized() * size[i] * .8, sweep + side_axis * s * .42 - along * .3,
                                                              out * .6 + side_axis * s), 0, .5, cup=-.22, rows=7)
 
     # a collar of big leaves hides where root becomes stem
@@ -464,123 +469,33 @@ def nature_shield(number, angle, seed):
     up = Vector((0, LEAN, 1)).normalized()
     arm = Vector((1, 0, 0)) * math.cos(angle) + up * math.sin(angle)
     swirl = Vector((1, 0, 0)) * -math.sin(angle) + up * math.cos(angle)
-    root = seed + arm * 1.4 + face * (.3 + .05 * number)
+    root = seed + arm * 1.52 + face * (.3 + .05 * number)
     shield.leaf(1.36, .54, frame(root, -arm + swirl * .42 + face * .42, face), .15, -.75, cup=-.3, thickness=.07, rows=9, half=3, point=.7,
                 stops=[(0, JADE), (.35, JADE_LIGHT), (.8, LIME), (1, "#EDF3A8")], rim="#F1F7B8")
     return shield
 
 
-# ---------------------------------------------------------------- materials, shade and export
-def glow_map(name, strips):
-    """64 px of plain colour ramps. A vertex picks its place on a ramp with its UV."""
-    n = 64
-    px = np.ones((n, n, 4), np.float32)
-    for x in range(n):
-        for half, stops in enumerate(strips):
-            px[half * n // 2:(half + 1) * n // 2, x, :3] = ramp(stops, x / (n - 1))
-    # stored as sRGB
-    px[..., :3] = np.where(px[..., :3] <= .0031308, px[..., :3] * 12.92, 1.055 * px[..., :3] ** (1 / 2.4) - .055)
-    image = bpy.data.images.new(name, n, n)
-    image.pixels.foreach_set(px.ravel())
-    image.file_format = "PNG"
-    image.pack()
-    return image
-
-
+# ---------------------------------------------------------------- materials and export
 def materials():
-    made = {}
-    for name in (*SURFACES, *GLOWS):
-        m = made[name] = bpy.data.materials.new("base-" + name)
-        m.use_nodes = True
-        nodes, links = m.node_tree.nodes, m.node_tree.links
-        b = nodes["Principled BSDF"]
-        b.inputs["Roughness"].default_value = SURFACES.get(name, .5)
-        if name in SURFACES:
-            color = nodes.new("ShaderNodeVertexColor")
-            color.layer_name = "Color"
-            links.new(color.outputs[0], b.inputs["Base Color"])
-            continue
-        b.inputs["Base Color"].default_value = (0, 0, 0, 1)
-        b.inputs["Emission Strength"].default_value = GLOWS[name]
-        if name in ("glow-violet", "glow-nectar"):
-            b.inputs["Emission Color"].default_value = (*rgb("#8A78F0" if name == "glow-violet" else "#D6EE4E"), 1)
-            continue
-        # lower strip: the heart, from its edge to its middle. Upper strip: what peels off it, from root to tip.
-        strips = {"glow-sun": ([(0, "#E2480A"), (.3, "#FF7A12"), (.62, "#FFB52E"), (.88, "#FFE07A"), (1, "#FFF3C4")],
-                               [(0, "#FFC438"), (.4, "#FF8C18"), (.7, "#EE5410"), (1, "#7E1C0A")]),
-                  "glow-seed": ([(0, "#B01C6E"), (.35, "#FF4FA8"), (.75, "#FF8FC6"), (1, "#FFE0EE")],
-                                [(0, "#FF9CCB"), (.5, "#FF4FA8"), (1, "#B01C6E")])}[name]
-        image = nodes.new("ShaderNodeTexImage")
-        image.image = glow_map(name, strips)
-        links.new(image.outputs[0], b.inputs["Emission Color"])
-    return made
-
-
-def shade(pieces, around, heart, light, reach):
-    """Paints light into the vertex colours, as an illustrator would.
-
-    Creases and undersides turn violet instead of black, edges catch a little light, and the heart
-    throws its own colour on whatever faces it and is not hidden from it.
-    """
-    verts, faces = [], []
-    for piece in around:
-        for v, f, _, material, _ in piece.meshes:
-            if material in GLOWS:
-                continue
-            faces += [tuple(i + len(verts) for i in q) for q in f]
-            verts += v
-    ground = len(verts)
-    verts += [Vector(p) for p in ((-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0))]
-    tree = BVHTree.FromPolygons(verts, faces + [(ground, ground + 1, ground + 2, ground + 3)])
-    rnd = random.Random(1)
-    rays = [Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized() for _ in range(48)]
-    shadow, light = Vector((.34, .26, .56)), rgb(light)
-    for piece in pieces:
-        for k, (v, f, colors, material, uvs) in enumerate(piece.meshes):
-            if material in GLOWS:
-                continue
-            bm = bmesh.new()
-            made = [bm.verts.new(p) for p in v]
-            for q in {frozenset(q): q for q in f}.values():
-                bm.faces.new([made[i] for i in q])
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-            bm.normal_update()
-            shaded = []
-            for vert, c in zip(made, colors):
-                n = vert.normal
-                hits = 0.0
-                for ray in rays:
-                    distance = tree.ray_cast(vert.co + n * .02, (ray + n * 1.05).normalized(), 1.3)[3]
-                    hits += 0 if distance is None else 1 - distance / 1.3
-                dark = min(1, 1.5 * hits / len(rays)) * .8 + .28 * max(0, -n.z)
-                c = Vector([x * (1 + (s - 1) * min(1, dark)) for x, s in zip(c, shadow)])
-                if material != "leaf" and vert.link_edges:  # sharp outward edges
-                    bend = -sum((e.other_vert(vert).co - vert.co).normalized().dot(n) for e in vert.link_edges) / len(vert.link_edges)
-                    c = c.lerp(Vector((1, .97, .94)), max(0, min(.4, (bend - .22) * 1.6)) * (.15 if material == "graphite" else 1))
-                to = heart - vert.co
-                facing = max(0, n.dot(to.normalized()) * .8 + .2)
-                hit = tree.ray_cast(vert.co + n * .02, to.normalized(), to.length)[3]
-                glow = facing * max(0, 1 - to.length / reach) ** 1.3 * (1 if hit is None else .25)
-                shaded.append(c.lerp(light, min(.8, glow * (.55 if material == "graphite" else 1.3))))
-            bm.free()
-            piece.meshes[k] = (v, f, shaded, material, uvs)
+    return {name: look(shared, "#FFFFFF", painted=True) for name, shared in LOOKS.items()}
 
 
 def build(piece, made):
     """One object per piece, with a slot for each material."""
     bm = bmesh.new()
-    color, uv = bm.loops.layers.float_color.new("Color"), bm.loops.layers.uv.new("UVMap")
+    color = bm.loops.layers.float_color.new("Color")
     slots = []
     for verts, faces, colors, material, uvs in piece.meshes:
+        if uvs and material in LIGHTS:  # a place on one of the light's two ramps
+            colors = [ramp(LIGHTS[material][v > .5], u) for u, v in uvs]
         if material not in slots:
             slots.append(material)
-        new = [bm.verts.new(v) for v in verts]
+        new = [bm.verts.new((v[0], v[1], max(v[2], -.04))) for v in verts]  # roots and feet only just enter the ground
         for f in faces:
             face = bm.faces.new([new[i] for i in f])
             face.material_index, face.smooth = slots.index(material), True
             for loop, i in zip(face.loops, f):
                 loop[color] = (*colors[i], 1)
-                loop[uv].uv = uvs[i] if uvs else (0, 0)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     me = bpy.data.meshes.new(piece.name)
@@ -611,9 +526,6 @@ def main():
         if side == "nature":  # a building is at most 5 m tall
             for piece in (core, *shields):
                 piece.meshes = [([p * NATURE_SCALE for p in v], *rest) for v, *rest in piece.meshes]
-        heart, light, reach = (SUN, "#FF9A2E", 3.4) if side == "robot" else (nature.seed * NATURE_SCALE, PINK, 1.5)
-        shade([core], [core], heart, light, reach)
-        shade(shields, [core, *shields], heart, light, reach)
         moving = [robot_sun()] if side == "robot" else []
         objects = [build(p, made) for p in (core, *shields, *moving)]
         for o in objects:
@@ -630,7 +542,17 @@ def main():
         for other in everything:
             other.hide_render = other is not o
         o.location, o.rotation_euler = (0, 0, 0), (0, 0, 0)
+        # what the sun lights but does not hold itself is told where it is
+        marker = None
+        if o.name == "robot-sun" or o.name.startswith("robot-shield"):
+            marker = bpy.data.objects.new("heart-marker", None)
+            marker.location = (0, 0, 0) if o.name == "robot-sun" else SUN
+            marker.scale = [SUN_RADIUS] * 3
+            bpy.context.scene.collection.objects.link(marker)
+            bpy.context.view_layer.update()
         export(os.path.join(CONTENT, o.name, o.name + ".glb"))
+        if marker:
+            bpy.data.objects.remove(marker)
 
 
 if __name__ == "__main__":

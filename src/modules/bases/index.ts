@@ -45,7 +45,10 @@ export default {
 
         for (const building of [...match.buildings, ...falling.update(events, match.buildings, time)]) {
           const { type, side, plot, shielded } = building;
-          scene.draw({ visual: type, ...buildingPose(building), ...(shielded && { tint: shieldGlow(side, time, plot) }) });
+          const stance = { ...buildingPose(building), ...(shielded && { tint: shieldGlow(side, time, plot) }) };
+          scene.draw({ visual: type, ...stance });
+          // Each level adds a part of its own on top of the ones before.
+          for (let part = 2; part <= building.level; part++) scene.draw({ visual: `${type}-${part}`, ...stance });
         }
       },
     };
