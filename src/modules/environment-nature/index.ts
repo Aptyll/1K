@@ -1,12 +1,12 @@
 import { FIELD } from '@contracts';
 import type { DrawItem, GameModule } from '@contracts';
 
-/** Placeholder: two rows of props beyond the battlefield, on this side's half. */
+/** Placeholder: a row of props in each yard, on this side's half. */
 const props: DrawItem[] = [];
 for (let i = 0; i < 8; i++) {
   const x = (4 + i * 7);
-  props.push({ visual: 'nature-tree', position: [x, 0, -(FIELD.halfWidth + 4 + (i % 3) * 2)] });
-  props.push({ visual: 'nature-tree', position: [x, 0, FIELD.halfWidth + 3 + (i % 2) * 2], scale: 0.7 });
+  props.push({ visual: 'nature-tree', position: [x, 0, -(FIELD.halfWidth - 1 - (i % 3))] });
+  props.push({ visual: 'nature-tree', position: [x, 0, FIELD.halfWidth - 3 - (i % 2)], scale: 0.2 });
 }
 
 export default {
