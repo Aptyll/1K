@@ -6,11 +6,11 @@ from concurrent.futures import ProcessPoolExecutor
 CACHE = os.path.join(tempfile.gettempdir(), "environment-nature-cache")
 def specs():
     import pieces as h
-    return dict(tree_large=(h.crook, {}), tree_medium=(h.crook, dict(H=4.3, R=1.08, r0=.29, lean=.5, fronds=8, seed=2, roots=5)), tree_small=(h.crook, dict(H=2.5, R=.68, r0=.17, lean=.28, fronds=6, seed=6, roots=4)),
+    return dict(tree_large=(h.crook, {}), tree_medium=(h.crook, dict(H=4.3, R=1.08, r0=.29, lean=.5, fronds=8, seed=2, roots=5)),
         boulder=(h.boulder, dict(size=(2.6, 2.0, 1.7), seed=11)), outcrop=(h.outcrop, {}), curb=(h.curb, {}), sprouts=(h.sprouts, dict(seed=1)), bush=(h.bush, dict(size=.85, seed=1)), cluster=(h.cluster, dict(seed=3)), grass=(h.tuft, dict(seed=1)),
-        bank=(h.bank, {}), roots=(h.seam, dict(seed=1)), lane=(h.lane_sheet, {}), yard=(h.yard_sheet, {}))
+        bank=(h.bank, {}), lane=(h.lane_sheet, {}), yard=(h.yard_sheet, {}))
 # game budgets in triangles; ground pieces are cut light to begin with
-BUDGET = dict(tree_large=8500, tree_medium=6000, tree_small=3600, boulder=900, outcrop=1800, curb=1000, sprouts=1300, bush=2000, cluster=4600, bank=5000, grass=280, roots=13000)
+BUDGET = dict(tree_large=8500, tree_medium=6000, boulder=900, outcrop=1800, curb=1500, sprouts=1300, bush=2000, cluster=4600, bank=5000, grass=280)
 def light(o, k):
     """Reduce a built object to its game budget, in place."""
     import bpy
@@ -19,8 +19,8 @@ def light(o, k):
         bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.objects.active = o; d = o.modifiers.new("d", "DECIMATE"); d.ratio = b / n; bpy.ops.object.modifier_apply(modifier="d"); o.data.validate(); bpy.context.scene.collection.objects.unlink(o)
     soften(o, UPWARD.get(k, .3 if b else 0)); return o
 # How far normals lean towards the sky. The game's outline light is meant for units, and frosts leaves that turn edge-on.
-UPWARD = dict(grass=.7, bush=.45, cluster=.45, sprouts=.7, tree_large=.45, tree_medium=.45, tree_small=.45, curb=.5, roots=.4)
-SWAYS = ("tree_large", "tree_medium", "tree_small", "bush", "cluster", "grass", "sprouts")
+UPWARD = dict(grass=.7, bush=.45, cluster=.45, sprouts=.7, tree_large=.45, tree_medium=.45, curb=.5)
+SWAYS = ("tree_large", "tree_medium", "bush", "cluster", "grass", "sprouts")
 def soften(o, k):
     import numpy as np
     me = o.data
@@ -43,7 +43,7 @@ def meshes(names=None):
     with ProcessPoolExecutor(3) as ex: R = list(ex.map(one, names))
     print({n: round(t, 1) for n, _, t in R if t}, flush=True); M = {n: m for n, m, _ in R}
     import pieces as h
-    if "lane" in M: s = M.pop("lane"); M.update({f"road_{'abc'[i]}": h.cut(s, 4 * i, 0, 4, 12, 12, 96, "ground-moss") for i in range(3)})
-    if "yard" in M: s = M.pop("yard"); M["yard"] = h.cut(s, 0, 0, 12, 12, 56, 56, "ground-moss")
+    if "lane" in M: M["road"] = h.cut(M.pop("lane"), 0, 12, 16, 72, 0)
+    if "yard" in M: s = M.pop("yard"); M["yard_far"] = h.cut(s, 0, 12, 22, 40, 13); M["yard_near"] = h.cut(s, 0, 12, 22, 40, -13)
     return M
 if __name__ == "__main__": meshes()

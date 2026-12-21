@@ -1,8 +1,8 @@
 import type { VisualDef } from '@contracts';
-import model from './nature-road-b.glb?url';
+import model from './nature-strip.glb?url';
 
 export default {
-  id: 'nature-road-b',
+  id: 'nature-strip',
   kind: 'prop',
   early: true,
   model,
