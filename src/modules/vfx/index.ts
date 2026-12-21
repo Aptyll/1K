@@ -1,7 +1,8 @@
 import { FIELD, headingOf, plotPosition, sideSign } from '@contracts';
 import type { BuildingState, DrawItem, GameModule, MatchEvent, Side, UnitState, Vec3 } from '@contracts';
-import { BODY, BUILDING, CORE_WEAPON, TOWER_WEAPON, WEAPON } from './heights';
+import { BODY, BUILDING, CORE_WEAPON, TOWER_WEAPON, WALL, WEAPON } from './heights';
 import nature from './nature';
+import { add, distance, towards } from './motion';
 import { createPlayer } from './player';
 import type { EffectPlayer } from './player';
 import robots from './robots';
@@ -24,11 +25,14 @@ export function showEvent(player: EffectPlayer, event: MatchEvent, unitOf: (id: 
     const attacker = unitOf(event.unitId);
     if (!attacker) return;
     const target = event.targetId === null ? undefined : unitOf(event.targetId);
-    const height = target ? BODY[target.role] : BUILDING;
+    const from: Vec3 = [event.fromX, WEAPON[attacker.role], event.fromZ];
+    const middle: Vec3 = [event.toX, target ? BODY[target.role] : BUILDING, event.toZ];
+    // The rules aim at the middle of a building, but a hit belongs on its wall.
+    const to = event.targetId === null ? add(middle, towards(middle, from), Math.min(WALL, distance(middle, from) / 2)) : middle;
     EFFECTS[attacker.side].attacked(player, {
       attacker,
-      from: [event.fromX, WEAPON[attacker.role], event.fromZ],
-      to: [event.toX, height, event.toZ],
+      from,
+      to,
       jumps: event.chain.map(({ x, z }): Vec3 => [x, BODY.shooter, z]),
       splash: event.splash,
     });
