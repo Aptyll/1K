@@ -11,7 +11,7 @@ import sys
 
 import numpy as np
 
-from nature_kit import TIP, Creature, curve, limb, tube
+from nature_kit import TIP, Creature, curve, leg_bones, limb, tube
 
 GLB = "src/modules/units-nature/content/nature-shooter/nature-shooter.glb"
 
@@ -30,8 +30,30 @@ def legs():
     return out
 
 
+def bones():
+    """The body and legs use the names of the four-legged motion. The tail does the throwing."""
+    out = {
+        "root": (None, (-0.1, 0, 0.5), (-0.1, 0, 0.7)),
+        "hips": ("root", (-0.1, 0, 0.88), (-0.6, 0, 0.84)),
+        "tail_1": ("hips", TAIL[0], TAIL[1]),
+        "tail_2": ("tail_1", TAIL[1], TAIL[2]),
+        "tail_3": ("tail_2", TAIL[2], TAIL[3]),
+        "hand": ("tail_3", TAIL[3], TAIL[4]),
+        "burr": ("hand", tuple(BURR), tuple(BURR + (0.2, 0, 0))),
+        "spine": ("root", (-0.1, 0, 0.88), (0.2, 0, 0.92)),
+        "chest": ("spine", (0.2, 0, 0.92), (0.55, 0, 0.92)),
+        "neck": ("chest", (0.55, 0, 0.92), (0.78, 0, 0.9)),
+        "head": ("neck", (0.78, 0, 0.9), (1.5, 0, 0.6)),
+    }
+    for (s, path), name in zip(legs(), ("front", "back") * 2):
+        x, y, _ = path[3]
+        out |= leg_bones(name, "chest" if name == "front" else "hips", s, path, (x + 0.18, y, 0.05))
+    return out
+
+
 def build():
     slinger = Creature("nature-shooter")
+    slinger.bones = bones()
     shapes = limb([(-0.85, 0, 0.8), (-0.3, 0, 0.9), (0.35, 0, 0.92), (0.8, 0, 0.88)], [0.30, 0.42, 0.41, 0.22], strands=7, twist=0.4, flat=0.85)
     shapes += limb(TAIL, TAIL_RADII, strands=5, twist=1.2)
     shapes.append(tube([(0.7, 0, 0.9), (1.02, 0, 0.92), (1.3, 0, 0.78), (1.5, 0, 0.6)], [0.24, 0.27, 0.18, 0.05], 14, 14, 0.8))
@@ -48,13 +70,14 @@ def build():
             out = np.array([0, math.sin(angle), math.cos(angle)])
             reach = lambda along, r: np.array([along, 0, 0.80]) + out * [0, 1.15 * r, r]
             flare = 0.12 if angle else 0.0
+            slinger.bone = "chest" if x > 0 else "hips"
             slinger.leaf([reach(x + 0.34, radius * 0.72), reach(x + 0.12, radius * 1.0), reach(x - 0.34, radius * 1.12), reach(x - 0.72, radius * 1.10 + flare)],
                          width, out + [0.1, 0, 0], thickness=0.05, cup=-0.34, rings=8, green=(0.2, 0.55))
 
     # Tail: overlapping leaves on the outside of the arch, which is the side the camera sees.
     path = curve(TAIL, 101)
     centre = np.array([-0.62, 0, 1.55])
-    for start, end, width in ((66, 99, 0.24), (36, 78, 0.29), (4, 48, 0.33)):
+    for start, end, width, slinger.bone in ((66, 99, 0.24, "tail_3"), (36, 78, 0.29, "tail_2"), (4, 48, 0.33, "tail_1")):
         points, away = [], None
         for lift, k in zip((0.05, 0.20, 0.27, 0.34), np.linspace(start, end, 4).astype(int)):
             away = (path[k] - centre) / np.linalg.norm(path[k] - centre)
@@ -64,22 +87,27 @@ def build():
 
     # The hand: four short leaves that hold the burr from below and behind. The burr stays the biggest
     # and brightest shape, or the tail looks like a second head.
+    slinger.bone = "burr"
     slinger.bulb(BURR, 0.40, sides=12)
     grip, throw = np.array([-0.74, 0, 2.28]), np.array([0.94, 0, 0.34])
+    slinger.bone = "hand"
     lift = np.array([-0.34, 0, 0.94])
     for angle in (1.15, -1.15, 2.35, -2.35):
         d = lift * math.cos(angle) + np.array([0, 1, 0]) * math.sin(angle)
         slinger.leaf([grip + d * 0.10, grip + throw * 0.12 + d * 0.33, grip + throw * 0.34 + d * 0.48, grip + throw * 0.58 + d * 0.60],
                      0.21, d, thickness=0.045, cup=-0.35, rings=8)
+    slinger.bone = "burr"
     for d in ((-0.1, 0, 1), (0.7, 0.45, 0.5), (0.7, -0.45, 0.5), (0, 0.9, 0.4), (0, -0.9, 0.4), (1, 0, -0.1)):
         d = np.array(d, float) / np.linalg.norm(d)
         slinger.horn([BURR + d * 0.34, BURR + d * 0.48, BURR + d * 0.64], [0.12, 0.075, 0.004], rings=3, sides=5, start=TIP)
 
-    for s, path in legs():
+    for (s, path), name in zip(legs(), ("front", "back") * 2):
+        slinger.bone = f"{name}_lower_{'L' if s > 0 else 'R'}"
         _, knee, shin, ankle = [np.array(p) for p in path]
         slinger.leaf([knee + (0.0, -0.06 * s, 0.24), knee + (0.10, 0.17 * s, 0.10), shin + (0.13, 0.16 * s, 0.02), ankle + (0.13, 0.12 * s, 0.05)],
                      0.20, (0.4, s, 0.3), thickness=0.045, cup=-0.42, rings=7)
 
+    slinger.bone = "head"
     # Head: the hood is the lightest leaf, as on the ram and the sickleleaf.
     slinger.leaf([(0.66, 0, 1.18), (0.98, 0, 1.24), (1.32, 0, 1.06), (1.60, 0, 0.66)], 0.27, (0, 0, 1), thickness=0.06, cup=-0.42, rings=8,
                  green=(0, 0.1), tip=0.2)

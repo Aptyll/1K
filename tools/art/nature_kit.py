@@ -94,18 +94,26 @@ def turned(pivot, yaw=0.0, nod=0.0, scale=1.0, shift=(0, 0, 0)):
     return lambda p: pivot + shift + turn @ (np.array(p, float) - pivot)
 
 
+def leg_bones(name, parent, side, path, ball):
+    """Three bones for a leg, from its hip, knee and ankle to the ball of the foot."""
+    side = "_L" if side > 0 else "_R"
+    upper, lower, foot = (f"{name}_{part}{side}" for part in ("upper", "lower", "foot"))
+    return {upper: (parent, path[0], path[1]), lower: (upper, path[1], path[2]), foot: (lower, path[2], ball)}
+
+
 class Mesh:
     """Vertices, faces, and a colour and material for each."""
 
     def __init__(self):
-        self.vertices, self.faces, self.colours, self.materials = [], [], [], []
+        self.vertices, self.faces, self.colours, self.materials, self.bones = [], [], [], [], []
 
-    def add(self, vertices, faces, colours, materials):
+    def add(self, vertices, faces, colours, materials, bone=None):
         start = len(self.vertices)
         self.vertices += [tuple(map(float, v)) for v in vertices]
         self.faces += [tuple(i + start for i in f) for f in faces]
         self.colours += colours
         self.materials += materials
+        self.bones += [bone] * len(vertices)
 
     def to_object(self, name, materials=()):
         data = bpy.data.meshes.new(name)
@@ -116,6 +124,8 @@ class Mesh:
         layer = data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
         layer.data.foreach_set("color", [c for colour in self.colours for c in (*colour, 1.0)])
         obj = bpy.data.objects.new(name, data)
+        for bone in sorted({b for b in self.bones if b}):
+            obj.vertex_groups.new(name=bone).add([i for i, b in enumerate(self.bones) if b == bone], 1.0, "REPLACE")
         bpy.context.scene.collection.objects.link(obj)
         return obj
 
@@ -167,6 +177,10 @@ def limb(points, radii, strands=5, twist=0.6, flat=1.0):
 
 
 class Creature:
+    """One unit. `bones` maps a name to (parent, start, end), parents first. Leaves, horns and eyes
+    follow the bone named in `bone`, and the body follows the bones nearest to it.
+    """
+
     def __init__(self, name):
         self.name = name
         self.skin = Mesh()
@@ -174,6 +188,8 @@ class Creature:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.surface, self.light = self._materials()
         self.move = lambda p: p
+        self.bones = {}
+        self.bone = None
 
     @staticmethod
     def _materials():
@@ -194,7 +210,7 @@ class Creature:
         return surface, light
 
     def _add(self, vertices, faces, colours, materials):
-        self.skin.add([self.move(np.array(v, float)) for v in vertices], faces, colours, materials)
+        self.skin.add([self.move(np.array(v, float)) for v in vertices], faces, colours, materials, self.bone)
 
     def leaf(self, points, width, up, outline=petal, thickness=0.05, cup=-0.3, rings=10,
              green=(0.05, 0.45), tip=0.72, glow=None, glow_side=0):
@@ -288,7 +304,45 @@ class Creature:
             ridge = (vertex.co - centre).dot(vertex.normal) / voxel
             layer.data[i].color = (*(c * min(2.0, max(0.5, 0.55 + 0.9 * ridge)) for c in colour), 1)
         bpy.data.objects.remove(source)
+        self._follow_bones(light)
         self.parts.append(light)
+
+    def _follow_bones(self, obj, most=3):
+        """Weights each body vertex to its nearest bones. Bones that only carry leaves are left out."""
+        names = [n for n in self.bones if n != "root" and not n.startswith(("mane", "blade", "burr"))]
+        if not names:
+            return
+        points = np.array([v.co for v in obj.data.vertices])
+        near = []
+        for name in names:
+            start, end = (np.array(p, float) for p in self.bones[name][1:])
+            along = np.clip((points - start) @ (end - start) / ((end - start) @ (end - start)), 0, 1)
+            near.append(np.linalg.norm(points - start - along[:, None] * (end - start), axis=1))
+        weight = (np.array(near).T + 0.02) ** -4.0
+        weight[weight < np.sort(weight, axis=1)[:, [-most]]] = 0
+        weight /= weight.sum(axis=1)[:, None]
+        weight[weight < 0.04] = 0
+        weight /= weight.sum(axis=1)[:, None]
+        for n, name in enumerate(names):
+            group = obj.vertex_groups.new(name=name)
+            for i in np.nonzero(weight[:, n])[0]:
+                group.add([int(i)], float(weight[i, n]), "REPLACE")
+
+    def _skeleton(self, obj, place):
+        """Adds the armature, with its bones moved the same way as the model."""
+        data = bpy.data.armatures.new(self.name + "-skeleton")
+        rig = bpy.data.objects.new(self.name + "-skeleton", data)
+        bpy.context.scene.collection.objects.link(rig)
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode="EDIT")
+        for name, (parent, start, end) in self.bones.items():
+            bone = data.edit_bones.new(name)
+            bone.head, bone.tail = place(start), place(end)
+            bone.parent = data.edit_bones[parent] if parent else None
+        bpy.ops.object.mode_set(mode="OBJECT")
+        obj.parent = rig
+        obj.modifiers.new("skeleton", "ARMATURE").object = rig
+        return rig
 
     @staticmethod
     def _apply(obj, kind, **settings):
@@ -320,7 +374,9 @@ class Creature:
         obj.data.calc_loop_triangles()
         size = np.ptp(np.array([v.co for v in obj.data.vertices]), axis=0)
         print(f"{self.name}: {len(obj.data.loop_triangles)} triangles, {size[1]:.2f} m long, {size[0]:.2f} m wide, {size[2]:.2f} m tall")
-        self.object = obj
+        self.objects = [obj]
+        if self.bones:
+            self.objects.append(self._skeleton(obj, lambda p: (p[1] * scale, -p[0] * scale, (p[2] - low[2]) * scale)))
         return obj
 
     @staticmethod
@@ -350,5 +406,6 @@ class Creature:
         export(glb)
         if blend:
             collection = bpy.data.collections.new(slot)
-            collection.objects.link(self.object)
+            for obj in self.objects:
+                collection.objects.link(obj)
             bpy.data.libraries.write(blend, {collection}, compress=True)
