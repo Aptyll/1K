@@ -12,7 +12,8 @@ async function start(): Promise<void> {
   const modules = loadModules();
   const visuals = loadVisuals();
   const services = collectServices(modules.values());
-  const renderer = await services.renderer(canvas);
+  const settings = services.settings();
+  const renderer = await services.renderer(canvas, { settings });
   const lighting = services.lighting();
   await renderer.load([...visuals.values()]);
 
@@ -22,7 +23,8 @@ async function start(): Promise<void> {
     return;
   }
 
-  const camera = services.camera(canvas);
+  const controls = services.controls(canvas, { settings });
+  const camera = services.camera(canvas, { controls, settings });
   const layers = new Map<string, HTMLElement>();
   const instances: ModuleInstance[] = [];
   const newMatch = (session: MatchSession) => new MatchRunner(session, services.simulation);
@@ -31,6 +33,8 @@ async function start(): Promise<void> {
   const game: Game = {
     scene: renderer.scene,
     visuals,
+    settings,
+    controls,
     get session() {
       return match.session;
     },
@@ -42,6 +46,10 @@ async function start(): Promise<void> {
       match.session.commands.close();
       match = newMatch(session);
       for (const instance of instances) instance.matchStarted?.();
+    },
+    leaveMatch() {
+      const handled = instances.some((instance) => instance.matchLeft?.());
+      if (!handled) game.startMatch(createLocalSession(Date.now() % 1_000_000));
     },
     overlay(moduleId) {
       let layer = layers.get(moduleId);
@@ -64,14 +72,22 @@ async function start(): Promise<void> {
     const { units, events } = match.advance(dt);
     const frame = { time, dt, match: match.simulation.state, units, events };
     for (const instance of instances) instance.frame?.(frame);
-    renderer.render(camera.update(dt), lighting.update(time));
-  });
+    const view = camera.update(dt);
+    controls.setView(view);
+    renderer.render(view, lighting.update(time));
+  }, () => settings.current.graphics.frameLimit);
 }
 
-function runEveryFrame(draw: (time: number, dt: number) => void): void {
+function runEveryFrame(draw: (time: number, dt: number) => void, frameLimit = () => 0): void {
   const startedAt = performance.now();
   let last = startedAt;
   const tick = (now: number) => {
+    const limit = frameLimit();
+    // Screen refreshes do not land exactly on time, so allow a little early.
+    if (limit && now - last < 1000 / limit - 2) {
+      requestAnimationFrame(tick);
+      return;
+    }
     try {
       // The first callback can carry a timestamp from before `startedAt`.
       draw(Math.max(now - startedAt, 0) / 1000, Math.max(now - last, 0) / 1000);

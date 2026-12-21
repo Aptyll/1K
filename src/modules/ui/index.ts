@@ -1,4 +1,3 @@
-import { BUILD_SLOTS_PER_SIDE } from '@contracts';
 import type { GameModule } from '@contracts';
 
 /** Placeholder: base health, gold, and one button per building. */
@@ -19,15 +18,10 @@ export default {
       bar.replaceChildren(
         ...options.map(({ building, name, cost }) => {
           const button = document.createElement('button');
-          button.textContent = `${name} (${cost})`;
+          const key = game.controls.keysOf(`build:${building}`)[0];
+          button.textContent = `${name} (${cost})${key ? `  B ${game.controls.keyLabel(key)}` : ''}`;
           button.style.cssText = 'pointer-events:auto;padding:10px 18px;font-size:16px';
-          button.onclick = () => {
-            const player = localPlayer();
-            if (!player) return;
-            const taken = new Set(game.simulation.state.buildings.filter((b) => b.side === player.side).map((b) => b.slot));
-            const slot = Array.from({ length: BUILD_SLOTS_PER_SIDE }, (_, i) => i).find((i) => !taken.has(i));
-            if (slot !== undefined) game.send({ type: 'build', playerId: player.id, building, slot });
-          };
+          button.onclick = () => game.controls.place(building);
           return button;
         }),
       );

@@ -1,4 +1,4 @@
-import type { CameraView, DrawItem, LightingState, Renderer, ShapePart, VisualDef } from '@contracts';
+import type { CameraView, DrawItem, LightingState, Renderer, SettingsStore, ShapePart, VisualDef } from '@contracts';
 import { meshFromGlb } from './glb';
 import { itemMatrix, viewProjection } from './matrix';
 import { FLOATS_PER_VERTEX, meshFromParts } from './mesh';
@@ -34,7 +34,7 @@ async function loadMesh(visual: VisualDef): Promise<Mesh> {
 }
 
 /** Placeholder: one forward pass with a sun, sky light and fog. Copies of a visual are drawn together. */
-export async function createRenderer(canvas: HTMLCanvasElement): Promise<Renderer> {
+export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { settings: SettingsStore }): Promise<Renderer> {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This device or browser does not offer WebGPU. Try a current version of Chrome or Edge.');
   const device = await adapter.requestDevice();
@@ -116,8 +116,9 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
 
   function fitToCanvas(): NonNullable<typeof targets> {
     const limit = device.limits.maxTextureDimension2D;
-    const width = Math.min(limit, Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio)));
-    const height = Math.min(limit, Math.max(1, Math.round(canvas.clientHeight * devicePixelRatio)));
+    const density = devicePixelRatio * settings.current.graphics.resolution;
+    const width = Math.min(limit, Math.max(1, Math.round(canvas.clientWidth * density)));
+    const height = Math.min(limit, Math.max(1, Math.round(canvas.clientHeight * density)));
     if (targets?.color.width === width && targets.color.height === height) return targets;
     targets?.color.destroy();
     targets?.depth.destroy();

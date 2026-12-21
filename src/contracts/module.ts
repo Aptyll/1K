@@ -1,5 +1,7 @@
+import type { Controls } from './controls';
 import type { Command, MatchEvent, MatchSession, MatchState, Simulation, UnitState } from './match';
 import type { Scene, ServiceFactories } from './services';
+import type { SettingsStore } from './settings';
 import type { VisualDef } from './visuals';
 
 /** A unit between two ticks, so that movement looks smooth at any frame rate. */
@@ -23,6 +25,8 @@ export interface Frame {
 export interface Game {
   readonly scene: Scene;
   readonly visuals: ReadonlyMap<string, VisualDef>;
+  readonly settings: SettingsStore;
+  readonly controls: Controls;
   /** The current match. Read these when needed, because a new match replaces them. */
   readonly session: MatchSession;
   readonly simulation: Simulation;
@@ -30,6 +34,8 @@ export interface Game {
   send(command: Command): void;
   /** Replaces the current match. */
   startMatch(session: MatchSession): void;
+  /** Takes the local player out of the match, without asking. */
+  leaveMatch(): void;
   /** A full-screen HTML layer of the module's own. */
   overlay(moduleId: string): HTMLElement;
 }
@@ -37,6 +43,11 @@ export interface Game {
 export interface ModuleInstance {
   /** Called when a match replaces the current one. */
   matchStarted?(): void;
+  /**
+   * Called when the player leaves the match. Return true to decide what comes
+   * next, as a lobby does. Otherwise a new local match starts.
+   */
+  matchLeft?(): boolean;
   /** Called once per rendered frame, in no particular order between modules. */
   frame?(frame: Frame): void;
 }

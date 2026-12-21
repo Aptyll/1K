@@ -21,7 +21,15 @@ export interface MatchSetup {
 }
 
 /** Everything a player can do. Plain JSON, because it travels over the network. */
-export type Command = { type: 'build'; playerId: string; building: string; slot: number };
+export type Command =
+  | { type: 'build'; playerId: string; building: string; slot: number }
+  | { type: 'upgrade'; playerId: string; buildingId: number }
+  | { type: 'sell'; playerId: string; buildingId: number }
+  /** An attack without x and z marches on the enemy base. */
+  | { type: 'order'; playerId: string; unitIds: readonly number[]; order: 'move' | 'attack' | 'hold' | 'stop'; x?: number; z?: number }
+  /** Where new units gather. Null sends them to the enemy base. */
+  | { type: 'rally'; playerId: string; buildingIds: readonly number[]; point: { x: number; z: number } | null }
+  | { type: 'surrender'; playerId: string };
 
 export interface PlayerState {
   id: string;
@@ -30,6 +38,7 @@ export interface PlayerState {
 }
 
 export interface UnitState {
+  /** Never shared with another unit or building in the match. */
   id: number;
   /** Id of the unit's stats, and of its visual. */
   type: string;
