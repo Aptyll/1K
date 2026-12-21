@@ -9,7 +9,7 @@ export function createStats(layer: HTMLElement): (dt: number, scriptMs: number, 
   const playableAt = performance.now();
   const text = document.createElement('p');
   text.id = 'stats';
-  text.style.cssText = 'position:absolute;right:12px;top:0;font:13px ui-monospace,monospace;text-shadow:0 1px 2px #000';
+  text.style.cssText = 'position:absolute;right:12px;bottom:0;font:13px ui-monospace,monospace;text-shadow:0 1px 2px #000';
   layer.append(text);
   let frames = 0;
   let seconds = 0;

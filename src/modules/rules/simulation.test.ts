@@ -33,6 +33,12 @@ test('an undefended base falls and the match ends', () => {
   expect(events.filter((event) => event.type === 'match-won')).toHaveLength(1);
 });
 
+test('surrendering gives the match to the other side', () => {
+  const { simulation, events } = play(5, { 2: [{ type: 'surrender', playerId: 'a' }], 3: [{ type: 'surrender', playerId: 'b' }] });
+  expect(simulation.state.winner).toBe('nature');
+  expect(events).toEqual([{ type: 'match-won', side: 'nature' }]);
+});
+
 test('commands that are not allowed change nothing', () => {
   const { simulation } = play(1, {
     0: [build(99), build(0.5), build(0, 'nature-grove'), build(0, 'missing'), { ...build(0), playerId: 'nobody' }],

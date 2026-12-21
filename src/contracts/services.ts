@@ -1,4 +1,6 @@
+import type { Controls } from './controls';
 import type { MatchSetup, Simulation } from './match';
+import type { SettingsStore } from './settings';
 import type { DrawItem, VisualDef } from './visuals';
 import type { Vec3 } from './world';
 
@@ -69,8 +71,10 @@ export interface Renderer {
 
 /** Jobs that exactly one module does. */
 export interface ServiceFactories {
-  renderer(canvas: HTMLCanvasElement): Promise<Renderer>;
-  camera(canvas: HTMLCanvasElement): CameraRig;
+  settings(): SettingsStore;
+  controls(canvas: HTMLCanvasElement, needs: { settings: SettingsStore }): Controls;
+  renderer(canvas: HTMLCanvasElement, needs: { settings: SettingsStore }): Promise<Renderer>;
+  camera(canvas: HTMLCanvasElement, needs: { controls: Controls; settings: SettingsStore }): CameraRig;
   lighting(): LightingRig;
   simulation(setup: MatchSetup): Simulation;
 }
