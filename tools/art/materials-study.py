@@ -191,7 +191,7 @@ def grown_leaf(base, direction, length, width, material, droop=0.35, roll=0.0):
 
 
 def nature_side():
-    bark, leaf, tip, blossom = look("bark"), look("leaf", "#FFFFFF", painted=True), look("leaf", "#CBE06A"), look("blossom-glow")
+    bark, leaf, tip, blossom = look("creature-bark"), look("leaf", "#FFFFFF", painted=True), look("leaf", "#CBE06A"), look("blossom-glow")
     root = Vector((2.2, 0.1, 0))
     path = [(0, 0, -0.1), (-0.06, 0, 0.25), (0.06, 0.02, 0.65), (0.30, 0.03, 1.05), (0.46, 0, 1.45), (0.36, -0.02, 1.85), (0.05, -0.04, 2.15), (-0.32, -0.06, 2.28), (-0.62, -0.10, 2.20)]
     path = smooth_path([root + Vector(p) for p in path], 4)
