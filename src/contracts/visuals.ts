@@ -28,6 +28,8 @@ export type VisualDef = {
    * seconds, because players wait for it. Everything else loads while they play.
    */
   early?: true;
+  /** A test piece that no match uses. Only `?view=gallery` loads it. */
+  galleryOnly?: true;
 } & (
   | { parts: readonly ShapePart[] }
   /** URL of a .glb: `import model from './<id>.glb?url'`. */

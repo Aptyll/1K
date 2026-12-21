@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { LAND, isHarvesterPlot, plotPosition } from '@contracts';
+import { FIELD, LAND, isHarvesterPlot, plotPosition } from '@contracts';
 import type { Command, MatchEvent, MatchSetup, Simulation } from '@contracts';
 import { duel } from './duel';
 import { createSimulation } from './simulation';
@@ -93,6 +93,23 @@ test('a breaking shield clears its half of the land', () => {
   expect(broken).toMatchObject({ side: 'robots', shieldsLeft: 2, gold: state.players[0]!.gold - goldBefore });
   expect(state.land.border).toBe(LAND.strips / 2);
   expect(state.buildings.map(({ plot }) => plot)).toEqual([24]);
+});
+
+test('units that reached the lane stay on it, unless their target is beside it', () => {
+  const simulation = createSimulation({ seed: 3, players: quiet.players.map((player) => ({ ...player, control: 'bot' as const })) });
+  const entered = new Set<number>();
+  let samples = 0;
+  let outside = 0;
+  for (let i = 0; i < 20 * 180; i++) {
+    simulation.step([]);
+    for (const { id, z } of simulation.state.units) {
+      if (Math.abs(z) < 4) entered.add(id);
+      else if (entered.has(id) && Math.abs(z) > FIELD.laneHalfWidth) outside++;
+      samples++;
+    }
+  }
+  expect(samples).toBeGreaterThan(10000);
+  expect(outside / samples).toBeLessThan(0.03);
 });
 
 test('an upgrade sends one more set of units', () => {
