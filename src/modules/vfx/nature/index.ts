@@ -1,16 +1,13 @@
-import { headingOf } from '@contracts';
-import type { Role, UnitState, Vec3 } from '@contracts';
-import { BUILDING } from '../heights';
+import { headingOf, plotPosition, sideSign } from '@contracts';
+import type { BuildingState, Role, UnitState, Vec3 } from '@contracts';
 import { mix } from '../motion';
 import type { EffectPlayer, Paint } from '../player';
 import type { Attack, Core, SideEffects, TowerShot } from '../side';
-import { blast, bud, burst, dart, fall, flightTime, heal, lob, nick, shieldHit, sweep } from './effects';
+import { blast, bud, burst, dart, fall, flightTime, heal, lob, nick, shieldHit, sweep, wilt } from './effects';
 
 /** Beyond this much crowding, landing marks are left out: a floor full of rings says nothing. */
 const ROOM_FOR_MARKS = 0.8;
 
-/** Metres from the middle of a building to its walls, so that a pod bursts where it can be seen. */
-const WALL = 2;
 /** Metres. The whip reaches its target, but never looks longer than the giant can reach. */
 const SWEEP_REACH = { least: 2.8, most: 4.2 };
 const SWEEP_HEIGHT = 1.1;
@@ -35,7 +32,7 @@ const onCore = ({ x, z }: Pick<Core, 'x' | 'z'>, [right, up, front]: Vec3): Vec3
 
 function strike(player: EffectPlayer, { from, to }: Attack, range: number): void {
   // On the near face of the target and towards the camera, where it can be seen.
-  const contact = Math.max(0, range - (to[1] === BUILDING ? WALL : 0.5)) / range;
+  const contact = Math.max(0, range - 0.5) / range;
   const at: Vec3 = [mix(from[0], to[0], contact), to[1], mix(from[2], to[2], contact) + 0.35];
   player.play(nick(at, 1, seedFrom(player)));
 }
@@ -57,8 +54,7 @@ function throwPod(player: EffectPlayer, from: Vec3, to: Vec3, size: number, radi
 
 function shoot(player: EffectPlayer, { from, to, splash }: Attack, range: number): void {
   const [dx, dz] = [(to[0] - from[0]) / range, (to[2] - from[2]) / range];
-  const short = to[1] === BUILDING ? Math.min(WALL, range / 2) : 0;
-  throwPod(player, [from[0] + dx * 0.5, from[1] * 1.1, from[2] + dz * 0.5], [to[0] - dx * short, 0, to[2] - dz * short], 1.25, splash || 1.7);
+  throwPod(player, [from[0] + dx * 0.5, from[1] * 1.1, from[2] + dz * 0.5], to, 1.25, splash || 1.7);
 }
 
 /** Groves shoot a thorn at one enemy. The core throws a pod, because its shot hurts everyone near. */
@@ -81,6 +77,13 @@ function mend(player: EffectPlayer, unit: Readonly<UnitState>): void {
   player.play(heal(spot, sizeOf(unit), seedFrom(player), player.detail()));
 }
 
+function collapse(player: EffectPlayer, { type, side, plot, level }: Readonly<BuildingState>): void {
+  const { x, z } = plotPosition(plot);
+  // The bases module draws buildings this way.
+  const body = { visual: type, heading: headingOf(-sideSign(side), 0), scale: 0.8 + level * 0.1 };
+  player.play(wilt(body, [x, 0, z], seedFrom(player), player.detail()), { priority: 'event' });
+}
+
 export default {
   attacked(player, attack) {
     const range = Math.max(0.1, Math.hypot(attack.to[0] - attack.from[0], attack.to[2] - attack.from[2]));
@@ -95,6 +98,7 @@ export default {
   died(player, unit) {
     player.play(fall([unit.x, 0, unit.z], sizeOf(unit), seedFrom(player), player.detail()), { priority: 'event' });
   },
+  buildingLost: collapse,
   healed: mend,
   coreHit(player, core, shields) {
     player.play(shieldHit(onCore(core, SHIELDS[Math.max(0, shields - 1)]!)));

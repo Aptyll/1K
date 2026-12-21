@@ -72,10 +72,11 @@ test('attackers stand until the wave reaches them, and the nearest fall first', 
   const { scene, solids } = createFakeScene();
   const player = createPlayer(scene);
   const blasts = new Map([['robots', 35]] as const);
+  // A tinted one is already collapsing.
   const standing = () => {
     solids.length = 0;
     player.frame(0.05, []);
-    return ['near', 'far', 'safe', 'grove'].filter((type) => solids.some(({ visual }) => visual === type));
+    return ['near', 'far', 'safe', 'grove'].filter((type) => solids.some(({ visual, tint }) => visual === type && !tint));
   };
   const grove = { type: 'grove', side: 'nature', plot: 3, level: 1 } as BuildingState;
   expect(fallInWave(player, { type: 'unit-died', unit: { ...unit, type: 'near', side: 'nature', x: -48 } }, blasts)).toBe(true);

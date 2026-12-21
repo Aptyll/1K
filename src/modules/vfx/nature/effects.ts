@@ -1,4 +1,4 @@
-import type { Vec3 } from '@contracts';
+import type { DrawItem, Vec3 } from '@contracts';
 import type { Effect, Paint } from '../player';
 import { clamp01, easeIn, easeOut, mix, snapIn, span } from '../motion';
 import { BLAST, LONGEST_FLIGHT, waveReach } from '../side';
@@ -14,6 +14,7 @@ import { BLUSH, LIME, PINK, SHADE, TAU, easeInOut, lifeSize, pick, pickBetween }
  *   heal                  upright yellow-green seedlings: something got better
  *   bud                   a green bud opens: something arrived
  *   fall                  wilted leaves and one pale flower: something is gone
+ *   wilt                  the same for a building, which sags and browns first
  *   shieldHit             pink petals close over a core's shield
  *
  * Pink glow is kept for harm. Pieces stay low or at the edge of a unit, so the
@@ -409,6 +410,38 @@ export function fall(at: Vec3, size: number, seed: number, detail: number): Effe
           roll: Math.sin(age * 5) * 0.08,
           scale: grown * size * 1.1,
         });
+      }
+    },
+  };
+}
+
+/** A grove browns, sags to one side and sinks, and its leaves come off in a ring. `body` is how it stood. */
+export function wilt(body: Omit<DrawItem, 'position'>, at: Vec3, seed: number, detail: number): Effect {
+  const lean = pick(seed, 0) < 0.5 ? -1 : 1;
+  const spin = pick(seed, 1) * TAU;
+  const life = 1.2;
+  return {
+    life,
+    draw(age, paint) {
+      const brown = easeOut(span(age, 0, 0.25));
+      const sunk = easeIn(span(age, 0.1, 0.65));
+      paint.sprite({ shape: 'glow', position: [at[0], 0.04, at[2]], size: [6.5, 6.5], facing: 'ground', color: SHADE, opacity: 0.7 * span(age, 0, 0.2) * (1 - easeInOut(span(age, 0.6, life))), glow: 0 });
+      if (sunk < 1) {
+        paint.solid({
+          ...body,
+          position: [at[0], -0.8 * sunk, at[2]],
+          roll: lean * 0.5 * sunk,
+          scale: (body.scale ?? 1) * mix(1, 0.35, sunk) * (1 - span(sunk, 0.8, 1)),
+          tint: [mix(1, 0.6, brown), mix(1, 0.35, brown), mix(1, 0.4, brown)],
+        });
+      }
+      const leaves = some(18, detail);
+      for (let i = 0; i < leaves; i++) {
+        const angle = spin + ((i + pickBetween(seed, i + 10, -0.3, 0.3)) / leaves) * TAU;
+        const speed = pickBetween(seed, i + 40, 4, 8);
+        const from: Vec3 = [at[0] + Math.sin(angle) * 1.5, pickBetween(seed, i + 70, 0.8, 3), at[2] + Math.cos(angle) * 1.5];
+        fling(paint, 'fx-nature-husk', from, age - 0.1 - pick(seed, i + 100) * 0.15, 0.95, pickBetween(seed, i + 130, 1.6, 2.4),
+          [Math.sin(angle) * speed, pickBetween(seed, i + 160, 3, 7), Math.cos(angle) * speed], 9, seed + i * 23);
       }
     },
   };
