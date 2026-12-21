@@ -1,0 +1,112 @@
+# Working on 1K
+
+About 30 threads work here at once. These rules let their work merge without conflicts.
+
+## The rules
+
+1. **One branch and one pull request per thread.** Start from the latest `main` and keep the pull
+   request small. Merge `main` into your branch before asking for a merge.
+2. **Stay in your own folder**, `src/modules/<id>/`. Its README names the owner. If you need
+   something from another module, ask its owner.
+3. **Import only from your own folder and `@contracts`.** Never import another module.
+4. **Run `npm run check` before you push.** The same check runs on every pull request, and a pull
+   request that fails it does not merge.
+5. **Original names and content only.** Nothing copied from another game.
+
+`npm run check` enforces rule 3, the owner lines, names, file sizes and texture sizes.
+
+## Adding things
+
+Nothing below needs a shared list. The app finds each file by its place in the folder tree.
+
+**A model** goes in `content/<id>/visual.ts` in your module. Its id is the folder name.
+
+```ts
+import type { VisualDef } from '@contracts';
+import model from './robot-scout.glb?url';
+
+export default { id: 'robot-scout', kind: 'unit', model } satisfies VisualDef;
+```
+
+It then shows in `?view=gallery&only=robot-scout`. Before you have a model, give `parts` (coloured
+boxes, spheres, cylinders and cones) in place of `model`. If several threads share a module, each
+one owns the content folders it creates.
+
+**A unit or building in a match** also needs rules with the same id, which the owner of
+`src/modules/rules/` adds. Until then it only shows in the gallery.
+
+**Behaviour** goes in `src/modules/<id>/index.ts`:
+
+```ts
+import type { GameModule } from '@contracts';
+
+export default {
+  id: 'weather',
+  start: ({ scene }) => ({
+    frame({ time, match, units, events }) {
+      scene.draw({ visual: 'weather-cloud', position: [Math.sin(time) * 20, 15, 0] });
+    },
+  }),
+} satisfies GameModule;
+```
+
+Put HTML in `game.overlay('<your id>')`. A new module is a new folder with a README and an owner line.
+
+## Changing a shared interface
+
+`src/contracts/`, `src/app/`, `tools/check-modules.mjs`, `package.json` and the settings files in the
+root belong to the tech lead, the thread "Set up modular 1K game repo".
+
+- Need an addition? Make it in your own pull request if it is small and optional, and name it at the
+  top of the description.
+- Need to change or remove something others use? Message the tech lead first. It lands as a separate
+  pull request that updates every module it breaks, and the threads affected are told.
+- The same goes for a new npm package, because everyone shares the lock file.
+
+If `package-lock.json` conflicts, take the version from `main` and run `npm install`.
+
+## World conventions
+
+The exact values are in [`src/contracts/world.ts`](src/contracts/world.ts).
+
+| | |
+| --- | --- |
+| Scale | 1 unit is 1 metre. A basic unit is about 1.5 to 2 m tall, a large one about 4 m, and a building fits in 5 x 5 m. |
+| Axes | +X is right, +Y is up, +Z is towards the camera. The ground is at Y = 0. |
+| Sides | Robots start on the left (-X), nature on the right (+X). |
+| Facing | Models face +Z. In Blender that is -Y, the front view. The game turns them. |
+| Origin | On the ground, in the middle of the feet. |
+| Colours | `#rrggbb` in visuals. Lighting uses linear numbers. |
+| Names | Lower case with hyphens. Ids start with `robot-`, `nature-`, `field-`, `fx-` or the module's id. |
+
+## Models and textures
+
+- **Format:** `.glb`, with normals, and without Draco compression.
+- **Export:** `blender -b model.blend -P tools/art/export_glb.py -- src/modules/<module>/content/<id>/<id>.glb`.
+  A Python script that builds a model can import `export` from that file.
+- **Triangles:** aim for under 5,000 for a unit and 15,000 for a building. A match may show 300 units.
+  These are starting guesses, not measurements.
+- **Textures:** square powers of two, 1024 for a unit and at most 2048, packed inside the `.glb`.
+- **Clips:** `idle`, `move`, `attack`, `death`, `spawn`. Looping clips start and end on the same pose.
+
+**The renderer does not show textures, skeletons or clips yet.** It draws each material's base colour and
+emission in the rest pose. Export them anyway, because the rendering module will pick them up.
+
+## Large files
+
+- **In git:** the exported `.glb`, up to 5 MB, and any script that builds it.
+- **Not in git:** `.blend`, `.psd`, `.exr`, video, concept art and renders. Keep them in the project's shared
+  files under `/mnt/project-files/art-source/<module>/<id>/`, and link images in the pull request.
+- A model that is built by a script needs no `.blend`. Commit the script to `tools/art/<id>.py`.
+- Git keeps every version of a binary for ever, so commit a model when it is ready, not at each try.
+
+The repository is public. Never commit a key, a password or private information.
+
+## Seeing your work
+
+    npm run dev
+    npm run screenshot -- screenshots/scout.png "view=gallery&only=robot-scout"
+    npm run screenshot -- screenshots/match.png "seed=5" 20
+
+The last number is how many seconds to wait. The screenshot tool works in cloud sessions with no graphics
+card, and fails if the page logs an error. Gallery options: `only`, `heading` (degrees), `distance` (metres).

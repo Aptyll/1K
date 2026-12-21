@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>1K</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #11151c; color: #f2f4f7; font: 14px system-ui, sans-serif; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      /* Each module gets its own full-screen layer. Children opt in to mouse input. */
+      #overlays > * { position: fixed; inset: 0; pointer-events: none; }
+      #fatal { position: fixed; inset: 0; display: grid; place-content: center; padding: 2rem; white-space: pre-wrap; background: #11151c; }
+      #fatal:empty { display: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" tabindex="0"></canvas>
+    <div id="overlays"></div>
+    <div id="fatal" role="alert"></div>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>
