@@ -130,7 +130,7 @@ export class Combat {
       }
       if (unit.order === 'march') return solid;
     }
-    if (unit.order === 'march') return unit.goal ?? { x: unit.x + forwardOf(unit.side) * 8, z: f.laneZ };
+    if (unit.order === 'march') return unit.goal ?? { x: unit.x + forwardOf(unit.side) * 4, z: f.laneZ };
     return post && distance(unit, post) > 1.5 ? post : null;
   }
 

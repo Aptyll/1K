@@ -22,7 +22,7 @@ The design is one page: https://claude.ai/artifact/EmhH6F7FBpnfLPVyEJJTos
     node tools/balance.mjs speed          # time per tick
 
 `matches` takes a row filter and overrides, so a number can be tried without editing it:
-`node tools/balance.mjs matches 12 "hard v hard" '{"beatSeconds":10}'`
+`node tools/balance.mjs matches 12 "expert v expert" '{"beatSeconds":10}'`
 
 Computer matches measure fairness, length and lead changes. They do not measure fun.
 

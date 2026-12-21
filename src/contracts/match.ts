@@ -8,7 +8,7 @@ import type { Side } from './world';
  */
 export const TICKS_PER_SECOND = 20;
 
-export type Difficulty = 'easy' | 'normal' | 'hard';
+export type Difficulty = 'easy' | 'normal' | 'hard' | 'expert';
 
 export interface PlayerSetup {
   id: string;

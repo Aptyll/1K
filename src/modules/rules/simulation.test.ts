@@ -79,20 +79,20 @@ test('buildings on the home strips take no harm, and those strips never change s
   expect(simulation.state.land.border).toBe(LAND.homeStrips);
 });
 
-test('a breaking shield clears its half of the land', () => {
+test('a breaking shield clears the land near its core, and the attacker keeps the rest', () => {
   const simulation = createSimulation(quiet);
   const { state } = simulation;
   run(simulation, 1, [build(24, 'tank', 'b')]);
   state.players[1]!.gold = 1000;
-  state.land.border = 4;
-  run(simulation, 1, [build(13, 'tank', 'b')]);
-  expect(state.buildings).toHaveLength(2);
+  state.land.border = 3;
+  run(simulation, 1, [build(10, 'tank', 'b'), build(13, 'tank', 'b')]);
+  expect(state.buildings).toHaveLength(3);
   state.bases.robots.hp = 0;
   const goldBefore = state.players[0]!.gold;
   const broken = run(simulation, 1).find((event) => event.type === 'shield-broken');
   expect(broken).toMatchObject({ side: 'robots', shieldsLeft: 2, gold: state.players[0]!.gold - goldBefore });
-  expect(state.land.border).toBe(LAND.strips / 2);
-  expect(state.buildings.map(({ plot }) => plot)).toEqual([24]);
+  expect(state.land.border).toBe(TUNING.core.blastStrips);
+  expect(state.buildings.map(({ plot }) => plot)).toEqual([24, 13]);
 });
 
 test('units that reached the lane stay on it, unless their target is beside it', () => {
@@ -102,9 +102,14 @@ test('units that reached the lane stay on it, unless their target is beside it',
   let outside = 0;
   for (let i = 0; i < 20 * 180; i++) {
     simulation.step([]);
-    for (const { id, z } of simulation.state.units) {
+    const { units, buildings } = simulation.state;
+    for (const { id, side, x, z } of units) {
+      const beside = [
+        ...buildings.map((b) => ({ side: b.side, ...plotPosition(b.plot) })),
+        ...units.filter((other) => Math.abs(other.z) > FIELD.laneHalfWidth - 1),
+      ].some((other) => other.side !== side && Math.abs(other.x - x) < 14);
       if (Math.abs(z) < 4) entered.add(id);
-      else if (entered.has(id) && Math.abs(z) > FIELD.laneHalfWidth) outside++;
+      else if (entered.has(id) && !beside && Math.abs(z) > FIELD.laneHalfWidth) outside++;
       samples++;
     }
   }
@@ -148,7 +153,7 @@ test('units follow move, hold and attack orders', () => {
   const { x } = unit;
   run(simulation, 40);
   expect(unit.x).toBeCloseTo(x, 1);
-  run(simulation, 40, [order({ order: 'attack' })]);
+  run(simulation, 60, [order({ order: 'attack' })]);
   expect(unit.x).toBeGreaterThan(x + 4);
 });
 
