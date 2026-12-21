@@ -11,7 +11,7 @@ function createFakeSimulation(): Simulation {
     state,
     buildOptions: [],
     checksum: () => 0,
-    previewBuild: () => ({ problem: null, fits: true, linksTo: [], strength: 1, pay: 0 }),
+    previewBuild: () => ({ problem: null, fits: true, linksTo: [], shielded: false, strength: 1, pay: 0 }),
     step() {
       state.tick++;
       state.units[0]!.x += 1;
