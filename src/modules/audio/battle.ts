@@ -72,6 +72,12 @@ export function cuesFor(event: MatchEvent, own: Side): Cue[] {
   }
 }
 
+/** A warning for an attack that the player may not see. The core has its own alarm. */
+export function warningAt(at: { x: number; z: number }, own: Side): Cue | null {
+  const core = corePosition(own);
+  return at.x === core.x && at.z === core.z ? null : { sound: 'attack-alert', side: own, at };
+}
+
 const corePosition = (side: Side) => ({ x: sideSign(side) * FIELD.baseX, z: 0 });
 
 /** Fights off the screen stay audible, but far away. */

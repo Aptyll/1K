@@ -6,7 +6,6 @@ import { VERTEX_LAYOUT } from './mesh';
 import shadowSource from './receive-shadow.wgsl?raw';
 import { Poser } from './skeleton/poser';
 import skinSource from './skeleton/skin.wgsl?raw';
-import standardLook from './standard-look.wgsl?raw';
 import surfaceSource from './surface.wgsl?raw';
 
 /** Ask for this when creating the device, where it is offered. It halves the memory traffic of the picture. */
@@ -28,19 +27,21 @@ const MAP_SWITCHES: Record<TextureSlot, string> = {
   occlusion: 'OCCLUSION_MAP',
 };
 
-/** Makes the pipeline for a material on a still or a skinned model. Materials with the same kinds of maps and blending share one. */
+/** Makes the pipeline for a material on a still or a skinned model. Materials with the same look, kinds of maps and blending share one. */
 export function createSurfacePipelines(
   device: GPUDevice,
   layouts: GPUBindGroupLayout[],
+  /** Defines `shadeMaterial`. See MaterialLibrary. */
+  looks: string,
 ): (material: Material, skinned: boolean) => Promise<GPURenderPipeline> {
-  const module = device.createShaderModule({ code: [frameSource, shadowSource, lightingSource, standardLook, surfaceSource, skinSource].join('\n') });
+  const module = device.createShaderModule({ code: [frameSource, shadowSource, lightingSource, looks, surfaceSource, skinSource].join('\n') });
   const layout = device.createPipelineLayout({ bindGroupLayouts: layouts });
   const format = pictureFormat(device);
   const pipelines = new Map<string, Promise<GPURenderPipeline>>();
 
-  return ({ blending, doubleSided, textures }, skinned) => {
+  return ({ look, blending, doubleSided, textures }, skinned) => {
     const maps = TEXTURE_SLOTS.filter((slot) => textures[slot]);
-    const label = [blending, ...(doubleSided ? ['double-sided'] : []), ...(skinned ? ['skinned'] : []), ...maps].join(' ');
+    const label = [`look ${look}`, blending, ...(doubleSided ? ['double-sided'] : []), ...(skinned ? ['skinned'] : []), ...maps].join(' ');
     let pipeline = pipelines.get(label);
     if (!pipeline) {
       pipeline = device.createRenderPipelineAsync({
@@ -52,7 +53,7 @@ export function createSurfacePipelines(
         fragment: {
           module,
           entryPoint: ENTRY_POINTS[blending],
-          constants: { PACKED: Number(format === 'rg11b10ufloat'), ...Object.fromEntries(maps.map((slot) => [MAP_SWITCHES[slot], 1])) },
+          constants: { LOOK: look, PACKED: Number(format === 'rg11b10ufloat'), ...Object.fromEntries(maps.map((slot) => [MAP_SWITCHES[slot], 1])) },
           targets: [{ format, ...(blending === 'blended' && { blend: { color: PREMULTIPLIED, alpha: PREMULTIPLIED } }) }],
         },
         primitive: { topology: 'triangle-list', cullMode: doubleSided ? 'none' : 'back' },

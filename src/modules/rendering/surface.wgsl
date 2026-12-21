@@ -67,6 +67,8 @@ override SURFACE_MAP = false;
 override NORMAL_MAP = false;
 override EMISSION_MAP = false;
 override OCCLUSION_MAP = false;
+// The look, which shadeMaterial switches on. Each look gets its own pipeline, so it costs only itself.
+override LOOK = 0u;
 // The picture stores few digits for each colour, so noise hides the steps between them.
 override PACKED = false;
 
@@ -115,7 +117,6 @@ fn shade(in: Varyings, front: bool, read: Surface) -> vec4f {
   let sharpness = clamp(roughness, 0.05, 1.0) * clamp(roughness, 0.05, 1.0);
 
   var point: MaterialPoint;
-  point.material = material.look;
   point.world = in.world;
   point.local = in.local;
   point.normal = normal;

@@ -10,6 +10,11 @@ export class Crossfades {
     this.#units.clear();
   }
 
+  /** The clip and moment a unit was last drawn in. */
+  last(id: number): ClipMoment | undefined {
+    return this.#units.get(id)?.now;
+  }
+
   /** Forgets units that are gone. */
   keep(ids: ReadonlySet<number>): void {
     for (const id of this.#units.keys()) if (!ids.has(id)) this.#units.delete(id);

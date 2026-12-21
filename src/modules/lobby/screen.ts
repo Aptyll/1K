@@ -1,7 +1,7 @@
 import { lobbyRules as rules } from '@contracts';
-import type { Side } from '@contracts';
-import type { DemoPlatform } from './demo-platform';
-import type { Person } from './platform';
+import type { Difficulty, Side } from '@contracts';
+import type { Person, Platform, PlatformListener } from './platform';
+import { rememberDifficulty } from './profile';
 import markup from './screen.html?raw';
 import './screen.css';
 
@@ -36,13 +36,20 @@ function activity(p: Person): string {
 
 export interface LobbyScreen {
   setOpen(open: boolean): void;
+  /** Offers the lobby during a match, to somebody who has not seen the Escape menu yet. */
+  showLobbyButton(show: boolean): void;
+  showSettingsButton(show: boolean): void;
+  /** After the first win: computer players left on easy move up to normal. */
+  stepUp(): void;
+  /** Closes what Escape should close first. False if there was nothing. */
+  cancel(): boolean;
 }
 
 /** Rebuilds everything on screen from the platform whenever something changes. */
 export function createScreen(
   layer: HTMLElement,
-  platform: DemoPlatform,
-  on: { matchStarting: Parameters<DemoPlatform['listen']>[0]['matchStarting']; back(): void },
+  platform: Platform,
+  on: { matchStarting: PlatformListener['matchStarting']; back(): void; settings(): void },
 ): LobbyScreen {
   layer.innerHTML = markup;
   const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
@@ -55,12 +62,16 @@ export function createScreen(
   /** The seat the next invite is for, or -1 for any. */
   let inviteSeat = -1;
   let quitTimer = 0;
+  const drawn = new WeakMap<HTMLElement, string>();
 
   const isHost = () => platform.lobby.hostId === platform.me.id;
   const amReady = () => rules.players(platform.lobby).some((p) => p.id === platform.me.id && p.ready);
 
   /** Replaces a block of buttons without losing keyboard focus. */
   function fill(element: HTMLElement, html: string): void {
+    // Leaving it alone also keeps an open choice open while somebody else does something.
+    if (drawn.get(element) === html) return;
+    drawn.set(element, html);
     const active = document.activeElement;
     const key = active instanceof HTMLElement && element.contains(active) ? active.dataset.do : undefined;
     element.innerHTML = html;
@@ -115,12 +126,20 @@ export function createScreen(
     fill($('list'), html || `<p class="empty">No friend matches "${esc(search.value.trim())}".</p>`);
   }
 
+  /** How well the computer plays a seat, for the host to change. */
+  function difficultyChoice(seat: rules.Seat, i: number): string {
+    if (!isHost()) return rules.DIFFICULTIES[seat.difficulty];
+    const options = Object.entries(rules.DIFFICULTIES).map(([id, label]) =>
+      `<option value="${id}" ${id === seat.difficulty ? 'selected' : ''}>${label}</option>`);
+    return `<select data-do="difficulty:${i}" aria-label="How hard the computer plays on the ${SIDE_NAME[seat.side]} side">${options.join('')}</select>`;
+  }
+
   function seatCard(seat: rules.Seat, i: number): string {
     const { lobby, me } = platform;
     const side = SIDE_NAME[seat.side];
-    if (seat.computer) return '<div class="seat"><strong>Computer</strong><span>Your opponent</span></div>';
+    if (seat.computer) return `<div class="seat"><strong>Computer</strong><span class="computer">Your opponent ${difficultyChoice(seat, i)}</span></div>`;
     if (!seat.player) {
-      return `<div class="seat"><strong>Open seat</strong><span>Or a computer player</span><div class="pair">${button(`seat:${i}`, 'Invite', `aria-label="Invite a friend to the ${side} side"`)}${button(`move:${i}`, 'Sit here')}</div></div>`;
+      return `<div class="seat"><strong>Open seat</strong><span class="computer">Or computer ${difficultyChoice(seat, i)}</span><div class="pair">${button(`seat:${i}`, 'Invite', `aria-label="Invite a friend to the ${side} side"`)}${button(`move:${i}`, 'Sit here')}</div></div>`;
     }
     const { id, name, ready } = seat.player;
     const status = id === lobby.hostId ? '<span>Host</span>' : ready ? '<span class="yes">Ready</span>' : '<span>Not ready yet</span>';
@@ -143,11 +162,17 @@ export function createScreen(
     fill($('seats'), (['robots', 'nature'] as const).map((side) =>
       `<div class="team ${side}"><h2>${SIDE_NAME[side]}</h2>${lobby.seats.map((s, i) => (s.side === side ? seatCard(s, i) : '')).join('')}</div>`).join(''));
 
-    $('code').textContent = `${lobby.code.slice(0, 3)} ${lobby.code.slice(3)}`;
+    const online = platform.connection === 'online';
+    $('code').textContent = online ? `${lobby.code.slice(0, 3)} ${lobby.code.slice(3)}` : '--- ---';
+    $('copy').hidden = !online;
     const access = $<HTMLSelectElement>('access');
     access.value = lobby.access;
     access.disabled = !isHost();
-    $('access-note').textContent = rules.ACCESS[lobby.access].note;
+    // Until there are friends or a list of open lobbies, the link is the only way in.
+    access.hidden = !platform.hasFriends;
+    $('access-note').textContent = online ? (platform.hasFriends ? rules.ACCESS[lobby.access].note : 'Anyone with the link or code can join.')
+      : platform.connection === 'connecting' ? 'Connecting...'
+      : 'No connection. You can still play against the computer.';
 
     const waiting = rules.waitingOn(lobby).map((p) => p.name);
     if (isHost()) {
@@ -233,6 +258,10 @@ export function createScreen(
       drawPeople();
     },
     seat: (i) => {
+      if (!platform.hasFriends) {
+        void copy(rules.inviteLink(location.href, platform.lobby.code), $('copy'));
+        return toast('Send the invite link to a friend. It is on your clipboard.');
+      }
       inviteSeat = Number(i);
       tab = 'friends';
       search.value = '';
@@ -242,6 +271,7 @@ export function createScreen(
     },
     back: () => on.back(),
     // Asks once more, because leaving ends the match.
+    settings: () => on.settings(),
     quit: () => {
       if (quitTimer) return on.back();
       $('quit').textContent = 'Leave this match?';
@@ -253,6 +283,13 @@ export function createScreen(
     const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-do]') : null;
     const [name = '', value = ''] = target?.dataset.do?.split(':') ?? [];
     actions[name]?.(value);
+  });
+  layer.addEventListener('change', (event) => {
+    const { target } = event;
+    if (!(target instanceof HTMLSelectElement) || !target.dataset.do?.startsWith('difficulty:')) return;
+    const difficulty = target.value as Difficulty;
+    rememberDifficulty(difficulty);
+    platform.setDifficulty(Number(target.dataset.do.split(':')[1]), difficulty);
   });
   // Typing in the lobby must not reach the game's own keys, which listen on the window.
   layer.addEventListener('keydown', (event) => {
@@ -304,7 +341,9 @@ export function createScreen(
   };
   name.value = platform.me.name;
   $('add').onclick = () => $<HTMLDialogElement>('add-box').showModal();
-  $('demo-invite').onclick = () => platform.sendMeAnInvite();
+  $('demo').hidden = !platform.sendMeAnInvite;
+  $('demo-invite').onclick = () => platform.sendMeAnInvite?.();
+  $('people').hidden = !platform.hasFriends;
 
   platform.listen({
     changed: draw,
@@ -315,6 +354,7 @@ export function createScreen(
         ['Not now'],
       ]),
     matchStarting: on.matchStarting,
+    matchLost: on.back,
   });
   draw();
   const link = rules.readCode(location.search);
@@ -326,6 +366,26 @@ export function createScreen(
   }
 
   return {
+    showLobbyButton(show) {
+      $('quit').hidden = !show;
+    },
+    showSettingsButton(show) {
+      $('settings').hidden = !show;
+    },
+    stepUp() {
+      if (!isHost()) return;
+      platform.lobby.seats.forEach(({ difficulty }, i) => {
+        if (difficulty === 'easy') platform.setDifficulty(i, 'normal');
+      });
+    },
+    cancel() {
+      const dialog = layer.querySelector<HTMLDialogElement>('dialog[open]');
+      if (!dialog && inviteSeat < 0) return false;
+      dialog?.close();
+      inviteSeat = -1;
+      drawPeople();
+      return true;
+    },
     setOpen(open) {
       layer.classList.toggle('open', open);
       layer.classList.toggle('playing', !open);

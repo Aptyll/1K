@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
+import { FIELD } from '@contracts';
 import type { CameraView, MatchEvent } from '@contracts';
-import { Heat, cuesFor, hear } from './battle';
+import { Heat, cuesFor, hear, warningAt } from './battle';
 import { Conductor, nearestPitch } from './conductor';
 import type { Mixer } from './mixer';
 import { STEPS_PER_WAVE, notesAt } from './score';
@@ -84,6 +85,12 @@ describe('battle', () => {
     expect(fall!.sound).toBe('robots-collapse');
     expect(result!.sound).toBe('defeat');
     expect(result!.delay).toBeGreaterThan(fall!.delay ?? 0);
+  });
+
+  test('an attack out of view gives a warning, unless the core already has its alarm', () => {
+    expect(warningAt({ x: 40, z: 2 }, 'robots')?.sound).toBe('attack-alert');
+    expect(warningAt({ x: -FIELD.baseX, z: 0 }, 'robots')).toBeNull();
+    expect(warningAt({ x: -FIELD.baseX, z: 0 }, 'nature')).not.toBeNull();
   });
 
   test('sounds come from where they happen on the screen', () => {

@@ -1,4 +1,4 @@
-import type { MatchSetup } from './match';
+import type { Difficulty, MatchSetup } from './match';
 import type { Side } from './world';
 
 /**
@@ -20,6 +20,8 @@ export interface Seat {
   player: LobbyPlayer | null;
   /** Always played by the computer, so nobody can sit here. */
   computer: boolean;
+  /** How well the computer plays while nobody sits here. */
+  difficulty: Difficulty;
 }
 
 export interface Lobby {
@@ -35,11 +37,23 @@ type Who = Pick<LobbyPlayer, 'id' | 'name'>;
 export type Failure = { error: string };
 export type Result = { lobby: Lobby } | Failure;
 
+/** What a player can ask for, besides starting the match. */
+export type Action =
+  | { type: 'move'; seat: number }
+  | { type: 'ready'; ready: boolean }
+  | { type: 'rename'; name: string }
+  | { type: 'mode'; mode: Mode }
+  | { type: 'access'; access: Access }
+  | { type: 'difficulty'; seat: number; difficulty: Difficulty }
+  | { type: 'remove'; id: string };
+
 export const MODES: Record<Mode, { label: string; perSide: number; note: string }> = {
   team: { label: '2v2', perSide: 2, note: 'Two against two on one lane' },
   duel: { label: '1v1', perSide: 1, note: 'One against one' },
   coop: { label: 'Co-op', perSide: 2, note: 'You and a friend against the computer' },
 };
+
+export const DIFFICULTIES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 const MAX_NAME = 16;
 
@@ -81,21 +95,24 @@ export function readCode(text: string): string | null {
   return code.length === CODE_LENGTH && [...code].every((c) => CODE_CHARS.includes(c)) ? code : null;
 }
 
-function emptySeats(mode: Mode): Seat[] {
+function emptySeats(mode: Mode, difficulty: (side: Side, place: number) => Difficulty): Seat[] {
   return (['robots', 'nature'] as const).flatMap((side) =>
-    Array.from({ length: MODES[mode].perSide }, () => ({
+    Array.from({ length: MODES[mode].perSide }, (_, place) => ({
       side,
       player: null,
       computer: mode === 'coop' && side === 'nature',
+      difficulty: difficulty(side, place),
     })),
   );
 }
 
 const sit = ({ id, name }: Who): LobbyPlayer => ({ id, name, ready: false });
 
-export function createLobby(options: { id: string; code: string; host: Who; mode?: Mode; access?: Access }): Lobby {
-  const { id, code, host, mode = 'team', access = 'friends' } = options;
-  const seats = emptySeats(mode);
+export function createLobby(options: {
+  id: string; code: string; host: Who; mode?: Mode; access?: Access; difficulty?: Difficulty;
+}): Lobby {
+  const { id, code, host, mode = 'team', access = 'friends', difficulty = 'normal' } = options;
+  const seats = emptySeats(mode, () => difficulty);
   seats[0]!.player = sit(host);
   return { id, code, hostId: host.id, mode, access, seats };
 }
@@ -155,12 +172,15 @@ export function setReady(lobby: Lobby, id: string, ready: boolean): Lobby {
 
 /**
  * Keeps everyone on their side where there is room, and clears ready, because
- * people agreed to play the old mode.
+ * people agreed to play the old mode. A new seat is as hard as the last one on its side.
  */
 export function setMode(lobby: Lobby, byId: string, mode: Mode): Result {
   if (byId !== lobby.hostId) return { error: 'Only the host can change the mode.' };
   if (mode === lobby.mode) return { lobby };
-  const seats = emptySeats(mode);
+  const seats = emptySeats(mode, (side, place) => {
+    const old = lobby.seats.filter((seat) => seat.side === side);
+    return (old[place] ?? old.at(-1)!).difficulty;
+  });
   const room = seats.filter((seat) => !seat.computer).length;
   if (players(lobby).length > room) {
     return { error: `${MODES[mode].label} has room for ${room}. Someone needs to leave first.` };
@@ -182,6 +202,11 @@ export function setAccess(lobby: Lobby, byId: string, access: Access): Result {
   return { lobby: { ...lobby, access } };
 }
 
+export function setDifficulty(lobby: Lobby, byId: string, at: number, difficulty: Difficulty): Result {
+  if (byId !== lobby.hostId) return { error: 'Only the host can change how hard the computer plays.' };
+  return { lobby: { ...lobby, seats: lobby.seats.map((seat, i) => (i === at ? { ...seat, difficulty } : seat)) } };
+}
+
 /** The host starts the match, so the host never has to press ready. */
 export const waitingOn = (lobby: Lobby): LobbyPlayer[] =>
   players(lobby).filter(({ id, ready }) => id !== lobby.hostId && !ready);
@@ -194,11 +219,33 @@ export function start(lobby: Lobby, byId: string, seed: number): { setup: MatchS
   return {
     setup: {
       seed,
-      players: lobby.seats.map(({ side, player }, i) =>
+      players: lobby.seats.map(({ side, player, difficulty }, i) =>
         player
           ? { id: player.id, name: player.name, side, control: 'human' }
-          : { id: `computer-${i}`, name: 'Computer', side, control: 'bot' },
+          : { id: `computer-${i}`, name: 'Computer', side, control: 'bot', difficulty },
       ),
     },
   };
+}
+
+/** Does what the player with this id asked for, if they may. */
+export function act(lobby: Lobby, byId: string, action: Action): Result {
+  switch (action.type) {
+    case 'move':
+      return move(lobby, byId, action.seat);
+    case 'mode':
+      return setMode(lobby, byId, action.mode);
+    case 'access':
+      return setAccess(lobby, byId, action.access);
+    case 'difficulty':
+      return setDifficulty(lobby, byId, action.seat, action.difficulty);
+    case 'remove':
+      return remove(lobby, byId, action.id);
+    case 'ready':
+      return { lobby: setReady(lobby, byId, action.ready) };
+    case 'rename': {
+      const name = cleanName(action.name);
+      return name ? { lobby: rename(lobby, byId, name) } : { error: 'A name needs at least one letter.' };
+    }
+  }
 }

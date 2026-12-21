@@ -24,7 +24,7 @@ async function start(): Promise<void> {
   const visuals = loadVisuals();
   const services = collectServices(modules.values());
   const settings = services.settings();
-  const renderer = await services.renderer(canvas, { settings });
+  const renderer = await services.renderer(canvas, { materials: services.materials(), settings });
   const lighting = services.lighting();
   const all = [...visuals.values()];
 

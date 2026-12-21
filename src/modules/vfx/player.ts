@@ -33,6 +33,8 @@ export interface EffectPlayer {
   play(effect: Effect, options?: { priority?: Priority }): void;
   /** Runs something later, such as the impact when a projectile lands. Never skipped, even by a long frame. */
   after(delay: number, act: () => void): void;
+  /** Seconds played since the page opened. Goes on through `clear`. */
+  now(): number;
   /** 1 when little is happening, falling to 0.35 in a crowd. Multiply counts of small pieces by it. */
   detail(): number;
   /** Seeded random number from `min` to `max`. Take these when an effect is made, not while it draws. */
@@ -51,12 +53,14 @@ export function createPlayer(scene: Scene, seed = 1): EffectPlayer {
   let playing: { effect: Effect; age: number }[] = [];
   let waiting: { act: () => void; left: number }[] = [];
   let state = seed;
+  let time = 0;
 
   return {
     play(effect, { priority = 'action' } = {}) {
       if (playing.length < LIMIT[priority]) playing.push({ effect, age: 0 });
     },
     after: (delay, act) => void waiting.push({ act, left: delay }),
+    now: () => time,
     detail() {
       const crowd = Math.min(1, Math.max(0, (playing.length - CALM) / (BUSY - CALM)));
       return 1 - crowd * (1 - LEAST_DETAIL);
@@ -68,6 +72,7 @@ export function createPlayer(scene: Scene, seed = 1): EffectPlayer {
       return min + ((max - min) * ((t ^ (t >>> 14)) >>> 0)) / 4294967296;
     },
     frame(dt, units) {
+      time += dt;
       const byId = new Map(units.map((unit) => [unit.state.id, unit]));
       const paint: Paint = {
         sprite: (sprite) => scene.drawSprite?.(sprite),

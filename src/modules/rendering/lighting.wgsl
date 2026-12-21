@@ -6,7 +6,6 @@
 const PI = 3.14159265;
 
 struct MaterialPoint {
-  material: u32,
   world: vec3f,
   // Position in the model's rest pose, so patterns stick to a moving unit.
   local: vec3f,

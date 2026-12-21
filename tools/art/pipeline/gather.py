@@ -7,6 +7,8 @@ import numpy as np
 
 from . import ArtError
 
+#: An empty of this name says where another model's glowing heart is, so that it lights this model too.
+HEART_MARKER = "heart-marker"
 SOLID_TYPES = {"MESH", "CURVE", "SURFACE", "FONT", "META"}
 #: Outputs of a Texture Coordinate node, and the attribute that keeps each one.
 COORDINATES = {"Object": "part-object", "Generated": "part-generated"}
@@ -41,6 +43,20 @@ def find_rig() -> bpy.types.Object | None:
     if offset > 1e-4:
         raise ArtError(f'Skeleton "{rig.name}" is moved, turned or scaled. Select it and use Object > Apply > All Transforms.')
     return rig
+
+
+def find_heart_marker() -> tuple[tuple[float, float, float], float] | None:
+    """The centre and radius of the visible heart marker. Call it before gather, which hides everything."""
+    empties = [o for o in bpy.context.scene.objects if o.type == "EMPTY" and plain_name(o.name) == HEART_MARKER]
+    markers = [o for o in empties if o.visible_get() and not o.hide_render]
+    if not markers:
+        return None
+    if len(markers) > 1:
+        raise ArtError(f"A model has one {HEART_MARKER} at most. This has {len(markers)}.")
+    centre, _, scale = markers[0].matrix_world.decompose()
+    if min(scale) <= 0 or max(scale) - min(scale) > 0.01 * max(scale):
+        raise ArtError(f"The scale of the {HEART_MARKER} is the heart's radius, so it must be the same on all axes and above 0.")
+    return tuple(centre), scale.x
 
 
 def _bone_above(obj: bpy.types.Object) -> str | None:

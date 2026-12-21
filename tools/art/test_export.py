@@ -126,6 +126,31 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(len(full["extras"]["MSFT_screencoverage"]), len(levels))
         self.assertEqual(gltf["scenes"][0]["nodes"], [gltf["nodes"].index(full)])
 
+    def test_a_heart_marker_is_kept_in_the_games_axes(self):
+        ball()
+        marker = bpy.data.objects.new("heart-marker", None)
+        marker.location, marker.scale = (1, 2, 3), (0.5, 0.5, 0.5)
+        bpy.context.scene.collection.objects.link(marker)
+        gltf = self.export()
+        index = next(i for i, node in enumerate(gltf["nodes"]) if node["name"] == "heart-marker")
+        self.assertIn(index, gltf["scenes"][0]["nodes"])
+        self.assertEqual(gltf["nodes"][index]["translation"], [1, 3, -2])
+        self.assertEqual(gltf["nodes"][index]["scale"], [0.5] * 3)
+
+    def test_a_hidden_heart_marker_is_left_out(self):
+        ball()
+        marker = bpy.data.objects.new("heart-marker", None)
+        marker.hide_render = True
+        bpy.context.scene.collection.objects.link(marker)
+        self.assertNotIn("heart-marker", [node["name"] for node in self.export()["nodes"]])
+
+    def test_refuses_a_stretched_heart_marker(self):
+        ball()
+        marker = bpy.data.objects.new("heart-marker", None)
+        marker.scale = (1, 1, 2)
+        bpy.context.scene.collection.objects.link(marker)
+        self.assert_refused("same on all axes")
+
     def test_mirrored_and_scaled_parts_still_face_outwards(self):
         obj = ball()
         obj.scale = (-1, 1, 1)
