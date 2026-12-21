@@ -59,8 +59,14 @@ export function cuesFor(event: MatchEvent, own: Side): Cue[] {
       return [{ sound: event.side === own ? 'shield-lost' : 'shield-won', side: event.side }];
     case 'strip-taken':
       return [{ sound: event.side === own ? 'strip-won' : 'strip-lost', side: event.side }];
-    case 'match-won':
-      return [{ sound: event.side === 'draw' ? 'draw' : event.side === own ? 'victory' : 'defeat', side: own }];
+    case 'match-won': {
+      if (event.side === 'draw') return [{ sound: 'draw', side: own }];
+      const result: Cue = { sound: event.side === own ? 'victory' : 'defeat', side: own };
+      if (event.reason !== 'core') return [result];
+      // The core falls first, and then the music says who won.
+      const loser = event.side === 'robots' ? 'nature' : 'robots';
+      return [{ sound: `${loser}-collapse`, side: loser }, { ...result, delay: 0.7 }];
+    }
     case 'unit-spawned':
       return [];
   }

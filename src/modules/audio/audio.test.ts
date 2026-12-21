@@ -78,6 +78,14 @@ describe('battle', () => {
     expect(cuesFor(hit, 'nature').map(({ sound }) => sound)).not.toContain('core-alarm');
   });
 
+  test('a fallen core is heard before the result', () => {
+    const won: MatchEvent = { type: 'match-won', side: 'nature', reason: 'core' };
+    const [fall, result] = cuesFor(won, 'robots');
+    expect(fall!.sound).toBe('robots-collapse');
+    expect(result!.sound).toBe('defeat');
+    expect(result!.delay).toBeGreaterThan(fall!.delay ?? 0);
+  });
+
   test('sounds come from where they happen on the screen', () => {
     const left = hear(view, { x: -15, z: 0 }, 16 / 9);
     const middle = hear(view, { x: 0, z: 0 }, 16 / 9);

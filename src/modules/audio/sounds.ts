@@ -284,8 +284,8 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       ...horn(A4, 0.12, 0.24, 0.8), ...horn(F4, 0.4, 0.24, 0.8), ...horn(BB3, 0.68, 0.6, 1), ...horn(D3, 0.68, 0.6, 0.8),
     ],
   },
-  'strip-won': { ...key, level: -5, make: () => [...bell(A4, 0, 0.5, 0.8), ...bell(D5, 0.13, 0.9), ...horn(D4, 0.1, 0.1, 0.4)] },
-  'strip-lost': { ...key, level: -5, make: () => [...horn(D4, 0, 0.08, 0.9), ...horn(BB3, 0.17, 0.2, 1), { freq: 100, to: 58, glide: 0.1, at: 0.17, decay: 0.4, gain: 0.8 }] },
+  'strip-won': { ...key, level: -3, make: () => [...bell(A4, 0, 0.5, 0.8), ...bell(D5, 0.13, 0.9), ...horn(D4, 0.1, 0.1, 0.4)] },
+  'strip-lost': { ...key, level: -3, make: () => [...horn(D4, 0, 0.08, 0.9), ...horn(BB3, 0.17, 0.2, 1), { freq: 100, to: 58, glide: 0.1, at: 0.17, decay: 0.4, gain: 0.8 }] },
 
   // The wave comes every few seconds all match, so it is a drum to play along to, not an alarm.
   wave: {

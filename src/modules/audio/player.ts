@@ -1,5 +1,5 @@
 import type { Audio, Game, InterfaceSound, ModuleInstance, Side } from '@contracts';
-import { LAND } from '@contracts';
+import { LAND, TICKS_PER_SECOND } from '@contracts';
 import { Heat, cuesFor, hear } from './battle';
 import type { Cue } from './battle';
 import { Conductor } from './conductor';
@@ -21,12 +21,16 @@ interface Output {
 const BACKDROP_EFFECTS = 0.45;
 /** Units that strike on the same tick are spread over this many seconds, as they would be in life. */
 const SPREAD = 0.045;
+/** How long the border may jump after a shield breaks. */
+const BLAST_SECONDS = 2;
 const BLIPS = 'button, [role="button"], [role="tab"], select, input[type="checkbox"], input[type="radio"]';
 
 export class AudioPlayer implements Audio {
   private readonly library = new Library();
   private readonly voices = new Voices();
   private heat = new Heat();
+  /** In ticks. */
+  private shieldBrokeAt = -Infinity;
   private output: Output | null = null;
   private game: Game | null = null;
 
@@ -64,6 +68,7 @@ export class AudioPlayer implements Audio {
         this.voices.stopAll();
         this.output?.conductor.reset();
         this.heat = new Heat();
+        this.shieldBrokeAt = -Infinity;
         this.followVolumes();
       },
       frame: ({ dt, match, events }) => {
@@ -76,10 +81,14 @@ export class AudioPlayer implements Audio {
           conductor.update(match, { heat: this.heat.value, robotShare: match.land.border / LAND.strips });
         }
         const own = this.ownSide();
-        // The blast of a shield also moves the border. That is one moment, so it gets one sound.
-        const shieldBroke = events.some(({ type }) => type === 'shield-broken');
+        // The blast of a shield also moves the border, and the last shield ends the match. Each is
+        // one moment, so it gets one sound.
+        const won = events.some(({ type }) => type === 'match-won');
+        if (events.some(({ type }) => type === 'shield-broken')) this.shieldBrokeAt = match.tick;
+        const inBlast = match.tick - this.shieldBrokeAt < BLAST_SECONDS * TICKS_PER_SECOND;
         for (const event of events) {
-          if (shieldBroke && event.type === 'strip-taken') continue;
+          if (won && event.type === 'shield-broken') continue;
+          if ((won || inBlast) && event.type === 'strip-taken') continue;
           for (const cue of cuesFor(event, own)) this.cue(cue);
         }
         if (events.some(({ type }) => type === 'beat') && !this.isBackdrop()) {
