@@ -10,7 +10,7 @@ How nature units look. One folder per unit in `content/`, with ids that start wi
 | `nature-runner` | Sickleleaf | Fast melee, 1.35 m | `tools/art/nature_runner.py` |
 | `nature-shooter` | Burrsling | Lobs a burr that hits an area, 2.1 m | `tools/art/nature_shooter.py` |
 | `nature-tank` | Living ram | Shoves the front line, 2.7 m | `tools/art/nature_tank.py` |
-| `nature-giant` | | Stand-in shapes for now | |
+| `nature-giant` | Hollowmane | Huge horn sweep, 4.2 m | Source in the project files, `art-source/units-nature/hollowmane/` |
 
 ## Making another nature unit
 
