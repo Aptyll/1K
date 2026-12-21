@@ -25,13 +25,32 @@ export interface GltfMaterial {
   extensions?: { KHR_materials_emissive_strength?: { emissiveStrength?: number } };
 }
 
+export interface GltfNode {
+  name?: string;
+  mesh?: number;
+  skin?: number;
+  children?: number[];
+  matrix?: number[];
+  translation?: Vec3;
+  rotation?: number[];
+  scale?: Vec3;
+}
+
+export interface GltfAnimation {
+  name?: string;
+  channels: { sampler: number; target: { node?: number; path: string } }[];
+  samplers: { input: number; output: number; interpolation?: 'LINEAR' | 'STEP' | 'CUBICSPLINE' }[];
+}
+
 /** The parts of a glTF file that the renderer reads. */
 export interface Gltf {
   extensionsRequired?: string[];
   scene?: number;
   scenes?: { nodes?: number[] }[];
-  nodes?: { mesh?: number; children?: number[]; matrix?: number[]; translation?: Vec3; rotation?: number[]; scale?: Vec3 }[];
+  nodes?: GltfNode[];
   meshes?: { primitives: { attributes: Record<string, number>; indices?: number; material?: number; mode?: number }[] }[];
+  skins?: { joints: number[]; inverseBindMatrices?: number }[];
+  animations?: GltfAnimation[];
   materials?: GltfMaterial[];
   textures?: { source?: number; sampler?: number; extensions?: { EXT_texture_webp?: { source: number } } }[];
   images?: { bufferView?: number; mimeType?: string; uri?: string }[];

@@ -1,10 +1,16 @@
-import { FIELD, TICKS_PER_SECOND } from '@contracts';
-import type { MatchEvent, MatchSession, MatchState, PlayerState, Side } from '@contracts';
+import { LAND, TICKS_PER_SECOND, borderX } from '@contracts';
+import type { BuildOption, MatchEvent, MatchSession, MatchState, PlayerState, Side } from '@contracts';
 
-/** How far back income is measured, in seconds. */
-const INCOME_WINDOW = 10;
 /** How long after a hit the core still counts as under attack, in seconds. */
 const ALERT_TIME = 4;
+/** A damage bonus below this is left out, because the border moves back and forth all the time. */
+const CORNERED_FROM = 1.2;
+/** How long the damage bonus is explained when it first appears, in seconds. */
+const EXPLAIN_TIME = 7;
+/** Waves without building before the player gets a hint. */
+const IDLE_WAVES = 2;
+/** The hint about unspent gold: how long it shows, the pause after it, in seconds, and how often in one match. */
+const GOLD_HINT = { shows: 6, pause: 45, times: 3 };
 
 export interface Teammate {
   id: string;
@@ -19,8 +25,14 @@ export interface SideView {
   maxHp: number;
   /** Shields left on the core, or null if the rules have none. */
   shields: number | null;
-  /** Damage multiplier of a side that is pushed back. 1 is no bonus. */
+  /** Damage multiplier of a side that is pushed far back, or else 1. */
   cornered: number;
+}
+
+/** One line under the scoreboard. */
+export interface Notice {
+  kind: 'danger' | 'hint';
+  text: string;
 }
 
 /**
@@ -48,52 +60,33 @@ export interface HudView {
   incomePer: 'second' | 'wave';
   teammates: Teammate[];
   coreUnderAttack: boolean;
-  winner: Side | null;
+  notice: Notice | null;
+  winner: Side | 'draw' | null;
 }
 
-/**
- * Halfway between the leading unit of each side. A side with no units is held
- * at its core. The rules do not track land yet: once they do, read it from there.
- */
-export function findFront({ units }: Pick<MatchState, 'units'>): number {
-  let robots: number = -FIELD.baseX;
-  let nature: number = FIELD.baseX;
-  for (const { side, x } of units) {
-    if (side === 'robots') robots = Math.max(robots, x);
-    else nature = Math.min(nature, x);
-  }
-  return Math.min(FIELD.baseX, Math.max(-FIELD.baseX, (robots + nature) / 2));
-}
-
-/** Measures income from how gold rises, because the rules do not state it yet. */
-class IncomeMeter {
-  private last: { tick: number; gold: number } | null = null;
-  private gains: { tick: number; ticks: number; gold: number }[] = [];
-
-  read(tick: number, gold: number): number {
-    if (this.last && tick > this.last.tick) {
-      const gained = gold - this.last.gold;
-      // Gold that falls was spent, which hides what was earned, so that moment is left out.
-      if (gained >= 0) this.gains.push({ tick, ticks: tick - this.last.tick, gold: gained });
-    }
-    if (tick !== this.last?.tick) this.last = { tick, gold };
-    this.gains = this.gains.filter((gain) => gain.tick > tick - INCOME_WINDOW * TICKS_PER_SECOND);
-    const ticks = this.gains.reduce((sum, gain) => sum + gain.ticks, 0);
-    const earned = this.gains.reduce((sum, gain) => sum + gain.gold, 0);
-    return ticks ? (earned / ticks) * TICKS_PER_SECOND : 0;
-  }
-}
+const STRIP_EDGES = Array.from({ length: LAND.strips + 1 }, (_, i) => borderX(i));
 
 /** Turns the match into what the HUD shows. Create a new one for each match. */
 export class MatchView {
-  private readonly income = new IncomeMeter();
   private readonly names: Record<Side, string[]> = { robots: [], nature: [] };
   private readonly nameOf = new Map<string, string>();
   private readonly localPlayerId: string;
+  private readonly wantsHints: boolean;
+  /** The price of the dearest building. With less gold than this, the player may be saving up. */
+  private readonly dearest: number;
   private lastHit = -Infinity;
+  private lastBuilt = 0;
+  private goldHintAt = -Infinity;
+  private goldHints = 0;
+  private readonly corneredSince: Partial<Record<Side, number>> = {};
 
-  constructor({ setup, localPlayerId }: Pick<MatchSession, 'setup' | 'localPlayerId'>) {
+  constructor(
+    { setup, localPlayerId }: Pick<MatchSession, 'setup' | 'localPlayerId'>,
+    buildOptions: readonly Pick<BuildOption, 'cost'>[],
+  ) {
     this.localPlayerId = localPlayerId;
+    this.dearest = Math.max(...buildOptions.map(({ cost }) => cost));
+    this.wantsHints = setup.players.some(({ id, control }) => id === localPlayerId && control === 'human');
     for (const { id, name, side } of setup.players) {
       this.names[side].push(name);
       this.nameOf.set(id, name);
@@ -103,35 +96,63 @@ export class MatchView {
   read(match: Readonly<MatchState>, events: readonly MatchEvent[]): HudView {
     const local = match.players.find(({ id }) => id === this.localPlayerId);
     const localSide = local?.side ?? 'robots';
-    if (events.some((event) => event.type === 'base-hit' && event.side === localSide)) this.lastHit = match.tick;
+    for (const event of events) {
+      if (event.type === 'base-hit' && event.side === localSide) this.lastHit = match.tick;
+      const built = event.type === 'building-placed' || event.type === 'building-upgraded';
+      if (built && event.building.ownerId === this.localPlayerId) this.lastBuilt = match.tick;
+    }
+    const cornered = (side: Side): number => (match.cornered[side] >= CORNERED_FROM ? match.cornered[side] : 1);
+    for (const side of ['robots', 'nature'] as const) {
+      if (cornered(side) > 1) this.corneredSince[side] ??= match.tick;
+    }
+    const coreUnderAttack = !match.winner && match.tick - this.lastHit < ALERT_TIME * TICKS_PER_SECOND;
     const isTeammate = ({ id, side }: PlayerState) => side === localSide && id !== this.localPlayerId;
     const played = Math.floor(match.tick / TICKS_PER_SECOND);
-    const frontX = findFront(match);
+    const { land, beat } = match;
+    const frontX = borderX(land.border);
     const sideView = (side: Side): SideView => ({
       names: this.names[side],
       ...match.bases[side],
-      shields: null,
-      cornered: 1,
+      cornered: cornered(side),
     });
     return {
       localSide,
       sides: { robots: sideView('robots'), nature: sideView('nature') },
-      clock: played,
-      isCountdown: false,
+      clock: Math.max(0, Math.ceil((match.endsAtTick - match.tick) / TICKS_PER_SECOND)),
+      isCountdown: true,
       played,
       frontX,
-      pushX: frontX,
-      stripEdges: [],
-      wave: null,
+      pushX: frontX + land.capture * LAND.stripWidth,
+      stripEdges: STRIP_EDGES,
+      wave: 1 - (beat.nextTick - match.tick) / beat.everyTicks,
       gold: Math.floor(local?.gold ?? 0),
-      income: local ? this.income.read(match.tick, local.gold) : 0,
-      incomePer: 'second',
+      income: local?.income ?? 0,
+      incomePer: 'wave',
       teammates: match.players
         .filter(isTeammate)
         .map(({ id, gold }) => ({ id, name: this.nameOf.get(id) ?? id, gold: Math.floor(gold) })),
-      coreUnderAttack: !match.winner && match.tick - this.lastHit < ALERT_TIME * TICKS_PER_SECOND,
+      coreUnderAttack,
+      notice: coreUnderAttack ? { kind: 'danger', text: 'Your core is under attack' } : this.hint(match, localSide, local?.gold ?? 0),
       winner: match.winner,
     };
+  }
+
+  private hint({ tick, winner, beat }: Readonly<MatchState>, localSide: Side, gold: number): Notice | null {
+    if (winner || !this.wantsHints) return null;
+    const explains = (side: Side) => tick - (this.corneredSince[side] ?? -Infinity) < EXPLAIN_TIME * TICKS_PER_SECOND;
+    const enemySide = localSide === 'robots' ? 'nature' : 'robots';
+    if (explains(localSide)) return { kind: 'hint', text: 'You are cornered, so your units hit harder' };
+    if (explains(enemySide)) return { kind: 'hint', text: 'The enemy is cornered, so their units hit harder' };
+
+    const idle = tick - this.lastBuilt >= IDLE_WAVES * beat.everyTicks && gold >= this.dearest;
+    if (!idle) return null;
+    const { shows, pause, times } = GOLD_HINT;
+    if (tick - this.goldHintAt >= (shows + pause) * TICKS_PER_SECOND && this.goldHints < times) {
+      this.goldHintAt = tick;
+      this.goldHints++;
+    }
+    if (tick - this.goldHintAt >= shows * TICKS_PER_SECOND) return null;
+    return { kind: 'hint', text: `You have ${Math.floor(gold)} gold to spend. Build or upgrade` };
   }
 }
 

@@ -94,16 +94,25 @@ def _link_levels(gltf: dict, names: list[str], coverage: list[float]) -> None:
     _use(gltf, "MSFT_lod")
 
 
-def finish(path: str, level_names: list[str], coverage: list[float], baked: Bake | None, clips: list[str]) -> None:
+def finish(
+    path: str, model_id: str, level_names: list[str], coverage: list[float], baked: Bake | None, clips: list[str], uncolored: set[str]
+) -> None:
+    """`uncolored` names the materials that do not use the vertex colours of their mesh."""
     gltf, binary = _read(path)
     exported = [animation["name"] for animation in gltf.get("animations", [])]
     missing = [clip for clip in clips if clip not in exported]
     if missing:
         raise ArtError(f"Clips {', '.join(missing)} were not exported. A clip must move the bones of the model's own skeleton.")
+    for primitive in (p for mesh in gltf["meshes"] for p in mesh["primitives"]):
+        if gltf["materials"][primitive["material"]]["name"] in uncolored:
+            primitive["attributes"].pop("COLOR_0", None)
     if baked:
         _apply_bake(gltf, binary, baked)
     if len(level_names) > 1:
         _link_levels(gltf, level_names, coverage)
     for material in gltf.get("materials", []):
         material["name"] = plain_name(material["name"])
+    for number, name in enumerate(level_names):
+        node = next(node for node in gltf["nodes"] if node.get("name") == name)
+        node["name"] = gltf["meshes"][node["mesh"]]["name"] = f"{model_id}-lod{number}" if number else model_id
     _write(path, gltf, binary)

@@ -35,7 +35,14 @@ export type VisualDef = {
 );
 
 /** Animation clip names every unit model uses inside its .glb. */
-export type ClipName = 'idle' | 'move' | 'attack' | 'death' | 'spawn';
+export type ClipName = 'idle' | 'move' | 'attack' | 'hit' | 'death' | 'spawn';
+
+/** A moment of a clip. `idle` and `move` repeat. The others play once and hold their last pose. */
+export interface ClipMoment {
+  name: ClipName;
+  /** Time since the clip began. */
+  seconds: number;
+}
 
 /** One copy of a visual in the world. */
 export interface DrawItem {
@@ -51,6 +58,8 @@ export interface DrawItem {
   scale?: number;
   /** Linear multiplier on the colour. Default white. */
   tint?: Vec3;
-  /** Pose to show. Renderers without skinning ignore it. */
-  clip?: { name: ClipName; seconds: number };
+  /** Pose to show, for models with clips. Without one, the model stands in its rest pose. */
+  clip?: ClipMoment;
+  /** The clip being left, for a smooth change. Its weight goes from 1 (all of it) to 0. */
+  clipFrom?: ClipMoment & { weight: number };
 }

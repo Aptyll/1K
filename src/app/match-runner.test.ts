@@ -10,6 +10,8 @@ function createFakeSimulation(): Simulation {
   return {
     state,
     buildOptions: [],
+    checksum: () => 0,
+    previewBuild: () => ({ problem: null, fits: true, linksTo: [], shielded: false, strength: 1, pay: 0 }),
     step() {
       state.tick++;
       state.units[0]!.x += 1;
@@ -37,7 +39,7 @@ test('the match waits while commands are late', () => {
 
 test('a local command is delivered once', () => {
   const channel = createLocalChannel();
-  const command: Command = { type: 'build', playerId: 'a', building: 'b', slot: 0 };
+  const command: Command = { type: 'build', playerId: 'a', building: 'b', plot: 0 };
   channel.send(command);
   expect(channel.poll(0)).toEqual([command]);
   expect(channel.poll(1)).toEqual([]);

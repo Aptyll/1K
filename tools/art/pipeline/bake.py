@@ -4,6 +4,7 @@ Each material keeps its own colour as a factor, and the colours or textures hold
 top of it. The model is therefore right with or without them, and materials stay separate.
 """
 
+import json
 import math
 import os
 from contextlib import contextmanager
@@ -30,6 +31,7 @@ SHADE_IN_COLORS = 0.7
 INSET = 0.25
 WEBP_QUALITY = 88
 COLOR_LAYER = "look"
+SHARED_LOOKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../src/contracts/material-names.json")
 
 
 @dataclass
@@ -61,6 +63,14 @@ def principled(material: bpy.types.Material) -> bpy.types.Node:
 def remove_uvs(obj: bpy.types.Object) -> None:
     while obj.data.uv_layers:
         obj.data.uv_layers.remove(obj.data.uv_layers[0])
+
+
+def shared_looks() -> list[str]:
+    """Material names that the game draws in its own way, once that list exists."""
+    if not os.path.exists(SHARED_LOOKS):
+        return []
+    with open(SHARED_LOOKS, encoding="utf8") as file:
+        return json.load(file)
 
 
 def _constant(socket: bpy.types.NodeSocket) -> list[float]:
@@ -225,15 +235,13 @@ def _srgb(linear: np.ndarray) -> np.ndarray:
 
 
 def _give_plain_materials(target: bpy.types.Object) -> tuple[list[bpy.types.Material], list[str]]:
-    """Replaces the target's materials with empty ones of the same name. Returns the detailed ones."""
+    """Replaces the target's materials with empty ones. Returns the detailed ones, and the new names."""
     detailed = [slot.material for slot in target.material_slots]
-    names = [material.name for material in detailed]
-    for slot, material, name in zip(target.material_slots, detailed, names):
-        material.name = f"source {name}"
-        plain = bpy.data.materials.new(name)
+    for slot, material in zip(target.material_slots, detailed):
+        plain = bpy.data.materials.new(plain_name(material.name))
         plain.use_backface_culling = material.use_backface_culling
         slot.material = plain
-    return detailed, names
+    return detailed, [slot.material.name for slot in target.material_slots]
 
 
 def bake(source: bpy.types.Object, target: bpy.types.Object, texture_size: int | None, stray: float, folder: str) -> Bake:
@@ -249,7 +257,7 @@ def bake(source: bpy.types.Object, target: bpy.types.Object, texture_size: int |
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.use_denoising = False
-    scene.world = scene.world or bpy.data.worlds.new("World")
+    scene.world = bpy.data.worlds.new("bake")
     scene.world.light_settings.distance = whole * 0.25
 
     reach = max(stray * 1.5, whole * 0.002)
@@ -306,7 +314,9 @@ def bake(source: bpy.types.Object, target: bpy.types.Object, texture_size: int |
         result.lost.append(f"see-through {', '.join(map(plain_name, clear))}, now solid")
 
     if isinstance(canvas, _Corners):
-        canvas.paint(color_rest * (1 - SHADE_IN_COLORS * (1 - occlusion)))
+        # The game's shared looks add their own shade.
+        shaded = np.array([False, *(plain_name(name) not in shared_looks() for name in names)])[shown]
+        canvas.paint(color_rest * (1 - SHADE_IN_COLORS * (1 - occlusion) * shaded[:, None]))
         for rest, what in ((rough_rest, "patterns in roughness"), (metal_rest, "patterns in metal"), (emission_rest, "patterns in glow")):
             if varies(rest):
                 result.lost.append(what)

@@ -6,8 +6,7 @@ Without Blender installed, `pip install bpy==5.3.1` and give the .blend first:
 
     python tools/art/export_glb.py model.blend src/modules/<module>/content/<id>/<id>.glb --kind unit
 
-A script that builds a model can import `export` from this file. The open scene is changed by the
-export, so save it first if you want to keep it.
+A script that builds a model can import `export` from this file. It leaves the open scene as it was.
 """
 
 import argparse
@@ -27,6 +26,7 @@ import bpy  # noqa: E402
 from pipeline import ArtError  # noqa: E402
 from pipeline.bake import bake as bake_look  # noqa: E402
 from pipeline.bake import principled, remove_uvs  # noqa: E402
+from pipeline.borrow import borrowed_scene  # noqa: E402
 from pipeline.gather import find_rig, gather, join, open_collection  # noqa: E402
 from pipeline.glb_file import finish  # noqa: E402
 from pipeline.simplify import diameter, simplified, triangle_count  # noqa: E402
@@ -34,8 +34,11 @@ from pipeline.simplify import diameter, simplified, triangle_count  # noqa: E402
 with open(os.path.join(HERE, "limits.json"), encoding="utf8") as _file:
     LIMITS = json.load(_file)
 
-#: Share of the triangles each distance version keeps, and its smallest part compared to the whole model.
-LEVELS = [(0.4, 0.02), (0.12, 0.05)]
+#: For each distance version, the shares of the triangles to try, fewest first, and its smallest part
+#: compared to the whole model. Models of many separate parts fall to pieces at the lowest shares.
+LEVELS = [((0.4, 0.6), 0.02), ((0.12, 0.2, 0.3), 0.05)]
+#: A distance version has to look right up to this many pixels, or it would hardly ever be used.
+SMALLEST_USEFUL = 60
 #: Parts smaller than this share of the model become texture when --triangles simplifies it.
 SMALLEST_PART = 0.02
 #: A model this simple gains nothing from distance versions.
@@ -71,24 +74,26 @@ def _triangles_for(kind: str, height: float) -> int:
     return next((step["most"] for step in steps if height <= step["upToMetres"]), steps[-1]["most"])
 
 
-def _game_can_read(materials: list[bpy.types.Material]) -> bool:
-    """Whether every material is made of plain values and image textures."""
-    for material in materials:
-        for name in ("Base Color", "Metallic", "Roughness", "Emission Color", "Emission Strength", "Normal"):
-            links = principled(material).inputs[name].links
-            if not links:
-                continue
-            source = links[0].from_node
-            if source.bl_idname == "ShaderNodeNormalMap" and source.inputs["Color"].links:
-                source = source.inputs["Color"].links[0].from_node
-            if source.bl_idname == "ShaderNodeSeparateColor" and source.inputs[0].links:
-                source = source.inputs[0].links[0].from_node
-            if source.bl_idname != "ShaderNodeTexImage":
-                return False
-    return True
+def _readable(socket: bpy.types.NodeSocket) -> bool:
+    """Whether the glTF exporter understands what is joined to a material's input."""
+    if not socket.links:
+        return True
+    node = socket.links[0].from_node
+    if node.bl_idname in ("ShaderNodeTexImage", "ShaderNodeVertexColor"):
+        return True
+    if node.bl_idname in ("ShaderNodeNormalMap", "ShaderNodeSeparateColor"):
+        return _readable(node.inputs["Color"])
+    # A picture or vertex colour times a plain colour.
+    is_product = node.bl_idname == "ShaderNodeMix" and node.data_type == "RGBA" and node.blend_type == "MULTIPLY"
+    return is_product and all(_readable(i) for i in node.inputs if i.enabled)
 
 
-def _write_glb(path: str, levels: list[bpy.types.Object], rig: bpy.types.Object | None) -> None:
+def _game_can_read(material: bpy.types.Material) -> bool:
+    names = ("Base Color", "Metallic", "Roughness", "Emission Color", "Emission Strength", "Normal")
+    return all(_readable(principled(material).inputs[name]) for name in names)
+
+
+def _write_glb(path: str, levels: list[bpy.types.Object], rig: bpy.types.Object | None, baked: bool) -> None:
     for obj in bpy.context.view_layer.objects:
         obj.select_set(obj in levels or obj == rig)
     if rig:
@@ -104,7 +109,10 @@ def _write_glb(path: str, levels: list[bpy.types.Object], rig: bpy.types.Object 
         export_yup=True,
         export_normals=True,
         export_texcoords=True,
-        export_vertex_color="ACTIVE",
+        # Without a bake, only for materials with a Color Attribute node.
+        export_vertex_color="ACTIVE" if baked else "MATERIAL",
+        export_all_vertex_colors=False,
+        export_active_vertex_color_when_no_material=baked,
         export_morph=False,
         export_cameras=False,
         export_lights=False,
@@ -126,8 +134,9 @@ def export(
     texture_size: int = TEXTURE_SIZE,
     triangles: int | None = None,
 ) -> None:
-    """Exports the open scene, or raises ArtError and leaves any earlier file as it was.
+    """Exports what is visible in the open scene, or raises ArtError and leaves any earlier file as it was.
 
+    collection: show only this one first.
     look: "materials" keeps them as they are, which works for plain values and image textures.
         "colors" bakes them into vertex colours, and "textures" into images of `texture_size`.
         "auto" keeps materials that the game can read, and otherwise bakes vertex colours.
@@ -143,7 +152,20 @@ def export(
         raise ArtError(f"The file must be called {os.path.basename(folder)}.glb, like its folder.")
     kind = _kind_for(path, kind)
 
-    open_collection(collection)
+    if collection:
+        open_collection(collection)
+    with borrowed_scene():
+        _export(path, model_id, kind, look, texture_size, triangles)
+
+    visual = os.path.join(folder, "visual.ts")
+    if in_content and not os.path.exists(visual):
+        with open(visual, "w", encoding="utf8", newline="\n") as file:
+            file.write(VISUAL.format(id=model_id, kind=kind))
+        print(f"Wrote {visual}")
+    print(f"Exported {path}")
+
+
+def _export(path: str, model_id: str, kind: str, look: str, texture_size: int, triangles: int | None) -> None:
     rig = find_rig()
     clips = [action.name for action in bpy.data.actions] if rig else []
     if rig and not clips:
@@ -157,7 +179,7 @@ def export(
     print(f"{part_count} parts, {triangle_count(detailed)} triangles")
 
     materials = [slot.material for slot in detailed.material_slots]
-    readable = _game_can_read(materials)
+    readable = all(map(_game_can_read, materials))
     if look == "auto":
         look = "materials" if readable else "colors"
     elif look == "materials" and not readable:
@@ -168,7 +190,9 @@ def export(
         if shader.inputs["Emission Strength"].links or shader.inputs["Emission Strength"].default_value > 0
     }
     triangles = triangles or _triangles_for(kind, detailed.dimensions.z)
-    uses_images = look == "materials" and any(n.bl_idname == "ShaderNodeTexImage" for m in materials for n in m.node_tree.nodes)
+    uses = {material.name: {node.bl_idname for node in material.node_tree.nodes} for material in materials}
+    uses_images = any("ShaderNodeTexImage" in nodes for nodes in uses.values())
+    uncolored = {name for name, nodes in uses.items() if "ShaderNodeVertexColor" not in nodes} if look == "materials" else set()
     if look == "materials" and not uses_images:
         remove_uvs(detailed)
     if triangle_count(detailed) > triangles:
@@ -186,16 +210,19 @@ def export(
         coverage = []
         if triangle_count(full) >= FEWEST_TRIANGLES:
             size = diameter(full)
-            for number, (share, smallest) in enumerate(LEVELS, 1):
-                level, apart = simplified(full, f"{model_id}-lod{number}", round(triangle_count(full) * share), smallest * size, glowing)
-                if triangle_count(level) >= triangle_count(levels[-1]):
+            for number, (shares, smallest) in enumerate(LEVELS, 1):
+                for share in shares:
+                    count = round(triangle_count(full) * share)
+                    level, apart = simplified(full, f"{model_id}-lod{number}", count, smallest * size, glowing)
+                    pixels = size / max(1e-6, apart)
+                    if pixels >= SMALLEST_USEFUL and triangle_count(level) < triangle_count(levels[-1]):
+                        levels.append(level)
+                        coverage.append(round(min(1.0, pixels / SCREEN_HEIGHT), 4))
+                        break
                     bpy.data.objects.remove(level)
-                    break
-                levels.append(level)
-                coverage.append(round(min(1.0, size / (SCREEN_HEIGHT * max(1e-6, apart))), 4))
         draft = os.path.join(scratch, os.path.basename(path))
-        _write_glb(draft, levels, rig)
-        finish(draft, [level.name for level in levels], [*coverage, 0], baked, clips)
+        _write_glb(draft, levels, rig, baked is not None)
+        finish(draft, model_id, [level.name for level in levels], [*coverage, 0], baked, clips, uncolored)
         if coverage:
             print("Simpler versions are used below " + " and ".join(f"{c * SCREEN_HEIGHT:.0f}" for c in coverage) + " pixels")
 
@@ -207,15 +234,8 @@ def export(
         print(checker.stdout + checker.stderr)
         if checker.returncode:
             raise ArtError(f"{path} was not written. Fix the lines above and export again.")
-        os.makedirs(folder, exist_ok=True)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         shutil.copyfile(draft, path)
-
-    visual = os.path.join(folder, "visual.ts")
-    if in_content and not os.path.exists(visual):
-        with open(visual, "w", encoding="utf8", newline="\n") as file:
-            file.write(VISUAL.format(id=model_id, kind=kind))
-        print(f"Wrote {visual}")
-    print(f"Exported {path}")
 
 
 def _main() -> None:
@@ -238,6 +258,7 @@ def _main() -> None:
             if not os.path.exists(blend):
                 raise ArtError(f"There is no file {blend}.")
             bpy.ops.wm.open_mainfile(filepath=os.path.abspath(blend))
+            open_collection(options.pop("collection"))
         export(**options)
     except ArtError as error:
         sys.exit(f"STOPPED: {error}")

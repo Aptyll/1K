@@ -1,23 +1,48 @@
 import { headingOf } from '@contracts';
 import type { GameModule } from '@contracts';
+import { Crossfades } from './crossfade';
+import { Fallen } from './fallen';
+import { Memories } from './memory';
+import { poseNature } from './nature';
+import { movePlaceholder } from './placeholder';
+import { poseRobot } from './robots';
 
-/** Draws every unit in the match. Placeholder motion: bob while moving, lunge while attacking. */
+/** Draws every unit in the match, posed by what it is doing, and the ones that have just died. */
 export default {
   id: 'animation',
-  start: ({ scene }) => ({
-    frame({ time, units }) {
-      for (const { state, x, z } of units) {
-        // Offset by id, so that a crowd does not move in step.
-        const seconds = time + state.id * 0.37;
-        const moving = state.action === 'move';
-        scene.draw({
-          visual: state.type,
-          position: [x, moving ? Math.abs(Math.sin(seconds * 9)) * 0.12 : 0, z],
-          heading: headingOf(state.dirX, state.dirZ),
-          pitch: moving ? 0.08 : Math.max(0, Math.sin(seconds * 8)) * 0.25,
-          clip: { name: state.action, seconds },
-        });
-      }
-    },
-  }),
+  start: ({ scene, visuals }) => {
+    const memories = new Memories();
+    const crossfades = new Crossfades();
+    const fallen = new Fallen();
+    const clipLength = scene.clipLength.bind(scene);
+    return {
+      matchStarted() {
+        memories.clear();
+        crossfades.clear();
+        fallen.clear();
+      },
+      frame(frame) {
+        memories.update(frame);
+        crossfades.keep(new Set(frame.units.map(({ state }) => state.id)));
+        for (const unit of frame.units) {
+          const { state, x, z } = unit;
+          const memory = memories.of(unit);
+          let pose = (state.side === 'robots' ? poseRobot : poseNature)(unit, memory);
+          const visual = visuals.get(state.type);
+          if (visual && 'parts' in visual) pose = movePlaceholder(pose, unit, memory);
+          const clip = { name: pose.clip, seconds: pose.seconds };
+          scene.draw({
+            visual: state.type,
+            position: [x, pose.lift ?? 0, z],
+            heading: headingOf(state.dirX, state.dirZ),
+            pitch: pose.lean ?? 0,
+            clip,
+            clipFrom: crossfades.next(state.id, clip, frame.dt),
+          });
+        }
+        for (const event of frame.events) if (event.type === 'unit-died') fallen.add(event.unit);
+        for (const item of fallen.update(frame.dt, clipLength)) scene.draw(item);
+      },
+    };
+  },
 } satisfies GameModule;

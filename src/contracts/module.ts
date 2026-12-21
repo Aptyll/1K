@@ -1,6 +1,6 @@
 import type { Controls } from './controls';
 import type { Command, MatchEvent, MatchSession, MatchState, Simulation, UnitState } from './match';
-import type { Scene, ServiceFactories } from './services';
+import type { Audio, Scene, ServiceFactories } from './services';
 import type { SettingsStore } from './settings';
 import type { VisualDef } from './visuals';
 
@@ -27,6 +27,7 @@ export interface Game {
   readonly visuals: ReadonlyMap<string, VisualDef>;
   readonly settings: SettingsStore;
   readonly controls: Controls;
+  readonly audio: Audio;
   /** The current match. Read these when needed, because a new match replaces them. */
   readonly session: MatchSession;
   readonly simulation: Simulation;
@@ -36,6 +37,8 @@ export interface Game {
   startMatch(session: MatchSession): void;
   /** Takes the local player out of the match, without asking. */
   leaveMatch(): void;
+  /** Starts another match with the same players. */
+  playAgain(): void;
   /** A full-screen HTML layer of the module's own. */
   overlay(moduleId: string): HTMLElement;
 }
@@ -48,6 +51,11 @@ export interface ModuleInstance {
    * next, as a lobby does. Otherwise a new local match starts.
    */
   matchLeft?(): boolean;
+  /**
+   * Called when the player asks for another match. Return true to start it, as an
+   * online match must. Otherwise the same players start again on this machine.
+   */
+  playAgain?(): boolean;
   /** Called once per rendered frame, in no particular order between modules. */
   frame?(frame: Frame): void;
 }

@@ -18,12 +18,10 @@ export default {
     // Somebody who followed an invite came to join a friend, so they get the lobby.
     const newcomer = firstVisit() && !query.has('room');
     let playing = false;
-    let resultShown = false;
     let backdropPending = true;
     const openLobby = () => {
       playing = false;
       backdropPending = true;
-      screen.showResult(null);
       screen.setOpen(true);
     };
     const platform = new DemoPlatform();
@@ -36,9 +34,7 @@ export default {
 
     function play(session: MatchSession): void {
       playing = true;
-      resultShown = false;
       backdropPending = false;
-      screen.showResult(null);
       screen.setOpen(false);
       game.startMatch(session);
     }
@@ -48,6 +44,12 @@ export default {
         openLobby();
         return true;
       },
+      playAgain() {
+        // Online, the others are still seated in the lobby. Here, nobody would play their seats.
+        const online = game.session.setup.players.filter(({ control }) => control === 'human').length > 1;
+        if (online) openLobby();
+        return online;
+      },
       frame({ match }) {
         if (firstMatch) {
           // Waits for the first frame, when every module is ready for a new match.
@@ -56,11 +58,6 @@ export default {
         } else if (backdropPending || (!playing && match.winner)) {
           backdropPending = false;
           game.startMatch(createBackdropSession());
-        } else if (playing && match.winner && !resultShown) {
-          resultShown = true;
-          const { setup, localPlayerId } = game.session;
-          const won = setup.players.some(({ id, side }) => id === localPlayerId && side === match.winner);
-          screen.showResult(won ? 'You won' : 'You lost');
         }
       },
     };

@@ -13,7 +13,7 @@ COORDINATES = {"Object": "part-object", "Generated": "part-generated"}
 
 
 def open_collection(name: str | None) -> None:
-    """Keeps only one collection in the scene. A shared benchmark piece has it outside any scene."""
+    """Shows only one collection. Without a name, a lone one that is in no scene, as in a benchmark piece."""
     scene = bpy.context.scene
     if name is None:
         if scene.objects or len(bpy.data.collections) != 1:
@@ -126,13 +126,12 @@ def _remember_coordinates(part: bpy.types.Object) -> None:
         layer.data.foreach_set("vector", values.astype(np.float32).ravel())
 
 
-def _use_remembered_coordinates(tree: bpy.types.NodeTree, done: set[bpy.types.NodeTree]) -> None:
-    if tree in done:
-        return
-    done.add(tree)
+def _use_remembered_coordinates(tree: bpy.types.NodeTree) -> None:
     for node in list(tree.nodes):
         if node.bl_idname == "ShaderNodeGroup" and node.node_tree:
-            _use_remembered_coordinates(node.node_tree, done)
+            if any(inner.bl_idname in ("ShaderNodeTexCoord", "ShaderNodeGroup") for inner in node.node_tree.nodes):
+                node.node_tree = node.node_tree.copy()
+                _use_remembered_coordinates(node.node_tree)
         if node.bl_idname != "ShaderNodeTexCoord" or node.object:
             continue
         for output, attribute in COORDINATES.items():
@@ -154,10 +153,10 @@ def join(parts: list[bpy.types.Object], name: str) -> bpy.types.Object:
     if len(parts) > 1:
         with bpy.context.temp_override(active_object=whole, object=whole, selected_editable_objects=parts, selected_objects=parts):
             bpy.ops.object.join()
-    done: set[bpy.types.NodeTree] = set()
     for slot in whole.material_slots:
+        slot.material = slot.material.copy()
         if slot.material.node_tree:
-            _use_remembered_coordinates(slot.material.node_tree, done)
+            _use_remembered_coordinates(slot.material.node_tree)
     whole.name = whole.data.name = name
     apply_modifier(whole, "TRIANGULATE")
     return whole

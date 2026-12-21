@@ -1,11 +1,6 @@
-import { FIELD } from '@contracts';
-import type { MatchState, Side, UnitState } from '@contracts';
+import type { BaseState, BuildingState, MatchState } from '@contracts';
 import { describe, expect, it } from 'vitest';
-import { MatchView, findFront, formatTime } from './match-view';
-
-const unit = (side: Side, x: number): UnitState => ({
-  id: x, type: 'test', side, x, z: 0, dirX: 1, dirZ: 0, hp: 1, maxHp: 1, action: 'move',
-});
+import { MatchView, formatTime } from './match-view';
 
 const setup = {
   seed: 1,
@@ -16,54 +11,81 @@ const setup = {
   ],
 } as const;
 
+const options = [{ cost: 50 }, { cost: 190 }];
+const base = (): BaseState => ({ hp: 10, maxHp: 10, shields: 3, safeUntilTick: 0 });
+
 const createMatch = (): MatchState => ({
   tick: 0,
   winner: null,
-  bases: { robots: { hp: 10, maxHp: 10 }, nature: { hp: 10, maxHp: 10 } },
-  players: setup.players.map(({ id, side }) => ({ id, side, gold: 100 })),
+  beat: { everyTicks: 240, nextTick: 240 },
+  endsAtTick: 14400,
+  land: { border: 7, capture: 0 },
+  cornered: { robots: 1, nature: 1 },
+  bases: { robots: base(), nature: base() },
+  players: setup.players.map(({ id, side }) => ({ id, side, gold: 100, income: 39, surrendered: false })),
   units: [],
   buildings: [],
 });
 
-describe('findFront', () => {
-  it('is the middle of an empty field', () => {
-    expect(findFront({ units: [] })).toBe(0);
-  });
-
-  it('is halfway between the leading units', () => {
-    expect(findFront({ units: [unit('robots', -30), unit('robots', 10), unit('nature', 14), unit('nature', 40)] })).toBe(12);
-  });
-
-  it('moves towards a side that has no units', () => {
-    expect(findFront({ units: [unit('robots', 20)] })).toBe((20 + FIELD.baseX) / 2);
-  });
-});
-
 describe('MatchView', () => {
-  it('measures income, and spending does not lower it', () => {
-    const view = new MatchView({ setup, localPlayerId: 'a' });
+  it('reads the border, the push on the next strip and the next wave', () => {
     const match = createMatch();
-    let income = 0;
-    for (match.tick = 0; match.tick < 400; match.tick++) {
-      match.players[0]!.gold += match.tick === 390 ? -80 : 0.5;
-      ({ income } = view.read(match, []));
-    }
-    expect(income).toBeCloseTo(10);
+    Object.assign(match, { tick: 60, land: { border: 8, capture: -0.5 } });
+    const view = new MatchView({ setup, localPlayerId: 'a' }, options).read(match, []);
+    expect(view.frontX).toBe(7);
+    expect(view.pushX).toBe(3.5);
+    expect(view.wave).toBeCloseTo(0.25);
+    expect(view.income).toBe(39);
   });
 
   it('lists teammates, but not opponents or the local player', () => {
-    const view = new MatchView({ setup, localPlayerId: 'a' }).read(createMatch(), []);
+    const view = new MatchView({ setup, localPlayerId: 'a' }, options).read(createMatch(), []);
     expect(view.teammates).toEqual([{ id: 'b', name: 'Ben', gold: 100 }]);
     expect(view.sides.robots.names).toEqual(['Ann', 'Ben']);
   });
 
   it('warns for a few seconds after a hit on the local core only', () => {
-    const view = new MatchView({ setup, localPlayerId: 'a' });
+    const view = new MatchView({ setup, localPlayerId: 'a' }, options);
     const match = createMatch();
     expect(view.read(match, [{ type: 'base-hit', side: 'nature', damage: 1 }]).coreUnderAttack).toBe(false);
     expect(view.read(match, [{ type: 'base-hit', side: 'robots', damage: 1 }]).coreUnderAttack).toBe(true);
     match.tick = 200;
     expect(view.read(match, []).coreUnderAttack).toBe(false);
+  });
+
+  it('explains the damage bonus once, when a side is pushed far back', () => {
+    const view = new MatchView({ setup, localPlayerId: 'a' }, options);
+    const match = createMatch();
+    match.cornered.nature = 1.14;
+    expect(view.read(match, []).sides.nature.cornered).toBe(1);
+    match.cornered.nature = 1.28;
+    expect(view.read(match, []).notice?.text).toContain('enemy is cornered');
+    match.tick = 100;
+    expect(view.read(match, []).notice?.text).toContain('enemy is cornered');
+    match.tick = 200;
+    expect(view.read(match, []).notice?.text ?? '').not.toContain('cornered');
+  });
+
+  it('points out unspent gold briefly and at most three times, but not while the player may be saving up', () => {
+    const view = new MatchView({ setup, localPlayerId: 'a' }, options);
+    const match = createMatch();
+    const building = { ownerId: 'a' } as BuildingState;
+    match.tick = 120;
+    view.read(match, [{ type: 'building-placed', building }]);
+    match.tick = 620;
+    match.players[0]!.gold = 150;
+    expect(view.read(match, []).notice).toBeNull();
+
+    match.players[0]!.gold = 210;
+    const shownAt: number[] = [];
+    let shown = false;
+    for (; match.tick < 10_000; match.tick++) {
+      const { notice } = view.read(match, []);
+      if (notice && !shown) shownAt.push(match.tick);
+      shown = notice !== null;
+    }
+    // 6 seconds on and 45 off, at 20 ticks a second.
+    expect(shownAt).toEqual([620, 1640, 2660]);
   });
 });
 

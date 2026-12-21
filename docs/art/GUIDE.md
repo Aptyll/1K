@@ -8,22 +8,45 @@ Working rules for everyone who makes something you can see. Status: the art dire
 
 Test every piece against one idea: robots are **assembled**, nature is **grown**.
 
+## Stylized is the goal
+
+**We commit fully to stylized. Reality is what we study, not what we copy.** Look at real things to learn how they are built, grow, wear and catch light. Then simplify and exaggerate what you learned.
+
+The trap is the middle: a simple shape with realistic surface, light or shadow on it. It looks like an unfinished realistic picture, not a finished stylized one. For every piece, ask which parts are still in that middle.
+
+| Stuck in the middle | Fully stylized |
+|---|---|
+| Real proportions | One feature pushed until it is almost too much, the rest made simpler |
+| A plain ball or box with fine surface noise | A designed shape with flat, clean surfaces |
+| Hundreds of thin blades or leaves | A few big leaf clumps with one clear outline each, and light tops with dark undersides |
+| Realistic liquid, grass, bark or rock texture | Two or three flat tones in planned shapes |
+| Gray or black shadows | Colored shadows: cool blue-violet on the robot side, deep teal-green on the nature side |
+| Smooth realistic glow on a sphere | A core with a drawn shape inside and a clear, stepped falloff |
+| Detail copied from a photo | Detail placed on purpose, at the focus only |
+| Neutral standing pose | A pose with an attitude: who is this, and what does it want? |
+
+Units improve through stronger poses, proportion and personality, not through more detail.
+
 ## The look
 
 Smooth, confident shapes with a soft sheen, large calm surfaces and a little light where it matters. The two pieces that set the bar:
 
-- **Robots:** the pearl robots, `/mnt/project-files/robots-luminous-arcane/lineup-first-look.png`. Separate pearl shells held together by a warm glowing heart. A bigger heart means a stronger unit.
+- **Robots:** the pearl robots, `/mnt/project-files/robots-luminous-arcane/lineup-first-look.png`, and the shield guardian, `/mnt/project-files/robots-sleek/guardian-game-view.png`. Clean pearl shells around a warm glowing heart. A bigger heart means a stronger unit.
 - **Nature:** the living ram, `/mnt/project-files/plants-sleek/living-ram-shared-scene.png`. Overlapping leaves and petals over muscle and root.
 
 | | Robots (left) | Nature (right) |
 |---|---|---|
 | Shapes | Clean arcs and shells with visible gaps, symmetrical | Continuous curves, overlapping leaves, slightly uneven |
 | Stance | Upright, balanced, held up | Low, long, weight forward |
-| Main color, 60% | Pearl `#EAE7EF` | Jade `#3FA35F` |
+| Main color, 60% | Pearl `#EAE7EF` | Jade `#35B07A` |
 | Second, 25% | Graphite `#23242F` | Plum wood `#4A2A3C` |
-| Accent, 10% | Orange paint `#D9601F`, mostly on buildings | Yellow-green tips `#CBE06A` |
+| Accent, 10% | Orange paint `#D9601F`, mostly on buildings | Pale leaf tips `#DDEFA0` |
 | Light, 5% | Amber heart `#FFA12B`, violet working light `#8A78F0` | Blossom pink `#FF4FA8` |
 | Ground | Pale concrete, cool slate road `#4B535E` | Rock and moss, mossy road `#454F42` |
+
+For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. These rings are thin and quiet. The selection ring sits outside them, solid and brighter, with a thin dark edge on both sides so it shows on jade ground. Selection and health bars stay green for yours and red for the enemy, as strategy players expect. The controls module draws both rings. Violet against pink must never carry meaning on its own.
+
+Deep plum is almost as dark as the mossy road, so the shared `bark` look lightens surfaces that face up. Keep the material at `#4A2A3C` and do not paint a lighter top. Scenery wood that should stay back can start darker. Model a few long grooves on big trunks and leave small parts such as horns plain.
 
 Nature is never mostly white or cream, because the robots are. Nature never glows violet. Nobody glows cyan.
 
@@ -32,7 +55,10 @@ Nature is never mostly white or cream, because the robots are. Nature never glow
 People click and play at once, on an ordinary laptop, with up to 300 units on screen.
 
 - Get quality from shape, shared materials and light, not from textures or triangle counts.
-- Use a few flat materials with a base color, roughness and glow. The game shows those today. Blender-only shader tricks do not survive export.
+- Use the shared materials: name the Blender material after a look, such as `pearl-shell` or `leaf`, and the game does the rest. `tools/art/materials.py` makes them and `src/modules/materials/README.md` lists them (both arrive with pull request 28). Blender-only shader tricks do not survive export.
+- Judge color and light in the game. Blender only shows a preview.
+- Do not paint shadow, edge light or glow into vertex colors, because the looks add them.
+- `heart-glow` is for the one heart only. Use `lamp-glow` for any other light.
 - Color changes within a part go in vertex colors where the renderer supports them, not in a texture.
 - Triangles, at most: runner 3,000, shooter 5,000, tank 8,000, giant or building 15,000. The tech lead owns the size and speed budgets in `CONTRIBUTING.md`, and those win.
 - Dense sculpts are fine as sources. The game version is what counts as done.
@@ -41,7 +67,7 @@ People click and play at once, on an ordinary laptop, with up to 300 units on sc
 
 - Units cross the screen **sideways**, seen from above. A flat shield, face or chest emblem that points forward becomes a sliver. Put the signature on the **top and flank**.
 - The top of each unit needs its own readable shape and its lightest color. All-dark legs vanish on the road.
-- A tank is about 150 pixels tall on a 1080p screen, and a runner about 75. Anything thinner than 0.08 m disappears.
+- A tank is about 125 pixels tall on a 1080p screen at the default zoom, and a runner about 62. Anything thinner than 0.1 m disappears.
 - Big, medium and small shapes at about 70 / 25 / 5. Leave at least half of each unit calm, with one focal point.
 - The road is the calmest thing on screen: low contrast, low saturation, no glow.
 
@@ -50,11 +76,11 @@ People click and play at once, on an ordinary laptop, with up to 300 units on sc
 Exact values are in `src/contracts/world.ts`, which wins.
 
 - **Lane:** 12 m wide in 4 x 4 m tiles, 1 m curbs, yards out to 19 m. The border starts at X = 0.
-- **Strips:** land changes sides in strips 7 m long. Each has two building plots on the far side of the lane and one low plot on the camera side.
+- **Strips:** land changes sides in strips 7 m long. Each has two building plots on the far side of the lane and one low plot on the camera side. The two center strips, X -7 to 7, have no plots: that is the open gorge.
 - **Heights:** runner 1.35 m, shooter 2.1, tank 2.7, giant 5.4. Long creatures stay under 4.2 m. Buildings: 5 m tall at most, 5.5 x 4 m on the ground.
 - **Camera side of the lane:** nothing taller than 1.2 m, harvesters included, or it hides the fight.
 - **Facing:** model facing -Y in Blender, origin on the ground between the feet.
-- **Camera:** 48 degrees down, long lens, 40 m of lane across. **Light:** one sun from the camera's upper left, soft cool rim, Khronos PBR Neutral color.
+- **Camera:** 48 degrees down, long lens, 48 m of lane across by default. Players can zoom in to 24 m. **Light:** one sun from the camera's upper left, soft cool rim, Khronos PBR Neutral color.
 
 ## Who makes what
 
@@ -62,19 +88,14 @@ One owner per piece. Owners ask each other for help, hand work over freely, and 
 
 | Slot | Owner | Piece |
 |---|---|---|
-| `robot-runner`, `robot-shooter` | Design robot units, luminous arcane style (**robot look lead**) | Glint, Longlight |
-| `robot-tank` | Model a polished robot character | The gate bearer, in the pearl look |
-| `robot-giant` | Design robot units, heroic sculpted style | Meridian |
-| `nature-tank`, `nature-runner` | Design plant units, sleek modern style (**nature look lead**) | The living ram, the blade runner |
-| `nature-giant` | Model a polished nature character | Huge melee sweep |
-| `nature-shooter` | Design plant units, luminous arcane style | Lobs a burst that hits an area |
-| Robot buildings | Design robot units, sleek modern style | One per robot unit, plus a low harvester |
-| Nature buildings | Design plant units, heroic sculpted style | One per nature unit, plus a low harvester |
-| `landmark-robot`, `landmark-nature` | Design faction bases and buildings | The cores, each with three shields that break one at a time |
+| `robot-tank` | Model a polished robot character | The gate bearer, in pearl with the violet gate |
+| `robot-runner`, `robot-shooter`, then `robot-giant` | Design robot units, luminous arcane style (**robot look lead**) | Glint, Longlight, Meridian |
+| `nature-tank`, `nature-runner`, then `nature-shooter` | Design plant units, sleek modern style (**nature look lead**) | The living ram, the blade runner |
+| `nature-giant` | Model the nature giant character | Hollowmane |
+| `landmark-robot`, `landmark-nature`, then unit buildings | Design faction bases and buildings | The cores, each with three shields that break one at a time |
 | `lane-robot`, `lane-nature` | The two environment threads | Road and yards on their half |
-| `backdrop` | Design battlefield concept art | Gorge, landmarks and layout |
-| `frontline` | Create arcade game concept art | The border, and which side owns each strip |
-| `light` | Explore color, lighting and mood | Light values, checked for colorblind players |
+| `frontline`, `backdrop` | Design battlefield concept art | The border, strip ownership, the gorge and layout |
+| `light` | Design lighting presets | Light values, checked for colorblind players |
 
 First playable, in this order: the border and strip ownership, one unit per side, all four roles told apart by silhouette, the cores, the buildings. **Rough versions of all of them beat one finished piece.**
 
@@ -104,7 +125,7 @@ Required for every piece, lights and effects included, before anyone outside the
 | Robot units | The nature look lead |
 | Nature units | The robot look lead |
 | Each environment, building set or effects set | Its counterpart on the other side |
-| Light, shaders, front line, backdrop | Test battlefield readability |
+| Light, shaders, border, backdrop | Test battlefield readability |
 | Animation | The owner of the model |
 
 **Beginner habits to catch in ourselves, and the fix**

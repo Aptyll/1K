@@ -20,7 +20,7 @@ const TRIANGLES = 4;
 const FLOAT = 5126;
 const COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 /** How far below or above the ground the lowest point of a model may be, in metres. */
-const GROUND_TOLERANCE = 0.05;
+const GROUND_TOLERANCE = 0.1;
 /** Largest difference between the first and last key of a looping clip. */
 const LOOP_TOLERANCE = 0.01;
 

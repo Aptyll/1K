@@ -5,6 +5,8 @@ struct Frame {
   eye: vec3f,
   time: f32,
   sunDirection: vec3f,
+  // Size of a shadow texel in metres.
+  shadowTexel: f32,
   sunColor: vec3f,
   skyColor: vec3f,
   groundColor: vec3f,
@@ -14,6 +16,7 @@ struct Frame {
   fillColor: vec3f,
   rimDirection: vec3f,
   rimColor: vec3f,
+  shadowMatrix: mat4x4f,
 }
 
 struct Instance {
@@ -33,6 +36,10 @@ struct Material {
   occlusion: f32,
   cutoff: f32,
   look: u32,
+  // The joint that carries the heart, on animated models.
+  heartJoint: u32,
+  // The model's glowing heart in its rest pose: centre and radius, or zeros. The same for every material.
+  heart: vec4f,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
