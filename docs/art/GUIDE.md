@@ -39,14 +39,14 @@ Smooth, confident shapes with a soft sheen, large calm surfaces and a little lig
 | Shapes | Clean arcs and shells with visible gaps, symmetrical | Continuous curves, overlapping leaves, slightly uneven |
 | Stance | Upright, balanced, held up | Low, long, weight forward |
 | Main color, 60% | Pearl `#EAE7EF` | Jade `#35B07A` |
-| Second, 25% | Graphite `#23242F` | Plum wood: `#875570` where a creature's horns and legs catch light, `#4A2A3C` underneath and in scenery |
+| Second, 25% | Graphite `#23242F` | Plum wood `#4A2A3C` |
 | Accent, 10% | Orange paint `#D9601F`, mostly on buildings | Pale leaf tips `#DDEFA0` |
 | Light, 5% | Amber heart `#FFA12B`, violet working light `#8A78F0` | Blossom pink `#FF4FA8` |
 | Ground | Pale concrete, cool slate road `#4B535E` | Rock and moss, mossy road `#454F42` |
 
 For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. These rings are thin and quiet. The selection ring sits outside them, solid and brighter, with a thin dark edge on both sides so it shows on jade ground. Selection and health bars stay green for yours and red for the enemy, as strategy players expect. The controls module draws both rings. Violet against pink must never carry meaning on its own.
 
-Deep plum is almost as dark as the mossy road, so a creature's wood must be lighter on top or its legs and horns vanish in gray. Model a few long grooves on big trunks and leave small parts such as horns plain.
+Deep plum is almost as dark as the mossy road, so the shared `bark` look lightens surfaces that face up. Keep the material at `#4A2A3C` and do not paint a lighter top. Scenery wood that should stay back can start darker. Model a few long grooves on big trunks and leave small parts such as horns plain.
 
 Nature is never mostly white or cream, because the robots are. Nature never glows violet. Nobody glows cyan.
 
