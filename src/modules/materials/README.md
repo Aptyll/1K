@@ -33,6 +33,8 @@ standard look. `tools/art/materials.py` makes ready ones in the art guide's colo
   attribute for changes within a part, such as a pale leaf tip: `look("leaf", "#FFFFFF", painted=True)`.
 - **Roughness, metal and glow** in Blender are only a preview. The look decides them in the game.
 - Patterns follow the model's own position, so no look needs a UV map. They fade out before they get too small to see.
+- **A part drawn as its own model**, such as a shield that breaks off, does not know the heart of its neighbour. Add an
+  empty named `heart-marker` at the heart's centre, with its scale set to the heart's radius in metres.
 - **Blender only comes close.** The pearl colours, light steps, heart light and movement show only in the game.
   Judge a model there.
 

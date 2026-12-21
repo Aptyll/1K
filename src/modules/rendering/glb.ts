@@ -5,10 +5,12 @@ import type { Material, TextureSlot, TextureUse } from './material';
 import { identity, multiply } from './matrix';
 import type { Mat4 } from './matrix';
 import { MeshBuilder, positionOf } from './mesh';
-import type { Model } from './mesh';
+import type { Mesh, Model } from './mesh';
 import { RigBuilder, localMatrix } from './skeleton/rig';
 
 const TRIANGLES = 4;
+/** An empty of this name says where another model's heart is. Its scale is the heart's radius in metres. */
+const HEART_MARKER = 'heart-marker';
 const BLENDING = { OPAQUE: 'opaque', MASK: 'cutout', BLEND: 'blended' } as const;
 const WRAPPING: Record<number, GPUAddressMode> = { 33071: 'clamp-to-edge', 33648: 'mirror-repeat' };
 
@@ -92,9 +94,14 @@ export function modelFromGlb(data: ArrayBuffer, isSeeThrough: (material: string)
 
   const builder = new MeshBuilder(materials);
   const rig = RigBuilder.for(glb);
+  let marked: Mesh['heart'] | undefined;
   function visit(nodeIndex: number, parent: Mat4): void {
     const node = gltf.nodes![nodeIndex]!;
     const world = multiply(parent, localMatrix(node));
+    // Lets a separate part, such as a removable shield, be lit by a heart that another model draws.
+    if (node.name === HEART_MARKER) {
+      marked = [world[12]!, world[13]!, world[14]!, Math.hypot(world[0]!, world[1]!, world[2]!)];
+    }
     for (const primitive of node.mesh === undefined ? [] : gltf.meshes![node.mesh]!.primitives) {
       if ((primitive.mode ?? TRIANGLES) !== TRIANGLES) continue;
       const { POSITION, NORMAL, COLOR_0 } = primitive.attributes;
@@ -131,7 +138,8 @@ export function modelFromGlb(data: ArrayBuffer, isSeeThrough: (material: string)
   }
   for (const root of gltf.scenes?.[gltf.scene ?? 0]?.nodes ?? []) visit(root, identity());
 
-  const mesh = builder.build();
+  const built = builder.build();
+  const mesh = built.heart[3] || !marked ? built : { ...built, heart: marked };
   if (!mesh.indices.length) throw new Error('it contains no triangles');
   const images = (gltf.images ?? []).map(({ bufferView, mimeType = 'image/png' }, i) => {
     if (bufferView === undefined) throw new Error(`image ${i} is not packed inside the .glb`);

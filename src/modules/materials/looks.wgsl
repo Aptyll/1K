@@ -89,7 +89,7 @@ fn lightShield(p: MaterialPoint, foot: Footprint) -> vec4f {
   return vec4f(color, clamp(0.30 + 0.55 * edge + 0.16 * bands, 0.0, 0.92));
 }
 
-// Living wood in three broad flat tones that follow the form: pale on top, the model's own colour on
+// Living wood in three broad flat tones that follow the form: pale on top so it clears the dark ground, the model's own colour on
 // the sides, deep plum underneath. There is no pattern on purpose, because even detail reads as
 // camouflage on horns and legs. Grooves belong in the model, where they can follow the growth.
 fn bark(p: MaterialPoint, foot: Footprint) -> Look {
@@ -98,7 +98,7 @@ fn bark(p: MaterialPoint, foot: Footprint) -> Look {
   let height = p.normal.y + 0.16 * detail(p.local, 0.9, foot.metres);
   let under = 1.0 - smoothstep(-0.32, -0.20, height);
   let top = smoothstep(0.52, 0.64, height);
-  look.albedo = p.baseColor * mix(mix(vec3f(0.95), vec3f(0.55, 0.50, 0.72), under), vec3f(1.95, 1.60, 1.40), top);
+  look.albedo = p.baseColor * mix(mix(vec3f(0.95), vec3f(0.55, 0.50, 0.72), under), vec3f(2.2, 2.9, 2.4), top);
   look.metallic = 0.0;
   look.roughness = 0.70;
   look.softness = 0.20;
