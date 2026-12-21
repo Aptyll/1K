@@ -4,7 +4,7 @@ Working rules for everyone who makes something you can see. Status: the art dire
 
 ## The world
 
-**One consistent world that belongs to neither side.** An old stone road and bridge cross a river valley, with the same meadow, rock and golden trees from end to end. The two armies came here to fight over it. Only units, cores, buildings and one small pair of banners at the front line show who is who, and the ground never changes sides. The picture to build from is `/mnt/project-files/one-world/one-world.png`. It is bright and adventurous. No horror, clockwork, steampunk, gnomes or glowing mushrooms.
+**One consistent world that belongs to neither side.** An old stone road and bridge cross a river valley, with the same meadow, rock and muted golden trees from end to end. The two armies came here to fight over it. Only units, cores, buildings and one small pair of banners at the front line show who is who, and the ground never changes sides. The picture to build from is `/mnt/project-files/one-world/one-world.png`. It is bright and adventurous. No horror, clockwork, steampunk, gnomes or glowing mushrooms.
 
 **Do not over-design it.** That is the game director's brief for the world: few elements, big calm shapes, no added detail for its own sake. If a piece of scenery catches your eye before a unit does, simplify it or take it out.
 
@@ -17,10 +17,10 @@ Test every unit and building against one idea: robots are **assembled**, nature 
 | Meadow, lighter patches | `#586539`, `#606D3D` |
 | Rock | `#6E675E`, `#5C564F` |
 | Bushes | `#4D5A30`, `#586234` |
-| Tree crowns, trunks | `#7B5B2D` to `#946F35`, `#54443A` |
+| Tree crowns, trunks | `#695936` to `#7C6A42`, `#54443A` |
 | Water | `#2F6470` |
 
-Nothing in the world is as light as a robot or as vivid as a creature. Trees stay golden so that creatures never blend into them. No scenery glows.
+Nothing in the world is as light as a robot or as vivid as a creature. Trees are a muted ochre: golden enough that creatures never blend into them, dull enough that they never compete with a robot's heart. No scenery glows.
 
 ## Stylized is the goal
 
