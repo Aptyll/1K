@@ -1,6 +1,6 @@
-import { FIELD, LAND, PLOT_COUNT, isBridge, isHarvesterPlot, plotStrip, sideSign } from '@contracts';
+import { FIELD, LAND, PLOT_COUNT, borderX, isBridge, isHarvesterPlot, plotStrip, sideSign } from '@contracts';
 import type { BuildOption, BuildingState, DrawItem, Side } from '@contracts';
-import { VISIONS, area, averageLab, boundsOf, covered, difference, labAt, separation, shapeDifference, strongestStep, visibleChange } from './pictures';
+import { VISIONS, area, averageLab, boundsOf, changedPixels, covered, difference, labAt, separation, shapeDifference, strongestStep, visibleChange } from './pictures';
 import type { Lab, Mask, Picture, Vision } from './pictures';
 import { either } from './stage';
 import type { Box, Placed, Setting, Stage } from './stage';
@@ -28,6 +28,8 @@ export const LIMITS = {
   borderReach: 3,
   /** And how many times stronger than any other step. */
   borderLead: 1.5,
+  /** Difference between a border marker and what is behind it, in every kind of color vision. */
+  marker: 20,
   /** Spread of lightness within one side's half of the lane. */
   calm: 6,
   /** Share of the lane that can be seen past buildings and scenery. */
@@ -170,7 +172,7 @@ export function checkUnits(stage: Stage, units: ReadonlyMap<string, Side>): { fi
   return { findings, looks };
 }
 
-/** Looks at the empty lane, in squares the size of a small unit. */
+/** Looks at the empty lane, in squares the size of a small unit. The border may show there or by its markers. */
 export function checkGround(stage: Stage): Finding[] {
   const picture = stage.picture({});
   const columns: Picture[][] = [];
@@ -321,6 +323,51 @@ export function checkCrowd(stage: Stage, looks: readonly UnitLook[], perSide: nu
     finding('sides', worst.share, `have the color of their own side, at worst in ${worst.vision}`),
   ];
   return { findings, units };
+}
+
+/** Strips that robots hold: even, and two strips lost or won, where the border is on a bank and not on the bridge. */
+const BORDERS = [LAND.strips / 2 - 2, LAND.strips / 2, LAND.strips / 2 + 2];
+/** Far enough away to take the markers out of the picture. */
+const AWAY = 4;
+
+/**
+ * Whether something that stands at the border shows while both armies fight
+ * around it. It compares two pictures that differ only in where the border is,
+ * so it needs no list of markers.
+ */
+export function checkMarkers(stage: Stage, setting: Setting, looks: readonly UnitLook[], units: readonly Placed[], borders = BORDERS): { findings: Finding[]; pictures: Picture[] } {
+  const needs = Math.min(...looks.map(({ mask }) => area(mask)));
+  const pictures: Picture[] = [];
+  const findings = borders.map((border): Finding => {
+    const middle = borderX(border);
+    const fight = { ...setting, units: units.map((unit) => ({ ...unit, x: unit.x + middle })) };
+    const picture = stage.picture({ ...fight, border });
+    pictures.push(picture);
+    const away = stage.picture({ ...fight, border: border + (middle > 0 ? -AWAY : AWAY) });
+    const changed = changedPixels(picture, away, COLOR_VISIONS, LIMITS.marker);
+    const edges = [-1, 1].flatMap((end) => [-1, 1].map((side) => stage.toPixel(middle + end * LIMITS.borderReach, 0, side * FIELD.laneHalfWidth)[0]));
+    const [left, right] = [Math.min(...edges), Math.max(...edges)];
+    let near = 0;
+    for (const pixel of covered(changed)) if (pixel % picture.width >= left && pixel % picture.width <= right) near++;
+    const elsewhere = (area(changed) - near) / (picture.width - (right - left));
+    const lead = near / (right - left) / Math.max(elsewhere, 1e-6);
+    return {
+      check: 'Border shows',
+      subject: `by its markers in a fight at x = ${middle}`,
+      pass: near >= needs && lead >= LIMITS.borderLead,
+      detail: `${near} pixels show within ${LIMITS.borderReach} m (needs ${needs}, the smallest unit)${lead < LIMITS.borderLead ? ', but as much changes elsewhere' : ''}`,
+    };
+  });
+  return { findings, pictures };
+}
+
+/** The border has to show on the ground or by its markers. Not both. */
+export function eitherBorder(ground: readonly Finding[], markers: readonly Finding[]): Finding[] {
+  const shows = ground.filter(({ check }) => check === 'Border shows');
+  const rest = ground.filter(({ check }) => check !== 'Border shows');
+  const passes = (findings: readonly Finding[]) => findings.every(({ pass }) => pass);
+  if (passes(markers)) return [...markers, ...rest];
+  return passes(shows) ? [...ground] : [...shows, ...markers, ...rest];
 }
 
 export function cropMask(mask: Mask, box: Box): Mask {
