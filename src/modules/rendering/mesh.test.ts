@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { itemMatrix, multiply, viewProjection } from './matrix';
-import { FLOATS_PER_VERTEX, SHAPES, meshFromParts } from './mesh';
+import { SHAPES, VERTEX_LAYOUT, modelFromParts } from './mesh';
+import { computeTangents } from './tangents';
 
 const point = (m: Float32Array, [x, y, z]: number[]) =>
   [0, 1, 2, 3].map((row) => m[row]! * x! + m[4 + row]! * y! + m[8 + row]! * z! + m[12 + row]!);
@@ -27,12 +28,13 @@ test('on screen, +X is right, +Y is up, and nearer is a smaller depth', () => {
 });
 
 test.each(Object.keys(SHAPES) as (keyof typeof SHAPES)[])('every %s triangle faces outwards', (shape) => {
-  const { vertices, indices } = meshFromParts([{ shape, size: [1, 2, 3], at: [0, 0, 0], color: '#ffffff' }]);
-  const read = (index: number, offset: number) =>
-    [0, 1, 2].map((i) => vertices[index * FLOATS_PER_VERTEX + offset + i]!) as [number, number, number];
+  const { vertices, indices } = modelFromParts([{ shape, size: [1, 2, 3], at: [0, 0, 0], color: '#ffffff' }]).mesh;
+  const stride = VERTEX_LAYOUT.arrayStride;
+  const read = (index: number) => [...new Float32Array(vertices, index * stride, 3)] as [number, number, number];
+  const normalOf = (index: number) => new Int16Array(vertices, index * stride + 12, 3);
   let area = 0;
   for (let i = 0; i < indices.length; i += 3) {
-    const [a, b, c] = [read(indices[i]!, 0), read(indices[i + 1]!, 0), read(indices[i + 2]!, 0)];
+    const [a, b, c] = [read(indices[i]!), read(indices[i + 1]!), read(indices[i + 2]!)];
     const u = b.map((value, k) => value - a[k]!) as typeof a;
     const v = c.map((value, k) => value - a[k]!) as typeof a;
     const face = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
@@ -40,8 +42,23 @@ test.each(Object.keys(SHAPES) as (keyof typeof SHAPES)[])('every %s triangle fac
     area += size;
     // Triangles that collapse to a line at a pole or a tip face nowhere.
     if (size < 1e-6) continue;
-    const normal = read(indices[i]!, 3);
-    expect(face[0]! * normal[0] + face[1]! * normal[1] + face[2]! * normal[2]).toBeGreaterThan(0);
+    const normal = normalOf(indices[i]!);
+    expect(face[0]! * normal[0]! + face[1]! * normal[1]! + face[2]! * normal[2]!).toBeGreaterThan(0);
   }
   expect(area).toBeGreaterThan(1);
+});
+
+test('a vertex between normal and mirrored texture areas is split for the normal map', () => {
+  // Two triangles that share the edge x = 0, with u running away from it on both sides.
+  const { tangents, origins, indices } = computeTangents(
+    [0, 0, 0, 0, 1, 0, 1, 0, 0, -1, 0, 0],
+    [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+    [0, 1, 0, 0, 1, 1, 1, 1],
+    [0, 2, 1, 0, 1, 3],
+  );
+  expect(origins).toEqual([0, 1, 2, 3, 0, 1]);
+  expect(indices).toEqual([0, 2, 1, 4, 5, 3]);
+  // Each side points along its own u, and green stays up on both.
+  expect([...tangents.slice(0, 4)]).toEqual([1, 0, 0, 1]);
+  expect([...tangents.slice(16, 20)].map((value) => value + 0)).toEqual([-1, 0, 0, -1]);
 });

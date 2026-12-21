@@ -25,4 +25,4 @@ from `shade.ts`, which repeats the shader's matte light, so change both together
 
 ## Waiting on the renderer
 
-The renderer does not use `fill`, `rim`, `exposure` or `bloom` until "Render textures and shadows" adds them.
+The renderer does not use `bloom` yet. "Render textures and shadows" adds it.

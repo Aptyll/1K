@@ -1,52 +1,41 @@
-@font-face {
-  font-family: Saira;
-  src: url('./fonts/saira-latin-wdth-normal.woff2') format('woff2');
-  font-weight: 100 900;
-  font-stretch: 50% 125%;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122;
-}
-@font-face {
-  font-family: Saira;
-  src: url('./fonts/saira-latin-ext-wdth-normal.woff2') format('woff2');
-  font-weight: 100 900;
-  font-stretch: 50% 125%;
-  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02D9, U+1E00-1E9F, U+1EF2-1EFF;
-}
-
 /* While the lobby is open, the match behind it is only a backdrop, so its HUD is hidden. */
 #overlays:has(> [data-module='lobby'].open) > [data-module='ui'] { visibility: hidden; }
 
 [data-module='lobby'] {
   color-scheme: dark;
-  --panel: #10272a; --deep: #0a1b1e; --raised: #1b3a3d; --line: #2d5053;
-  --ink: #f8f1e4; --soft: #b3c6c3;
-  --robots: #ff7a52; --nature: #c8f04a; --go: #ffd9a0; --go-ink: #2b1a08;
+  /* The HUD's palette and font, with the same colours as a fallback in case it is missing. */
+  --plate: var(--hud-plate, rgb(20 24 31 / .84));
+  --panel: #14181f; --deep: #0c0f14; --raised: #272d38; --hover: #37404f; --line: #46505f;
+  --ink: var(--hud-text, #f6f0e4); --soft: var(--hud-muted, #b9bcc2);
+  --robots: var(--hud-robots, #efe6d6); --robots-accent: var(--hud-robots-accent, #f0762f);
+  --nature: var(--hud-nature, #45b368); --nature-accent: var(--hud-nature-accent, #ff6db6);
+  --go: #ffd9a0; --go-ink: #2b1a08;
   z-index: 10;
   color: var(--ink);
-  font: 16px/1.45 Saira, 'Segoe UI', system-ui, sans-serif;
+  font: 16px/1.45 var(--hud-font, system-ui, sans-serif);
 
   * { box-sizing: border-box; min-width: 0; }
   h1, h2, h3, p { margin: 0; }
-  h1, h2 { font-weight: 700; font-stretch: 88%; line-height: 1.1; }
+  h1, h2 { font-weight: 700; line-height: 1.1; }
   h1 { font-size: 34px; overflow-wrap: anywhere; }
   h2 { font-size: 20px; }
   [hidden] { display: none; }
 
   button, input, select { font: inherit; color: inherit; border-radius: 6px; min-height: 44px; }
   button { border: 0; padding: 0 16px; font-weight: 600; background: var(--raised); cursor: pointer; white-space: nowrap; pointer-events: auto; }
-  button:hover:not(:disabled) { background: #28504f; }
+  button:hover:not(:disabled) { background: var(--hover); }
   button:active:not(:disabled) { transform: translateY(1px); }
   button:disabled { color: var(--soft); cursor: default; background: transparent; }
-  .plain { background: rgb(10 27 30 / .8); }
+  .plain { background: var(--plate); }
   .link { background: none; min-height: 24px; padding: 0; text-decoration: underline; color: var(--go); }
   .go, .go:hover:not(:disabled) { background: var(--go); color: var(--go-ink); }
   .go:hover:not(:disabled) { background: #ffe8c4; }
   input, select { width: 100%; background: var(--deep); border: 1px solid var(--line); padding: 0 12px; }
-  input::placeholder { color: #93aaa7; opacity: 1; }
+  input::placeholder { color: #9aa1ad; opacity: 1; }
   :focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .pair { display: flex; gap: 8px; }
-  .error { color: #ffb59c; }
+  .error { color: var(--hud-danger, #ff6a55); }
   .error:empty { display: none; }
   .quiet { color: var(--soft); font-size: 15px; }
   .switch { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--deep); }
@@ -58,18 +47,21 @@
   &.open .screen { height: 100%; min-height: 620px; display: grid; grid-template-columns: minmax(0, 1fr) 352px; }
 
   .stage { display: grid; grid-template-rows: auto 1fr auto; }
-  header { display: flex; gap: 16px; align-items: flex-start; padding: 20px 24px 48px; background: linear-gradient(rgb(9 38 43 / .9), transparent); }
-  header > div:first-child { flex: 1; text-shadow: 0 1px 6px #06181a; }
-  footer { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; padding: 60px 24px 20px; background: linear-gradient(transparent, rgb(9 28 30 / .92) 55%); }
+  header { display: flex; gap: 16px; align-items: flex-start; padding: 20px 24px 48px; background: linear-gradient(rgb(12 15 20 / .9), transparent); }
+  header > div:first-child { flex: 1; text-shadow: 0 1px 6px #0c0f14; }
+  footer { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; padding: 60px 24px 20px; background: linear-gradient(transparent, rgb(12 15 20 / .92) 55%); }
 
   /* Teams face each other across the battle, on the side they will play. */
   #lobby-seats { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 0 24px; }
   .team { --side: var(--robots); width: min(272px, 46%); display: grid; gap: 10px; }
   .team.nature { --side: var(--nature); }
-  .team h2 { font-size: 26px; text-shadow: 0 1px 6px #06181a; }
+  .team h2 { font-size: 26px; text-shadow: 0 1px 6px #0c0f14; }
   .team.nature h2 { text-align: right; }
-  .seat { min-height: 124px; display: flex; flex-direction: column; justify-content: center; padding: 14px 16px; background: rgb(10 27 30 / .86); border-radius: 8px; border-bottom: 4px solid var(--side); }
-  .seat strong { font-size: 22px; line-height: 1.2; font-stretch: 88%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .seat { min-height: 124px; display: flex; flex-direction: column; justify-content: center; padding: 14px 16px; background: var(--plate); border-radius: 8px; border-bottom: 4px solid var(--side); }
+  /* Robots have cut corners and nature has leaf curves, so the sides differ by shape as well as colour. */
+  .robots .seat { border-radius: 0; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+  .nature .seat { border-radius: 26px 0 0 0; }
+  .seat strong { font-size: 22px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seat span { font-size: 15px; color: var(--soft); }
   .seat .yes { color: var(--side); font-weight: 600; }
   .seat .pair { margin-top: 8px; gap: 6px; flex-wrap: wrap; }
@@ -81,8 +73,8 @@
   #lobby-chat-form { display: flex; gap: 6px; }
   #lobby-go { text-align: right; }
   #lobby-go p { margin-bottom: 8px; font-size: 15px; }
-  #lobby-go button { min-height: 60px; padding: 0 40px; font-size: 24px; font-weight: 700; font-stretch: 88%; }
-  #lobby-go button:disabled { background: #41595a; color: var(--soft); }
+  #lobby-go button { min-height: 60px; padding: 0 40px; font-size: 24px; font-weight: 700; }
+  #lobby-go button:disabled { background: #3a424f; color: var(--soft); }
 
   aside { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
   #lobby-me { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
@@ -91,7 +83,7 @@
   #lobby-room { padding: 16px 18px; background: var(--raised); }
   #lobby-access { width: auto; min-height: 38px; font-size: 15px; background: var(--panel); }
   .code { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
-  #lobby-code { font-size: 38px; font-weight: 700; font-stretch: 88%; line-height: 1.2; letter-spacing: .04em; user-select: all; }
+  #lobby-code { font-size: 38px; font-weight: 700; line-height: 1.2; letter-spacing: .04em; user-select: all; }
   #lobby-access-note { color: var(--soft); font-size: 15px; }
   #lobby-join-form { display: flex; gap: 8px; margin-top: 12px; }
   #lobby-join-form button { background: var(--panel); }
@@ -111,7 +103,7 @@
   .person button { min-height: 40px; padding: 0 13px; font-size: 15px; }
   .face { position: relative; flex: none; width: 40px; height: 40px; }
   .face svg { display: block; border-radius: 6px; }
-  .face i { position: absolute; right: -4px; bottom: -4px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--panel); background: #7b8f8d; }
+  .face i { position: absolute; right: -4px; bottom: -4px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--panel); background: #7d8592; }
   .face .online { background: #6fe08a; }
   .face .away { background: #ffd05a; }
   .empty { padding: 20px 0; color: var(--soft); }
@@ -119,12 +111,12 @@
 
   #lobby-toasts { position: fixed; z-index: 5; top: 92px; left: 50%; transform: translateX(-50%); width: min(400px, calc(100% - 32px)); display: grid; gap: 8px; }
   &.open #lobby-toasts { left: calc((100% - 352px) / 2); }
-  .toast { background: var(--ink); color: #10272a; border-radius: 8px; padding: 12px 16px; box-shadow: 0 8px 28px rgb(0 0 0 / .35); animation: lobby-drop .22s ease-out; }
+  .toast { background: var(--ink); color: #14181f; border-radius: 8px; padding: 12px 16px; box-shadow: 0 8px 28px rgb(0 0 0 / .35); animation: lobby-drop .22s ease-out; }
   .toast .pair { margin-top: 10px; }
   .toast button { color: var(--ink); }
 
   dialog { width: min(440px, calc(100% - 32px)); border: 0; border-radius: 12px; padding: 24px; background: var(--panel); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .5); }
-  dialog::backdrop { background: rgb(6 18 20 / .72); }
+  dialog::backdrop { background: rgb(8 10 14 / .72); }
   dialog h2 { font-size: 26px; margin-bottom: 6px; }
   .close { float: right; margin: -6px -8px 0 0; }
   #lobby-code-form { margin: 18px 0; }
@@ -134,8 +126,9 @@
 
   .in-match { display: none; }
   &.playing .in-match { display: block; }
-  #lobby-quit { position: absolute; top: 14px; right: 16px; }
-  .result { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); padding: 32px 56px; text-align: center; border-radius: 12px; background: rgb(10 27 30 / .92); }
+  /* Below the HUD's gold panel, until this moves into the Escape menu. */
+  #lobby-quit { position: absolute; top: calc(56 * var(--hud-u, 1px)); right: 0; }
+  .result { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); padding: 32px 56px; text-align: center; border-radius: 12px; background: var(--plate); }
   .result h2 { font-size: 48px; margin-bottom: 18px; }
 
   @media (max-width: 900px) {
