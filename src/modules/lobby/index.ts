@@ -2,7 +2,7 @@ import type { GameModule, MatchSession } from '@contracts';
 import { DemoPlatform } from './demo-platform';
 import { OnlinePlatform } from './online-platform';
 import { createScreen } from './screen';
-import { isNewcomer, markPlayed, recordWin } from './profile';
+import { isNewcomer, markPlayed, rememberDifficulty } from './profile';
 import { createBackdropSession, createFirstSession } from './session';
 
 /**
@@ -23,7 +23,7 @@ export default {
     let playing = false;
     let backdropPending = true;
     let menuChecked = false;
-    let resultCounted = false;
+    let ended = false;
     const openLobby = () => {
       markPlayed();
       playing = false;
@@ -64,7 +64,11 @@ export default {
         openLobby();
         return true;
       },
-      playAgain() {
+      playAgain(difficulty) {
+        if (difficulty) {
+          rememberDifficulty(difficulty);
+          screen.setComputers(difficulty);
+        }
         // Online, the others are still seated in the lobby. Here, nobody would play their seats.
         const online = game.session.setup.players.filter(({ control }) => control === 'human').length > 1;
         if (online) openLobby();
@@ -83,15 +87,9 @@ export default {
         } else if (backdropPending || (!playing && match.winner)) {
           backdropPending = false;
           game.startMatch(createBackdropSession());
-        } else if (!match.winner) {
-          resultCounted = false;
-        } else if (playing && !resultCounted) {
-          resultCounted = true;
-          markPlayed();
-          const { setup, localPlayerId } = game.session;
-          const won = setup.players.some(({ id, side }) => id === localPlayerId && side === match.winner);
-          if (won && recordWin()) screen.stepUp();
         }
+        if (playing && match.winner && !ended) markPlayed();
+        ended = match.winner !== null;
       },
     };
   },
