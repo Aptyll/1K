@@ -1,4 +1,4 @@
-import { BUILD_SLOTS_PER_SIDE } from '@contracts';
+import { PLOT_COUNT } from '@contracts';
 import type { GameModule } from '@contracts';
 
 /** Placeholder: base health, gold, and one button per building. */
@@ -24,9 +24,12 @@ export default {
           button.onclick = () => {
             const player = localPlayer();
             if (!player) return;
-            const taken = new Set(game.simulation.state.buildings.filter((b) => b.side === player.side).map((b) => b.slot));
-            const slot = Array.from({ length: BUILD_SLOTS_PER_SIDE }, (_, i) => i).find((i) => !taken.has(i));
-            if (slot !== undefined) game.send({ type: 'build', playerId: player.id, building, slot });
+            // Nearest to the border, until plots can be clicked.
+            const middle = PLOT_COUNT / 2;
+            const free = Array.from({ length: PLOT_COUNT }, (_, plot) => plot)
+              .filter((plot) => !game.simulation.previewBuild(player.id, building, plot).problem)
+              .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+            if (free[0] !== undefined) game.send({ type: 'build', playerId: player.id, building, plot: free[0] });
           };
           return button;
         }),
@@ -39,8 +42,8 @@ export default {
       frame({ match }) {
         const { robots, nature } = match.bases;
         const gold = Math.floor(localPlayer()?.gold ?? 0);
-        const result = match.winner ? `  ·  ${match.winner} win` : '';
-        const text = `Robots ${robots.hp}  ·  Gold ${gold}  ·  Nature ${nature.hp}${result}`;
+        const result = match.winner ? `  ·  ${match.winner} wins` : '';
+        const text = `Robots ${robots.shields} shields  ·  Gold ${gold}  ·  Land ${match.land.border}  ·  Nature ${nature.shields} shields${result}`;
         if (status.textContent !== text) status.textContent = text;
       },
     };

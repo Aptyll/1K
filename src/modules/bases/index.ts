@@ -1,4 +1,4 @@
-import { FIELD, buildSlotPosition, headingOf, sideSign } from '@contracts';
+import { FIELD, plotPosition, headingOf, sideSign } from '@contracts';
 import type { GameModule, Side } from '@contracts';
 
 const BASES: Record<Side, string> = { robots: 'robot-base', nature: 'nature-base' };
@@ -18,9 +18,9 @@ export default {
     );
     return {
       frame({ match }) {
-        for (const { type, side, slot } of match.buildings) {
-          const { x, z } = buildSlotPosition(side, slot);
-          scene.draw({ visual: type, position: [x, 0, z], heading: facingEnemy(side) });
+        for (const { type, side, plot, level } of match.buildings) {
+          const { x, z } = plotPosition(plot);
+          scene.draw({ visual: type, position: [x, 0, z], heading: facingEnemy(side), scale: 0.8 + level * 0.1 });
         }
       },
     };

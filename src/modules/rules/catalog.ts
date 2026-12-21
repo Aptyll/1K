@@ -1,0 +1,36 @@
+import type { BuildOption, Role, Side } from '@contracts';
+import { BEATEN_BY, ROLES, TUNING, UNIT_ROLES } from './tuning';
+
+const PREFIX: Record<Side, string> = { robots: 'robot', nature: 'nature' };
+const PLACE: Record<Side, string> = { robots: 'foundry', nature: 'grove' };
+const NAMES: Record<Role, string> = { tank: 'Tank', runner: 'Runner', shooter: 'Shooter', giant: 'Giant', harvester: 'Harvester' };
+const DESCRIPTIONS: Record<Role, string> = {
+  tank: 'Holds the front. Beats shooters, falls to giants.',
+  runner: 'A fast, cheap crowd. Beats giants, falls to shooters.',
+  shooter: 'Hits several enemies from behind. Beats runners, falls to tanks.',
+  giant: 'Slow and huge. Beats tanks and buildings, falls to runners.',
+  harvester: 'Earns gold every beat, and more the further it is from your core.',
+};
+
+/** Such as robot-tank, and nature-tank-grove for the building that sends it. */
+export const unitType = (side: Side, role: Role): string => `${PREFIX[side]}-${role}`;
+export const buildingType = (side: Side, role: Role): string =>
+  role === 'harvester' ? `${PREFIX[side]}-harvester` : `${PREFIX[side]}-${role}-${PLACE[side]}`;
+
+export const createBuildOptions = (): BuildOption[] =>
+  (['robots', 'nature'] as const).flatMap((side) =>
+    ROLES.map((role) => ({
+      building: buildingType(side, role),
+      name: NAMES[role],
+      side,
+      role,
+      cost: TUNING.cost[role],
+      spawns: role === 'harvester' ? null : unitType(side, role),
+      count: role === 'harvester' ? 0 : TUNING.units[side][role].count,
+      everyBeats: role === 'harvester' ? 1 : TUNING.units[side][role].every,
+      description: DESCRIPTIONS[role],
+      beats: UNIT_ROLES.find((other) => BEATEN_BY[other] === role) ?? null,
+      losesTo: role === 'harvester' ? null : BEATEN_BY[role],
+      maxLevel: TUNING.maxLevel,
+    })),
+  );

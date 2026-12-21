@@ -1,47 +1,118 @@
 import { expect, test } from 'vitest';
-import type { Command, MatchSetup } from '@contracts';
+import { LAND, isHarvesterPlot, plotPosition } from '@contracts';
+import type { Command, MatchEvent, MatchSetup, Simulation } from '@contracts';
+import { duel } from './duel';
 import { createSimulation } from './simulation';
-import { BUILDINGS, UNITS } from './stats';
+import { BEATEN_BY, TUNING, UNIT_ROLES } from './tuning';
 
-const setup: MatchSetup = {
+const setup = (control: 'human' | 'bot' = 'human'): MatchSetup => ({
   seed: 7,
   players: [
-    { id: 'a', name: 'A', side: 'robots', control: 'human' },
+    { id: 'a', name: 'A', side: 'robots', control },
     { id: 'b', name: 'B', side: 'nature', control: 'bot' },
   ],
-};
-const build = (slot: number, building = 'robot-foundry'): Command => ({ type: 'build', playerId: 'a', building, slot });
+});
+const quiet: MatchSetup = { seed: 7, players: setup().players.map((player) => ({ ...player, control: 'human' })) };
 
-function play(ticks: number, commands: Record<number, Command[]> = {}) {
-  const simulation = createSimulation(setup);
-  const events = [];
-  for (let tick = 0; tick < ticks; tick++) events.push(...simulation.step(commands[tick] ?? []));
-  return { simulation, events };
+function run(simulation: Simulation, ticks: number, commands: Command[] = []): MatchEvent[] {
+  const events = simulation.step(commands);
+  for (let i = 1; i < ticks; i++) events.push(...simulation.step([]));
+  return events;
 }
+const build = (plot: number, role = 'tank', playerId = 'a'): Command =>
+  ({ type: 'build', playerId, plot, building: playerId === 'a' ? `robot-${role}-foundry` : `nature-${role}-grove` });
+const BEAT = TUNING.beatSeconds * 20;
 
 test('the same setup and commands give the same match', () => {
-  const commands = { 0: [build(0)], 40: [build(1)], 400: [build(2)] };
-  const first = play(3000, commands);
-  const second = play(3000, commands);
-  expect(first.events.some((event) => event.type === 'unit-died')).toBe(true);
-  expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+  const play = () => {
+    const simulation = createSimulation(setup('bot'));
+    return JSON.stringify([run(simulation, 6000), simulation.state, simulation.checksum()]);
+  };
+  expect(play()).toBe(play());
 });
 
-test('an undefended base falls and the match ends', () => {
-  const { simulation, events } = play(6000);
+test('an undefended side loses all its shields, then the match', () => {
+  const simulation = createSimulation(setup());
+  const events = run(simulation, 20 * TUNING.timeLimitSeconds);
   expect(simulation.state.winner).toBe('nature');
-  expect(events.filter((event) => event.type === 'match-won')).toHaveLength(1);
+  expect(events.filter(({ type }) => type === 'match-won')).toHaveLength(1);
 });
 
 test('commands that are not allowed change nothing', () => {
-  const { simulation } = play(1, {
-    0: [build(99), build(0.5), build(0, 'nature-grove'), build(0, 'missing'), { ...build(0), playerId: 'nobody' }],
-  });
-  expect(simulation.state.buildings).toEqual([]);
-  const twice = play(1, { 0: [build(0), build(0)] }).simulation;
-  expect(twice.state.buildings).toHaveLength(1);
+  const simulation = createSimulation(quiet);
+  const before = JSON.stringify(simulation.state.buildings);
+  const bad = [
+    build(LAND.strips * 3), build(0.5), build(2), build(21), build(-1), { ...build(0), playerId: 'nobody' }, { ...build(0), building: 'missing' },
+    { type: 'order', playerId: 'a', order: 'move', x: NaN, z: 0, unitIds: [1] }, { type: 'order', playerId: 'a', order: 'hold' },
+    { type: 'rally', playerId: 'a', point: null }, { type: 'upgrade', playerId: 'a', buildingId: 1 },
+  ] as Command[];
+  run(simulation, 1, bad);
+  expect(JSON.stringify(simulation.state.buildings)).toBe(before);
+  run(simulation, 1, [build(0, 'runner'), build(0, 'runner')]);
+  expect(simulation.state.buildings).toHaveLength(1);
+  run(simulation, 1, [{ type: 'sell', playerId: 'b', buildingId: simulation.state.buildings[0]!.id }]);
+  expect(simulation.state.buildings).toHaveLength(1);
 });
 
-test('every building spawns a unit that has stats', () => {
-  for (const building of BUILDINGS.values()) expect(UNITS.has(building.spawns), building.id).toBe(true);
+test('an upgrade sends one more set of units', () => {
+  const simulation = createSimulation(quiet);
+  run(simulation, 1, [build(18, 'runner')]);
+  run(simulation, 1, [{ type: 'upgrade', playerId: 'a', buildingId: simulation.state.buildings[0]!.id }]);
+  run(simulation, BEAT);
+  expect(simulation.state.units).toHaveLength(TUNING.units.robots.runner.count * 2);
+});
+
+test('robot neighbours of a different kind link, and nature grows', () => {
+  const simulation = createSimulation(quiet);
+  run(simulation, 1, [build(0, 'runner'), build(1), build(21, 'tank', 'b')]);
+  const [runner, , grove] = simulation.state.buildings;
+  expect(runner!.links).toHaveLength(1);
+  expect(runner!.strength).toBeCloseTo(1 + TUNING.linkBonus);
+  // Keep the units at home, so that the grove survives.
+  run(simulation, 1, simulation.state.buildings.map(({ id, side }) => (
+    { type: 'rally', playerId: side === 'robots' ? 'a' : 'b', buildingIds: [id], point: { x: side === 'robots' ? -45 : 45, z: 0 } })));
+  run(simulation, BEAT * TUNING.growthBeats[0]!);
+  expect(grove!.growth).toBe(1);
+});
+
+test('units follow move, hold and attack orders', () => {
+  const simulation = createSimulation(quiet);
+  run(simulation, 1, [build(18)]);
+  run(simulation, BEAT);
+  const unit = simulation.state.units[0]!;
+  const order = (rest: Pick<Extract<Command, { type: 'order' }>, 'order' | 'x' | 'z'>): Command =>
+    ({ type: 'order', playerId: 'a', unitIds: [unit.id], ...rest });
+  run(simulation, 200, [order({ order: 'move', x: -30, z: 2 })]);
+  expect(unit.x).toBeCloseTo(-30, -0.5);
+  expect(unit.order).toBe('guard');
+  run(simulation, 40, [order({ order: 'hold' })]);
+  const { x } = unit;
+  run(simulation, 40);
+  expect(unit.x).toBeCloseTo(x, 1);
+  run(simulation, 40, [order({ order: 'attack' })]);
+  expect(unit.x).toBeGreaterThan(x + 4);
+});
+
+test('each unit loses clearly to the kind that beats it, on both sides', () => {
+  for (const mine of ['robots', 'nature'] as const) {
+    for (const theirs of ['robots', 'nature'] as const) {
+      for (const role of UNIT_ROLES) {
+        const score = duel(mine, role, theirs, BEATEN_BY[role], 900, 1);
+        expect(score, `${mine} ${role} against ${theirs} ${BEATEN_BY[role]}`).toBeLessThan(-0.1);
+      }
+    }
+  }
+});
+
+test('the computer takes over a seat and gives it back', () => {
+  const simulation = createSimulation(quiet);
+  run(simulation, 100, [{ type: 'set-control', playerId: 'a', control: 'bot' }]);
+  const { length } = simulation.state.buildings;
+  expect(length).toBeGreaterThan(0);
+  run(simulation, BEAT * 3, [{ type: 'set-control', playerId: 'a', control: 'human' }]);
+  expect(simulation.state.buildings).toHaveLength(length);
+});
+
+test('every harvester plot is on the camera side', () => {
+  for (let plot = 0; plot < LAND.strips * 3; plot++) expect(plotPosition(plot).z > 0).toBe(isHarvesterPlot(plot));
 });
