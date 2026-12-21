@@ -140,6 +140,7 @@ test('the last upgrade can send fewer, stronger units', () => {
   run(simulation, BEAT);
   const { count, hp } = TUNING.units.robots.runner;
   expect(state.units).toHaveLength(count * 2);
+  expect(simulation.buildOptions.find(({ building: id }) => id === building!.type)!.elite).toEqual({ count: count * 2, power: TUNING.elitePower });
   expect(state.units[0]).toMatchObject({ elite: true, maxHp: hp * TUNING.elitePower });
 });
 

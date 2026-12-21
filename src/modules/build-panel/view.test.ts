@@ -4,7 +4,7 @@ import { Catalog, describePlot, describeSelection, describeShortfall, listOf, sh
 
 const option = (side: Side, role: Role, more: Partial<BuildOption> = {}): BuildOption => ({
   building: `${side}-${role}-building`, name: role, side, role, cost: 60, spawns: role === 'harvester' ? null : `${side}-${role}`,
-  count: 2, everyBeats: 1, description: '', beats: null, losesTo: null, maxLevel: 3, ...more,
+  count: 2, everyBeats: 1, elite: null, description: '', beats: null, losesTo: null, maxLevel: 3, ...more,
 });
 const catalog = new Catalog([
   option('robots', 'tank', { beats: 'shooter', losesTo: 'giant' }), option('robots', 'shooter'),

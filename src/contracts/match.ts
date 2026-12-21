@@ -182,6 +182,8 @@ export interface BuildOption {
   /** Units per spawn at level 1, and beats between spawns. */
   count: number;
   everyBeats: number;
+  /** What the elite choice at the last upgrade sends: units per spawn, and their health and damage as a multiplier. null for a harvester. */
+  elite: { count: number; power: number } | null;
   /** One line for the player. */
   description: string;
   /** The role it is strong against, and the one that is strong against it. null for a harvester. */
