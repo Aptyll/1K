@@ -27,7 +27,7 @@ const MAP_SWITCHES: Record<TextureSlot, string> = {
   occlusion: 'OCCLUSION_MAP',
 };
 
-/** Makes the pipeline for a material on a still or a skinned model. Materials with the same kinds of maps and blending share one. */
+/** Makes the pipeline for a material on a still or a skinned model. Materials with the same look, kinds of maps and blending share one. */
 export function createSurfacePipelines(
   device: GPUDevice,
   layouts: GPUBindGroupLayout[],
@@ -39,9 +39,9 @@ export function createSurfacePipelines(
   const format = pictureFormat(device);
   const pipelines = new Map<string, Promise<GPURenderPipeline>>();
 
-  return ({ blending, doubleSided, textures }, skinned) => {
+  return ({ look, blending, doubleSided, textures }, skinned) => {
     const maps = TEXTURE_SLOTS.filter((slot) => textures[slot]);
-    const label = [blending, ...(doubleSided ? ['double-sided'] : []), ...(skinned ? ['skinned'] : []), ...maps].join(' ');
+    const label = [`look ${look}`, blending, ...(doubleSided ? ['double-sided'] : []), ...(skinned ? ['skinned'] : []), ...maps].join(' ');
     let pipeline = pipelines.get(label);
     if (!pipeline) {
       pipeline = device.createRenderPipelineAsync({
@@ -53,7 +53,7 @@ export function createSurfacePipelines(
         fragment: {
           module,
           entryPoint: ENTRY_POINTS[blending],
-          constants: { PACKED: Number(format === 'rg11b10ufloat'), ...Object.fromEntries(maps.map((slot) => [MAP_SWITCHES[slot], 1])) },
+          constants: { LOOK: look, PACKED: Number(format === 'rg11b10ufloat'), ...Object.fromEntries(maps.map((slot) => [MAP_SWITCHES[slot], 1])) },
           targets: [{ format, ...(blending === 'blended' && { blend: { color: PREMULTIPLIED, alpha: PREMULTIPLIED } }) }],
         },
         primitive: { topology: 'triangle-list', cullMode: doubleSided ? 'none' : 'back' },

@@ -159,9 +159,11 @@ fn groundLook(p: MaterialPoint, l: MaterialLight, strength: f32) -> vec3f {
 }
 
 fn shadeMaterial(p: MaterialPoint, l: MaterialLight) -> vec4f {
+  // LOOK is fixed for each pipeline, so the compiler drops every other look.
+  if (LOOK == STANDARD) { return vec4f(standardMaterial(p, l), p.alpha); }
   let foot = footprintOf(p);
   var look: Look;
-  switch (p.material) {
+  switch (LOOK) {
     case HEART_GLOW: { return heartGlow(p, foot); }
     case LAMP_GLOW: { return lampGlow(p); }
     case LIGHT_SHIELD: { return lightShield(p, foot); }
@@ -175,7 +177,7 @@ fn shadeMaterial(p: MaterialPoint, l: MaterialLight) -> vec4f {
     case LEAF: { look = leaf(p, foot); }
     case GROUND_PAVED: { return vec4f(groundLook(p, l, 0.06), 1.0); }
     case GROUND_MOSS: { return vec4f(groundLook(p, l, 0.10), 1.0); }
-    default: { return vec4f(standardMaterial(p, l), 1.0); }
+    default: { return vec4f(standardMaterial(p, l), p.alpha); }
   }
   return vec4f(respond(look, p, l, p.normal, foot.turning), look.alpha);
 }

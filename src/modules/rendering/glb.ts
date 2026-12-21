@@ -1,3 +1,4 @@
+import type { MaterialLibrary } from '@contracts';
 import { openGlb } from './gltf';
 import type { GltfMaterial, GltfTextureInfo, OpenedGlb } from './gltf';
 import { DEFAULT_MATERIAL, TEXTURE_SLOTS } from './material';
@@ -13,6 +14,9 @@ const TRIANGLES = 4;
 const HEART_MARKER = 'heart-marker';
 const BLENDING = { OPAQUE: 'opaque', MASK: 'cutout', BLEND: 'blended' } as const;
 const WRAPPING: Record<number, GPUAddressMode> = { 33071: 'clamp-to-edge', 33648: 'mirror-repeat' };
+
+type Looks = Pick<MaterialLibrary, 'indexOf' | 'isTransparent'>;
+const STANDARD_ONLY: Looks = { indexOf: () => 0, isTransparent: () => false };
 
 type UvTransform = NonNullable<NonNullable<GltfTextureInfo['extensions']>['KHR_texture_transform']>;
 
@@ -49,7 +53,7 @@ function transformUvs(uvs: ArrayLike<number>, { offset = [0, 0], rotation = 0, s
   return out;
 }
 
-function readMaterial(glb: OpenedGlb, source: GltfMaterial, isSeeThrough: (material: string) => boolean): Material {
+function readMaterial(glb: OpenedGlb, source: GltfMaterial, looks: Looks): Material {
   const { gltf } = glb;
   const pbr = source.pbrMetallicRoughness ?? {};
   const [r = 1, g = 1, b = 1, a = 1] = pbr.baseColorFactor ?? [];
@@ -66,8 +70,11 @@ function readMaterial(glb: OpenedGlb, source: GltfMaterial, isSeeThrough: (mater
     const sampler = texture.sampler === undefined ? undefined : gltf.samplers![texture.sampler];
     textures[slot] = { image, wrapU: WRAPPING[sampler?.wrapS ?? 0] ?? 'repeat', wrapV: WRAPPING[sampler?.wrapT ?? 0] ?? 'repeat' };
   }
+  const name = source.name ?? '';
+  const look = looks.indexOf(name);
   return {
-    name: source.name ?? '',
+    name,
+    look,
     color: [r, g, b, a],
     emission: [glow[0] * strength, glow[1] * strength, glow[2] * strength],
     metallic: pbr.metallicFactor ?? 1,
@@ -75,7 +82,7 @@ function readMaterial(glb: OpenedGlb, source: GltfMaterial, isSeeThrough: (mater
     bumpiness: source.normalTexture?.scale ?? 1,
     occlusion: source.occlusionTexture?.strength ?? 1,
     cutoff: source.alphaCutoff ?? 0.5,
-    blending: isSeeThrough(source.name ?? '') ? 'blended' : BLENDING[source.alphaMode ?? 'OPAQUE'],
+    blending: looks.isTransparent(look) ? 'blended' : BLENDING[source.alphaMode ?? 'OPAQUE'],
     doubleSided: source.doubleSided ?? false,
     textures,
   };
@@ -83,12 +90,12 @@ function readMaterial(glb: OpenedGlb, source: GltfMaterial, isSeeThrough: (mater
 
 /**
  * Reads a .glb as one model, with its skeleton and clips if it has them.
- * Materials whose name `isSeeThrough` are blended, whatever the file says.
+ * See-through looks are blended, whatever the file says.
  */
-export function modelFromGlb(data: ArrayBuffer, isSeeThrough: (material: string) => boolean = () => false): Model {
+export function modelFromGlb(data: ArrayBuffer, looks: Looks = STANDARD_ONLY): Model {
   const glb = openGlb(data);
   const { gltf, read } = glb;
-  const materials = (gltf.materials ?? []).map((material) => readMaterial(glb, material, isSeeThrough));
+  const materials = (gltf.materials ?? []).map((material) => readMaterial(glb, material, looks));
   // Surfaces without a material use this last one.
   materials.push(DEFAULT_MATERIAL);
 

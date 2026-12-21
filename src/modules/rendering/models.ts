@@ -26,11 +26,11 @@ export interface ModelStore {
   upload(model: Model): Promise<GpuModel>;
 }
 
-async function readModel(visual: VisualDef, isSeeThrough: (material: string) => boolean): Promise<Model> {
+async function readModel(visual: VisualDef, looks: MaterialLibrary): Promise<Model> {
   if ('parts' in visual) return modelFromParts(visual.parts);
   const response = await fetch(visual.model);
   if (!response.ok) throw new Error(`${response.status} for ${visual.model}`);
-  return modelFromGlb(await response.arrayBuffer(), isSeeThrough);
+  return modelFromGlb(await response.arrayBuffer(), looks);
 }
 
 /** Bind group 1. */
@@ -51,7 +51,6 @@ export function createModelStore(
   poser: Poser,
 ): ModelStore {
   const textures = createTextureLoader(device);
-  const isSeeThrough = (material: string) => looks.isTransparent(looks.indexOf(material));
 
   function createBuffer(data: ArrayBuffer | ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer {
     const buffer = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
@@ -61,14 +60,14 @@ export function createModelStore(
 
   const store: ModelStore = {
     // Sparks and flashes give light, so they throw no shadow.
-    fetch: async (visual) => ({ ...(await store.upload(await readModel(visual, isSeeThrough))), castsShadow: visual.kind !== 'effect' }),
+    fetch: async (visual) => ({ ...(await store.upload(await readModel(visual, looks))), castsShadow: visual.kind !== 'effect' }),
     async upload(model) {
       const { mesh, materials, skeleton } = model;
       const [loaded, pipelines] = await Promise.all([
         textures.load(model),
         Promise.all(mesh.groups.map(({ material }) => pipelineFor(materials[material]!, !!skeleton))),
       ]);
-      const table = createBuffer(encodeMaterials(materials, mesh.heart, heartJointOf(model), looks.indexOf), GPUBufferUsage.STORAGE);
+      const table = createBuffer(encodeMaterials(materials, mesh.heart, heartJointOf(model)), GPUBufferUsage.STORAGE);
       return {
         vertices: createBuffer(mesh.vertices, GPUBufferUsage.VERTEX),
         indices: createBuffer(mesh.indices, GPUBufferUsage.INDEX),

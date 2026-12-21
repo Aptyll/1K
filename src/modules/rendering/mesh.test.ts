@@ -49,6 +49,12 @@ test.each(Object.keys(SHAPES) as (keyof typeof SHAPES)[])('every %s triangle fac
   expect(area).toBeGreaterThan(1);
 });
 
+test('each look is a draw of its own, so that it can have its own pipeline', () => {
+  const builder = new MeshBuilder([0, 3, 3].map((look, i) => ({ ...DEFAULT_MATERIAL, name: `m${i}`, look })));
+  [0, 1, 2].forEach((material) => builder.add({ ...SHAPES.box, material }, identity()));
+  expect(builder.build().groups.map(({ material }) => material)).toEqual([0, 1]);
+});
+
 test('normals turn with a rotated part', () => {
   const turn = fromEuler([0.4, 1.1, -0.3]);
   const builder = new MeshBuilder([DEFAULT_MATERIAL]);

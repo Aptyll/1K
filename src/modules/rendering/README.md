@@ -10,7 +10,7 @@ Everything in core glTF materials: base colour, metallic and roughness, normal, 
 colours, cutouts (alpha mode "mask"), see-through surfaces ("blend") and double-sided surfaces. Emission strength, texture
 mapping and WebP images work too. All textures of a material must use the same UV map and mapping.
 
-Materials with the same images, alpha mode and sidedness become one draw call, so let a model's materials share images.
+Materials with the same look, images, alpha mode and sidedness become one draw call, so let a model's materials share images.
 See-through surfaces cost more: each copy is a draw of its own.
 
 `?view=gallery&only=rendering-check` shows every feature at once. The raised F must look raised on both halves of the block.
@@ -68,7 +68,7 @@ measured on a real graphics card.
 
 ## Speed
 
-- A map that a material does not have costs nothing: each mix of maps gets its own pipeline.
+- A map that a material does not have costs nothing, and neither do the other looks: each mix of maps and look gets its own pipeline.
 - Copies are skipped when neither they nor their shadow can be in view.
 - The picture is `rg11b10ufloat` where the device offers it, which halves its memory traffic against `rgba16float`. It has
   no alpha, so a pass must not read back the picture's alpha.
