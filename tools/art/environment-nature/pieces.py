@@ -156,7 +156,7 @@ PATCHES = [
 
 
 def edge(z):
-    """X of the cliff edge on nature's bank, in game axes. The gorge of the battlefield module is built to the same line."""
+    """X of the cliff edge on nature's bank, in game axes. Must equal gorgeEdgeX in src/contracts/world.ts."""
     return 6.3 + 0.7 * math.sin(0.35 * z + 0.6) + 0.3 * math.sin(0.83 * z + 2.0)
 
 

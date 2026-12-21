@@ -13,5 +13,5 @@ everything here is drawn once with `addStatic`. The road is in `environment-robo
   the road, the river, the building plots and the camera's view clear.
 - Few elements, big calm shapes. If something here catches the eye before a unit does, take it out.
 - `tools/art/environment-nature/export.py` builds every model. The colours come from "The world" in `docs/art/GUIDE.md`.
-
-Next: import the cliff edge from `@contracts` once the gorge is on main.
+- The cliff edge is `gorgeEdgeX` in `@contracts`. `edge` in `tools/art/environment-nature/pieces.py` repeats it, so change
+  both and export the meadow again.
