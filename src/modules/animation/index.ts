@@ -1,4 +1,4 @@
-import { headingOf } from '@contracts';
+import { blastDelay, headingOf } from '@contracts';
 import type { GameModule } from '@contracts';
 import { Crossfades } from './crossfade';
 import { Fallen } from './fallen';
@@ -23,6 +23,11 @@ export default {
       },
       frame(frame) {
         memories.update(frame);
+        for (const event of frame.events) {
+          if (event.type !== 'unit-died') continue;
+          const { id, side, x, z } = event.unit;
+          fallen.add(event.unit, blastDelay(frame.events, side, x, z), crossfades.last(id));
+        }
         crossfades.keep(new Set(frame.units.map(({ state }) => state.id)));
         for (const unit of frame.units) {
           const { state, x, z } = unit;
@@ -40,7 +45,6 @@ export default {
             clipFrom: crossfades.next(state.id, clip, frame.dt),
           });
         }
-        for (const event of frame.events) if (event.type === 'unit-died') fallen.add(event.unit);
         for (const item of fallen.update(frame.dt, clipLength)) scene.draw(item);
       },
     };
