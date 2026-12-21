@@ -10,6 +10,7 @@ The design is one page: https://claude.ai/artifact/EmhH6F7FBpnfLPVyEJJTos
 | `tuning.ts` | Every number that affects balance. Start here. |
 | `simulation.ts` | Commands, the beat, buildings, shields, the border and how a match ends. |
 | `combat.ts` | How units move, choose targets and fight. |
+| `orders.ts` | A unit's current order and the ones queued after it. |
 | `land.ts` | Who owns what, links, income, and whether a plot can be built on. |
 | `bot.ts` | The computer player. It uses the same commands as a person. |
 | `lab.ts`, `duel.ts` | Test matches for `tools/balance.mjs`. |
