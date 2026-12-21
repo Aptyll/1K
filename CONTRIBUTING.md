@@ -65,7 +65,7 @@ those games do, and do not simplify, swap or reinvent it, even if another scheme
 - **Escape** cancels what is in progress, or else opens the menu with the settings.
 
 What there is to select and order depends on the game design. Where these games differ, follow
-StarCraft 2. `src/modules/controls/` owns input and settings, so no other module adds its own keys.
+StarCraft 2. `src/modules/controls/` owns input, so no other module adds its own keys.
 
 ## Changing a shared interface
 
@@ -80,15 +80,22 @@ root belong to the tech lead, the thread "Set up modular 1K game repo".
 
 If `package-lock.json` conflicts, take the version from `main` and run `npm install`.
 
+## Art direction
+
+The thread "Direct art into one shared scene" owns the art guide: palette, shapes, camera, light and the
+benchmark scene. It is at `/mnt/project-files/benchmark/GUIDE.md` and moves to `docs/art/`. If it and the
+conventions below ever disagree, tell the tech lead.
+
 ## World conventions
 
 The exact values are in [`src/contracts/world.ts`](src/contracts/world.ts).
 
 | | |
 | --- | --- |
-| Scale | 1 unit is 1 metre. A basic unit is about 1.5 to 2 m tall, a large one about 4 m, and a building fits in 5 x 5 m. |
+| Scale | 1 unit is 1 metre. Units are 1.35 m (runner), 2.1 m (shooter), 2.7 m (tank) or 5.4 m (giant) tall. A building is at most 5 m tall and 5.5 x 4 m on the ground. |
 | Axes | +X is right, +Y is up, +Z is towards the camera. The ground is at Y = 0. |
 | Sides | Robots start on the left (-X), nature on the right (+X). |
+| Lane | 12 m wide, in 4 x 4 m tiles, with yards on both sides out to 19 m from the middle. |
 | Facing | Models face +Z. In Blender that is -Y, the front view. The game turns them. |
 | Origin | On the ground, in the middle of the feet. |
 | Colours | `#rrggbb` in visuals. Lighting uses linear numbers. |
@@ -99,8 +106,8 @@ The exact values are in [`src/contracts/world.ts`](src/contracts/world.ts).
 - **Format:** `.glb`, with normals, and without Draco compression.
 - **Export:** `blender -b model.blend -P tools/art/export_glb.py -- src/modules/<module>/content/<id>/<id>.glb`.
   A Python script that builds a model can import `export` from that file.
-- **Triangles:** aim for under 5,000 for a unit and 15,000 for a building. A match may show 300 units.
-  These are starting guesses, not measurements.
+- **Triangles:** at most about 3,000 for a runner, 5,000 for a shooter, 8,000 for a tank and 15,000 for a giant or a
+  building. A match may show 300 units. These are starting guesses, not measurements.
 - **Textures:** square powers of two, 1024 for a unit and at most 2048, packed inside the `.glb`.
 - **Clips:** `idle`, `move`, `attack`, `death`, `spawn`. Looping clips start and end on the same pose.
 
