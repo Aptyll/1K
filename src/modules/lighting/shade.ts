@@ -1,6 +1,12 @@
 import type { LightingState, Vec3 } from '@contracts';
 
 /**
+ * What a surface reflects whatever its colour, fitted to the game view of the
+ * real renderer. The tone mapping takes 0.04 away again, so dark parts sink.
+ */
+const REFLECTION = 0.02;
+
+/**
  * What the renderer's shader does to a matte surface, so that looks can be
  * checked without a graphics card. Leaves out shadows, the rim and fog.
  */
@@ -11,7 +17,7 @@ export function shade(albedo: Vec3, normal: Vec3, light: LightingState): Vec3 {
   const channel = (i: 0 | 1 | 2): number => {
     const ambient = light.groundColor[i] * (1 - up) + light.skyColor[i] * up;
     const lit = sun * light.sunColor[i] + fill * (light.fill?.color[i] ?? 0) + ambient;
-    return albedo[i] * lit * (light.exposure ?? 1);
+    return (albedo[i] + REFLECTION) * lit * (light.exposure ?? 1);
   };
   return toneMap([channel(0), channel(1), channel(2)]);
 }
