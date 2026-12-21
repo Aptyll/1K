@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lane battler lobby</title>
+<meta name="claude:search" content="A clickable prototype of a multiplayer game lobby on PC: a 3D sunrise lane with robot and plant commanders on pads, a friends list, room codes, invites, ready checks and chat. Friends are simulated. Similar to a League of Legends or StarCraft 2 party screen.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;700&family=Saira+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="stage" aria-label="Lobby">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <header>
+      <div>
+        <h1 id="title">Your lobby</h1>
+        <p id="modeNote"></p>
+      </div>
+      <div id="modes" class="switch" role="group" aria-label="Mode"></div>
+      <button id="leave" class="plain">Leave lobby</button>
+    </header>
+    <div id="seats"></div>
+    <footer>
+      <section id="chat" aria-label="Lobby chat">
+        <div id="lines" aria-live="polite"></div>
+        <form id="chatForm">
+          <input id="chatText" maxlength="200" autocomplete="off" placeholder="Say something" aria-label="Chat message">
+          <button class="plain">Send</button>
+        </form>
+      </section>
+      <div id="go"></div>
+    </footer>
+  </section>
+
+  <aside aria-label="Friends and invites">
+    <section id="room">
+      <div class="row">
+        <h2>Room code</h2>
+        <select id="access" aria-label="Who can join"></select>
+      </div>
+      <div class="code"><output id="code"></output><button id="copy">Copy</button></div>
+      <p id="accessNote"></p>
+      <form id="joinForm">
+        <input id="joinText" autocomplete="off" spellcheck="false" maxlength="9" placeholder="Enter a friend's code" aria-label="Room code to join" aria-describedby="joinError">
+        <button>Join</button>
+      </form>
+      <p id="joinError" class="error" role="alert"></p>
+    </section>
+
+    <section id="people">
+      <div class="row">
+        <div id="tabs" class="switch" role="group" aria-label="People"></div>
+        <button id="add">Add friend</button>
+      </div>
+      <input id="search" type="search" autocomplete="off" placeholder="Search friends" aria-label="Search friends">
+      <div id="target"></div>
+      <div id="list"></div>
+    </section>
+
+    <p id="demo">Preview: these friends are made up and answer by themselves. <button id="demoInvite" class="link">Send me an invite</button></p>
+  </aside>
+</main>
+
+<div id="toasts" role="status"></div>
+
+<dialog id="addBox" aria-labelledby="addTitle">
+  <form method="dialog"><button class="plain close">Close</button></form>
+  <h2 id="addTitle">Add a friend</h2>
+  <p>Friends come from Steam, so there is no new account to make.</p>
+  <form id="codeForm">
+    <label for="friendText">Their Steam friend code</label>
+    <div class="pair">
+      <input id="friendText" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="For example 1234 5678" aria-describedby="friendError">
+      <button>Find</button>
+    </div>
+    <p id="friendError" class="error" role="alert"></p>
+  </form>
+  <div class="row own"><div>Your friend code<output id="myCode"></output></div><button id="copyMine">Copy</button></div>
+  <p class="quiet">Just want to play together? Send the room code instead. It works without being friends.</p>
+</dialog>
+
+<dialog id="steamBox" aria-labelledby="steamTitle">
+  <p class="quiet">Steam's own window opens here (pretend version)</p>
+  <h2 id="steamTitle"></h2>
+  <div class="pair"><button id="steamYes"></button><button id="steamNo" class="plain">Cancel</button></div>
+</dialog>
+
+<dialog id="matchBox" aria-labelledby="matchTitle">
+  <h2 id="matchTitle"></h2>
+  <div id="roster"></div>
+  <p id="matchNote"></p>
+  <button id="matchBack">Cancel</button>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
