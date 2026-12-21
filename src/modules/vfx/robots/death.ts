@@ -1,21 +1,32 @@
-import type { UnitState, Vec3 } from '@contracts';
+import { plotPosition, sideSign } from '@contracts';
+import type { BuildingState, UnitState, Vec3 } from '@contracts';
 import { clamp01, easeOut, mix, span, tossed } from '../motion';
 import type { EffectPlayer } from '../player';
 import { AMBER, AMBER_HOT, sizeOf } from './palette';
 
 const LIFE = 0.95;
 
-/** The heart flares and goes out, and the shells it held together drop, slide and vanish. */
+/** The heart flares and goes out, and a couple of loose parts fly off. The animation module lets the body itself fall. */
 export function robotDeath(player: EffectPlayer, unit: Readonly<UnitState>): void {
   const size = sizeOf(unit);
-  const count = Math.max(3, Math.round(6 * player.detail() * Math.sqrt(size)));
+  fallApart(player, unit, size, 2 * player.detail() * Math.sqrt(size));
+}
+
+/** Nothing is left of a building, so it breaks up completely. */
+export function robotBuildingLost(player: EffectPlayer, { side, plot }: Readonly<BuildingState>): void {
+  fallApart(player, { ...plotPosition(plot), dirX: -sideSign(side), dirZ: 0 }, 2.8, 10, 1.6);
+}
+
+/** `width` is how far from the middle the pieces start, for something wider than a unit. */
+function fallApart(player: EffectPlayer, unit: Pick<UnitState, 'x' | 'z' | 'dirX' | 'dirZ'>, size: number, parts: number, width = 0.25): void {
+  const count = Math.max(1, Math.round(parts));
   const turn = player.random(0, Math.PI * 2);
   const pieces = Array.from({ length: count }, (_, i) => {
     const angle = turn + (i / count) * Math.PI * 2 + player.random(-0.3, 0.3);
     const speed = player.random(0.7, 2) * Math.sqrt(size);
     return {
       visual: i % 3 === 2 ? 'fx-robot-strut' : 'fx-robot-panel',
-      from: [unit.x + Math.cos(angle) * 0.25, player.random(0.6, 1.6) * size, unit.z + Math.sin(angle) * 0.25] as Vec3,
+      from: [unit.x + Math.cos(angle) * width, player.random(0.6, 1.6) * size, unit.z + Math.sin(angle) * width] as Vec3,
       // Thrown back the way it came, so the front of the fight stays clear.
       velocity: [Math.cos(angle) * speed - unit.dirX * 0.8, player.random(2, 5.5), Math.sin(angle) * speed - unit.dirZ * 0.8] as Vec3,
       heading: player.random(0, Math.PI * 2),

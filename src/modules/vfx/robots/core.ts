@@ -1,7 +1,7 @@
+import { BLAST, waveReach } from '@contracts';
 import type { Vec3 } from '@contracts';
 import { add, easeIn, mix, mixVec, span, tossed, towards } from '../motion';
 import type { EffectPlayer, Paint } from '../player';
-import { BLAST, waveReach } from '../side';
 import type { Blast, Core } from '../side';
 import { AMBER, AMBER_HOT, VIOLET, VIOLET_HOT } from './palette';
 
