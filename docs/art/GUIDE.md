@@ -44,7 +44,7 @@ Smooth, confident shapes with a soft sheen, large calm surfaces and a little lig
 | Light, 5% | Amber heart `#FFA12B`, violet working light `#8A78F0` | Blossom pink `#FF4FA8` |
 | Ground | Pale concrete, cool slate road `#4B535E` | Rock and moss, mossy road `#454F42` |
 
-For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. Violet against pink must never carry meaning on its own.
+For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. These rings are thin and quiet. The selection ring sits outside them, solid and brighter, with a thin dark edge on both sides so it shows on jade ground. Selection and health bars stay green for yours and red for the enemy, as strategy players expect. The controls module draws both rings. Violet against pink must never carry meaning on its own.
 
 Nature is never mostly white or cream, because the robots are. Nature never glows violet. Nobody glows cyan.
 
@@ -53,7 +53,10 @@ Nature is never mostly white or cream, because the robots are. Nature never glow
 People click and play at once, on an ordinary laptop, with up to 300 units on screen.
 
 - Get quality from shape, shared materials and light, not from textures or triangle counts.
-- Use a few flat materials with a base color, roughness and glow. The game shows those today. Blender-only shader tricks do not survive export.
+- Use the shared materials: name the Blender material after a look, such as `pearl-shell` or `leaf`, and the game does the rest. `tools/art/materials.py` makes them and `src/modules/materials/README.md` lists them (both arrive with pull request 28). Blender-only shader tricks do not survive export.
+- Judge color and light in the game. Blender only shows a preview.
+- Do not paint shadow, edge light or glow into vertex colors, because the looks add them.
+- `heart-glow` is for the one heart only. Use `lamp-glow` for any other light.
 - Color changes within a part go in vertex colors where the renderer supports them, not in a texture.
 - Triangles, at most: runner 3,000, shooter 5,000, tank 8,000, giant or building 15,000. The tech lead owns the size and speed budgets in `CONTRIBUTING.md`, and those win.
 - Dense sculpts are fine as sources. The game version is what counts as done.
@@ -83,10 +86,10 @@ One owner per piece. Owners ask each other for help, hand work over freely, and 
 
 | Slot | Owner | Piece |
 |---|---|---|
-| `robot-tank` | Model a polished robot character | The guardian, on the rig that is already animated |
+| `robot-tank` | Model a polished robot character | The gate bearer, in pearl with the violet gate |
 | `robot-runner`, `robot-shooter`, then `robot-giant` | Design robot units, luminous arcane style (**robot look lead**) | Glint, Longlight, Meridian |
 | `nature-tank`, `nature-runner`, then `nature-shooter` | Design plant units, sleek modern style (**nature look lead**) | The living ram, the blade runner |
-| `nature-giant` | Model a polished nature character | Hollowmane |
+| `nature-giant` | Model the nature giant character | Hollowmane |
 | `landmark-robot`, `landmark-nature`, then unit buildings | Design faction bases and buildings | The cores, each with three shields that break one at a time |
 | `lane-robot`, `lane-nature` | The two environment threads | Road and yards on their half |
 | `frontline`, `backdrop` | Design battlefield concept art | The border, strip ownership, the gorge and layout |
