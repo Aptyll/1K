@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { LAND, borderX } from '@contracts';
-import { frontLineX, slide } from './front-line';
+import { LAND, borderX, roadPostXs } from '@contracts';
+import { capsAt, frontLineX, slide } from './front-line';
 
 test('the posts stand on the border while nobody takes land', () => {
   expect(frontLineX({ border: 9, capture: 0 })).toBe(borderX(9));
@@ -24,4 +24,18 @@ test('the posts slide to a new border the same way at any frame rate', () => {
 
 test('the posts stand at once where a new match begins', () => {
   expect(slide(35, 0, 1 / 60)).toBe(0);
+});
+
+test('a road post wears the cap of the side that holds its strip, wherever the border rests', () => {
+  for (let border = 0; border <= LAND.strips; border++) {
+    for (const post of roadPostXs(60)) {
+      const strip = Math.floor(post / LAND.stripWidth + LAND.strips / 2);
+      expect(capsAt(post, frontLineX({ border, capture: 0 }))).toEqual([strip < border ? 'robots' : 'nature']);
+    }
+  }
+});
+
+test('a road post does not change sides before its strip is taken, and shows both while the banners pass', () => {
+  expect(capsAt(10.5, frontLineX({ border: 8, capture: 1 }))).toEqual(['nature']);
+  expect(capsAt(10.5, 10.5)).toEqual(['robots', 'nature']);
 });
