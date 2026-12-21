@@ -1,4 +1,4 @@
-import type { BaseState, BuildingState, Difficulty, MatchSetup, MatchState, Side } from '@contracts';
+import type { BaseState, BuildOption, BuildingState, Difficulty, MatchSetup, MatchState, Side } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import { MatchView, formatTime } from './match-view';
 
@@ -11,7 +11,7 @@ const setup = {
   ],
 } as const;
 
-const options = [{ cost: 50 }, { cost: 190 }];
+const options = [{ cost: 50 }, { cost: 190 }] as BuildOption[];
 const base = (): BaseState => ({ hp: 10, maxHp: 10, shields: 3, safeUntilTick: 0 });
 
 const createMatch = (): MatchState => ({

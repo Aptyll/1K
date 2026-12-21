@@ -8,7 +8,7 @@ What a player reads during a match. It takes the mouse only on the minimap, the 
 | --- | --- |
 | Top centre | Core health, clock, and the lane as one line with the border on it |
 | Under it | One warning or hint at a time. Larger for 5 seconds when a shield breaks, with what it means for you |
-| Middle | The result, with "Play again" and "Back to lobby", once the match is over. After a win against the computer alone, also the next harder level |
+| Middle | The result, the likeliest reason for it, gold and losses of both sides, and how the border moved. With "Play again" and "Back to lobby", once the match is over. After a win against the computer alone, also the next harder level |
 | Top right | Your gold and income |
 | Top left | Teammates and their gold, only when you have some |
 | Left or right edge | "Fighting", when a fight is out of view. A click moves the camera there |
@@ -16,6 +16,7 @@ What a player reads during a match. It takes the mouse only on the minimap, the 
 | Bottom centre and right | Left free for `src/modules/build-panel/` |
 
 - **`match-view.ts`** turns the match into what the HUD shows. When the rules change, change only this file.
+- **`match-story.ts`** counts during the match, and picks the one reason to name at the end. What the player can change comes first.
 - **`hud.css`** sets the shared look on `:root`. Other interface modules may use the `--hud-*` variables.
   Size everything in multiples of `--hud-u`, which is 1 px on a 1080p screen.
 - **Telling sides apart:** robots are cream, square and cut at the corners. Nature is green, round and
