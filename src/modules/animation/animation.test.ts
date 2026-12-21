@@ -117,14 +117,20 @@ describe('crossfades', () => {
 });
 
 describe('fallen units', () => {
+  /** Plays `seconds` in small steps, and returns what is drawn at the end. */
+  const play = (fallen: Fallen, seconds: number, clipLength: number | undefined = 2.4) => {
+    let items = fallen.update(0, () => clipLength);
+    for (let i = 0; i < Math.round(seconds * 20); i++) items = fallen.update(0.05, () => clipLength);
+    return items;
+  };
+
   it('fall where they died, then sink and disappear', () => {
     const fallen = new Fallen();
     fallen.add(robot({ hp: 0 }, 4).state);
-    const first = fallen.update(2.4, () => 2.4)[0]!;
-    expect(first.position).toEqual([4, -0, 0]);
-    expect(fallen.update(1.7, () => 2.4)).toHaveLength(1);
-    expect(fallen.update(1, () => 2.4)[0]!.position[1]).toBeLessThan(0);
-    expect(fallen.update(0.1, () => 2.4)).toHaveLength(0);
+    const [lying] = play(fallen, 3);
+    expect([lying!.position[0], lying!.position[1] === 0]).toEqual([4, true]);
+    expect(play(fallen, 1.2)[0]!.position[1]).toBeLessThan(0);
+    expect(play(fallen, 0.6)).toHaveLength(0);
   });
 
   it('tip over when the model has no death clip', () => {
@@ -132,5 +138,22 @@ describe('fallen units', () => {
     fallen.add(robot().state);
     fallen.update(0.45, () => undefined);
     expect(fallen.update(0.1, () => undefined)[0]!.pitch).toBeCloseTo(-Math.PI / 2);
+  });
+
+  it('stand in the pose they were caught in until the blast arrives', () => {
+    const fallen = new Fallen();
+    const pose = { name: 'move', seconds: 0.3 } as const;
+    fallen.add(robot().state, 0.5, pose);
+    expect(play(fallen, 0.4)[0]!.clip).toEqual(pose);
+    expect(play(fallen, 0.2)[0]!.clip!.name).toBe('death');
+  });
+
+  it('all fall in a big blast, and only the oldest sink early', () => {
+    const fallen = new Fallen();
+    for (let id = 0; id < 150; id++) fallen.add(robot({ id }).state);
+    expect(play(fallen, 2.3)).toHaveLength(150);
+    const items = play(fallen, 0.5);
+    expect(items).toHaveLength(150);
+    expect(items.filter(({ position }) => position[1] === 0)).toHaveLength(40);
   });
 });
