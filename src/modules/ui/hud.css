@@ -239,19 +239,38 @@
 
   & .result {
     position: absolute;
-    top: 24%;
+    top: 15%;
     left: 0;
     right: 0;
     display: grid;
     justify-items: center;
     gap: calc(10 * var(--hud-u));
     padding: calc(28 * var(--hud-u));
-    background: linear-gradient(90deg, transparent, var(--hud-plate) 30% 70%, transparent);
+    background: linear-gradient(90deg, transparent, var(--hud-plate) 14% 86%, transparent);
   }
-  & .result .sigil { width: calc(56 * var(--hud-u)); height: calc(56 * var(--hud-u)); }
+  & .result header { display: flex; align-items: center; gap: calc(18 * var(--hud-u)); }
+  & .result header .sigil { width: calc(56 * var(--hud-u)); height: calc(56 * var(--hud-u)); }
   & .result h1 { margin: 0; font-size: calc(72 * var(--hud-u)); font-weight: 600; }
   & .result p { margin: 0; color: var(--hud-muted); font-size: calc(22 * var(--hud-u)); }
-  & .result div { display: flex; gap: calc(12 * var(--hud-u)); margin-top: calc(14 * var(--hud-u)); }
+  & .result .reason { color: var(--hud-gold); font-size: calc(26 * var(--hud-u)); }
+  & .result .reason:empty { display: none; }
+  & .result .next { display: flex; gap: calc(12 * var(--hud-u)); margin-top: calc(14 * var(--hud-u)); }
+  & .story { display: flex; align-items: end; gap: calc(44 * var(--hud-u)); margin-top: calc(12 * var(--hud-u)); }
+  & .story table { border-collapse: collapse; }
+  & .story :is(th, td) { height: calc(32 * var(--hud-u)); padding: 0 0 0 calc(26 * var(--hud-u)); font-weight: 600; text-align: right; white-space: nowrap; }
+  & .story th { color: var(--hud-muted); }
+  & .story tbody th { padding-left: 0; text-align: left; }
+  & .story thead .sigil { display: inline-block; margin-right: calc(7 * var(--hud-u)); vertical-align: middle; }
+  & .history { width: calc(480 * var(--hud-u)); margin: 0; }
+  & .history figcaption { margin-bottom: calc(8 * var(--hud-u)); color: var(--hud-muted); }
+  & .history .plot { position: relative; height: calc(72 * var(--hud-u)); margin-bottom: calc(24 * var(--hud-u)); }
+  & .history .plot[data-enemy='nature'], & .history path[data-side='nature'] { background: var(--hud-nature); fill: var(--hud-nature); }
+  & .history .plot[data-enemy='robots'], & .history path[data-side='robots'] { background: var(--hud-robots); fill: var(--hud-robots); }
+  /* A gap in the plate's colour keeps the two sides apart without relying on their colours. */
+  & .history .plot > svg path { stroke: #14181f; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+  & .history .broken { position: absolute; top: 0; bottom: 0; width: 0; border-left: calc(2 * var(--hud-u)) solid #14181f; }
+  & .history .broken .sigil { position: absolute; top: calc(-6 * var(--hud-u)); left: calc(-14 * var(--hud-u)); width: calc(26 * var(--hud-u)); height: calc(26 * var(--hud-u)); padding: calc(4 * var(--hud-u)); box-sizing: border-box; border-radius: 50%; background: #14181f; }
+  & .history .broken time { position: absolute; top: calc(100% + 6 * var(--hud-u)); transform: translateX(-50%); }
   & .result button {
     pointer-events: auto;
     padding: calc(13 * var(--hud-u)) calc(26 * var(--hud-u));
