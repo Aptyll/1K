@@ -1,46 +1,39 @@
-import { FIELD, LAND, PLOT_COUNT, PLOT_Z, borderX, isBridge, plotPosition, plotStrip } from '@contracts';
+import { FIELD, LAND, PLOT_COUNT, isBridge, plotPosition, plotStrip } from '@contracts';
 import { expect, test } from 'vitest';
-import { natureLand } from './land';
+import { LAND_ITEMS } from './land';
 
-const START = LAND.strips / 2;
-const grounds = (border: number) => natureLand(border).filter((item) => /strip|bridge/.test(item.visual));
-const isGround = (visual: string) => /strip|bridge|bank|moss/.test(visual);
+const plants = LAND_ITEMS.filter((item) => item.visual !== 'field-meadow').map(({ visual, position: [x, , z], scale = 1 }) => {
+  return { visual, x, z, scale, tree: visual.includes('tree') };
+});
+/** Metres from the middle to the farthest leaf or stone, at scale 1. */
+const REACH: Record<string, number> = { 'field-shrub': 1.65, 'field-rock': 1.4, 'field-rock-small': 0.8 };
 
-test('nature covers exactly the strips it holds', () => {
-  for (let border = 0; border <= LAND.strips; border++) {
-    expect(grounds(border)).toHaveLength(LAND.strips - border);
-    for (const item of natureLand(border)) if (!isGround(item.visual)) expect(item.position[0]).toBeGreaterThan(borderX(border) - 0.2);
+test('nothing grows on the road or in the river', () => {
+  for (const { visual, x, z } of plants) {
+    expect(Math.abs(z), visual).toBeGreaterThan(FIELD.laneHalfWidth + 1.5);
+    expect(Math.abs(x), visual).toBeGreaterThan((LAND.bridgeStrips / 2) * LAND.stripWidth + 1);
   }
 });
 
-test('the ground stays open beside the bridge', () => {
-  expect(natureLand(START).filter((item) => item.visual === 'nature-bridge')).toHaveLength(LAND.bridgeStrips / 2);
-  expect(natureLand(START).filter((item) => item.visual === 'nature-bank')).toHaveLength(2);
-  expect(natureLand(0).filter((item) => item.visual === 'nature-bank')).toHaveLength(4);
-  expect(natureLand(LAND.strips)).toHaveLength(0);
-});
-
-test('plants stand off the lane and the building plots', () => {
-  for (const { visual, position } of natureLand(0).filter((item) => !isGround(item.visual))) {
-    expect(Math.abs(position[2]), visual).toBeGreaterThan(FIELD.laneHalfWidth + 1);
-    expect(Math.abs(position[2]), visual).toBeLessThan(FIELD.halfWidth);
+test('building plots stay clear', () => {
+  for (const { visual, x, z, scale, tree } of plants) {
+    const reach = tree ? 1 : REACH[visual]! * scale;
     for (let plot = 0; plot < PLOT_COUNT; plot++) {
       if (isBridge(plotStrip(plot))) continue;
-      const { x, z } = plotPosition(plot);
-      const inside = Math.abs(position[0] - x) < 2.75 && Math.abs(position[2] - z) < 2;
-      expect(inside, `${visual} on plot ${plot} (z ${PLOT_Z.join()})`).toBe(false);
+      const at = plotPosition(plot);
+      const gap = Math.hypot(Math.max(0, Math.abs(x - at.x) - 2.75), Math.max(0, Math.abs(z - at.z) - 2));
+      expect(gap, `${visual} at ${x}, ${z} on plot ${plot}`).toBeGreaterThanOrEqual(reach - 0.05);
     }
   }
 });
 
-test('moss never reaches past the land nature holds', () => {
-  const reach = LAND.stripWidth;
-  for (let border = 0; border <= LAND.strips; border++) {
-    const floors = natureLand(border).filter((item) => item.visual.startsWith('nature-strip')).map((item) => item.position[0]);
-    for (const { visual, position } of natureLand(border).filter((item) => item.visual.startsWith('nature-moss'))) {
-      for (const side of [-reach / 2, reach / 2]) {
-        expect(floors.some((x) => Math.abs(x - position[0] - side) < 0.01), visual).toBe(true);
-      }
-    }
+test('trees never stand between the camera and the fight', () => {
+  for (const { x, z } of plants.filter((plant) => plant.tree)) {
+    expect(z).toBeLessThan(-FIELD.laneHalfWidth);
+    if (Math.abs(x) < FIELD.baseX) expect(z).toBeLessThan(-17);
   }
+});
+
+test('both banks are the same', () => {
+  expect(plants.filter((plant) => plant.x > 0)).toHaveLength(plants.length / 2);
 });

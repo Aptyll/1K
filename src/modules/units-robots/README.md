@@ -7,8 +7,8 @@ How robot units look. One folder per unit in `content/`, with ids that start wit
 
 | Unit | Look | Source |
 | --- | --- | --- |
-| `robot-runner` | Glint: pushes one wide crescent of light ahead of itself | `lod.py glint` |
+| `robot-runner` | Glint: a sprinter leaning into one wide crescent of light | `lod.py glint` |
 | `robot-shooter` | Longlight: a heavy barrel on three legs | `lod.py longlight` |
-| `robot-giant` | Meridian: huge fists, with the heart riding in a ring on its back | `lod.py meridian` |
+| `robot-giant` | Meridian: huge pearl fists and crest on a cool gray body, with the heart on its back | `lod.py meridian` |
 
 Sources and notes: `/mnt/project-files/robots-luminous-arcane/src/`.

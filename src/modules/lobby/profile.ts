@@ -5,8 +5,8 @@ import type { Difficulty } from '@contracts';
 const KEY = '1k.lobby.name';
 const IDENTITY_KEY = '1k.lobby.player';
 const PLAYED_KEY = '1k.lobby.played';
-/** Missing until the player's first win. */
-const DIFFICULTY_KEY = '1k.lobby.difficulty';
+/** Missing until the player picks one. */
+const DIFFICULTY_KEY = '1k.lobby.computer';
 const FIRST = ['Copper', 'Mossy', 'Swift', 'Quiet', 'Sunny', 'Rusty', 'Wild', 'Bright', 'Lucky', 'Stormy'];
 const SECOND = ['Fern', 'Rivet', 'Acorn', 'Piston', 'Thistle', 'Rotor', 'Bramble', 'Beacon', 'Willow', 'Magnet'];
 
@@ -75,34 +75,21 @@ export function markPlayed(): void {
   }
 }
 
-function readDifficulty(): Difficulty | null {
+/** What computer players start on: the last choice, and easy before there is one. */
+export function loadDifficulty(): Difficulty {
   try {
     const saved = localStorage.getItem(DIFFICULTY_KEY) ?? '';
-    return Object.hasOwn(lobbyRules.DIFFICULTIES, saved) ? (saved as Difficulty) : null;
+    if (Object.hasOwn(lobbyRules.DIFFICULTIES, saved)) return saved as Difficulty;
   } catch {
-    return null;
+    // See loadName.
   }
+  return 'easy';
 }
 
-function writeDifficulty(difficulty: Difficulty): void {
+export function rememberDifficulty(difficulty: Difficulty): void {
   try {
     localStorage.setItem(DIFFICULTY_KEY, difficulty);
   } catch {
     // See loadName.
   }
-}
-
-/** What computer players start on: easy until the first win, and after that the last choice. */
-export const loadDifficulty = (): Difficulty => readDifficulty() ?? 'easy';
-
-/** Before the first win a choice counts only for the lobby it was made in. */
-export function rememberDifficulty(difficulty: Difficulty): void {
-  if (readDifficulty()) writeDifficulty(difficulty);
-}
-
-/** The first win moves the player on to normal. True if this was the first. */
-export function recordWin(): boolean {
-  if (readDifficulty()) return false;
-  writeDifficulty('normal');
-  return readDifficulty() !== null;
 }

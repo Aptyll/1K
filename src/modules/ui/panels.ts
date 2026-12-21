@@ -1,3 +1,5 @@
+import { lobbyRules } from '@contracts';
+import type { Difficulty } from '@contracts';
 import { fromHtml, part, setText } from './dom';
 import { GOLD, SIGIL } from './icons';
 import { formatTime } from './match-view';
@@ -71,7 +73,7 @@ export function createNotice(): Panel {
 }
 
 /** Across the middle once the match is over, with what to do next. */
-export function createResult(playAgain: () => void, leave: () => void): Panel {
+export function createResult(playAgain: (difficulty?: Difficulty) => void, leave: () => void): Panel {
   const element = fromHtml(`
     <section class="result" role="status" hidden>
       <span class="sigil" data-part="sigil"></span>
@@ -79,19 +81,27 @@ export function createResult(playAgain: () => void, leave: () => void): Panel {
       <p data-part="reason"></p>
       <div>
         <button data-part="again">Play again</button>
+        <button data-part="harder" class="plain"></button>
         <button data-part="leave" class="plain">Back to lobby</button>
       </div>
     </section>`);
-  part(element, 'again').onclick = playAgain;
+  part(element, 'again').onclick = () => playAgain();
+  const step = part(element, 'harder');
   part(element, 'leave').onclick = leave;
   let shown: HudView['winner'] = null;
   return {
     element,
-    update({ winner, localSide, played, clock, sides }) {
+    update({ winner, localSide, played, clock, sides, harder }) {
       if (winner === shown) return;
       shown = winner;
       element.hidden = !winner;
       if (!winner) return;
+      const stepsUp = winner === localSide && harder !== null;
+      step.hidden = !stepsUp;
+      if (stepsUp) {
+        setText(step, `Try ${lobbyRules.DIFFICULTIES[harder]}`);
+        step.onclick = () => playAgain(harder);
+      }
       const sigil = part(element, 'sigil');
       sigil.hidden = winner === 'draw';
       if (winner === 'draw') {

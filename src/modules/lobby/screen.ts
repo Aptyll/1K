@@ -39,8 +39,8 @@ export interface LobbyScreen {
   /** Offers the lobby during a match, to somebody who has not seen the Escape menu yet. */
   showLobbyButton(show: boolean): void;
   showSettingsButton(show: boolean): void;
-  /** After the first win: computer players left on easy move up to normal. */
-  stepUp(): void;
+  /** Sets every seat the computer may play, if the player is the host. */
+  setComputers(difficulty: Difficulty): void;
   /** Closes what Escape should close first. False if there was nothing. */
   cancel(): boolean;
 }
@@ -372,11 +372,8 @@ export function createScreen(
     showSettingsButton(show) {
       $('settings').hidden = !show;
     },
-    stepUp() {
-      if (!isHost()) return;
-      platform.lobby.seats.forEach(({ difficulty }, i) => {
-        if (difficulty === 'easy') platform.setDifficulty(i, 'normal');
-      });
+    setComputers(difficulty) {
+      if (isHost()) platform.lobby.seats.forEach((_, i) => platform.setDifficulty(i, difficulty));
     },
     cancel() {
       const dialog = layer.querySelector<HTMLDialogElement>('dialog[open]');
