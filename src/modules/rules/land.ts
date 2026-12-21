@@ -48,10 +48,12 @@ export function previewPlot(state: MatchState, player: PlayerState, role: Role, 
   else if (state.buildings.some((b) => b.plot === plot)) problem = 'Plot is taken';
   const fits = problem === null;
   if (fits && player.gold < TUNING.cost[role]) problem = 'Not enough gold';
+  const linksTo = linkedNeighbours(state, plot, side, role).map((b) => b.id);
   return {
     problem,
     fits,
-    linksTo: linkedNeighbours(state, plot, side, role).map((b) => b.id),
+    linksTo,
+    strength: 1 + linksTo.length * TUNING.linkBonus,
     pay: role === 'harvester' ? harvesterPay(plot, side) : 0,
   };
 }

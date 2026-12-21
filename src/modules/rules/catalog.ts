@@ -5,10 +5,10 @@ const PREFIX: Record<Side, string> = { robots: 'robot', nature: 'nature' };
 const PLACE: Record<Side, string> = { robots: 'foundry', nature: 'grove' };
 const NAMES: Record<Role, string> = { tank: 'Tank', runner: 'Runner', shooter: 'Shooter', giant: 'Giant', harvester: 'Harvester' };
 const DESCRIPTIONS: Record<Role, string> = {
-  tank: 'Holds the front. Beats shooters, falls to giants.',
-  runner: 'A fast, cheap crowd. Beats giants, falls to shooters.',
-  shooter: 'Hits several enemies from behind. Beats runners, falls to tanks.',
-  giant: 'Slow and huge. Beats tanks and buildings, falls to runners.',
+  tank: 'Holds the front.',
+  runner: 'A fast, cheap crowd.',
+  shooter: 'Hits several enemies from behind.',
+  giant: 'Slow and huge. Breaks buildings.',
   harvester: 'Earns gold every beat, and more the further it is from your core.',
 };
 
