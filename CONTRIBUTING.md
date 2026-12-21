@@ -165,6 +165,10 @@ The repository is public. Never commit a key, a password or private information.
     npm run dev
     npm run screenshot -- screenshots/scout.png "view=gallery&only=robot-scout"
     npm run screenshot -- screenshots/battle.png "seed=5&demo=60&stats=1"
+    npm run readability
+
+The last one measures whether units, sides, roles, facing and the border can be told apart in the game, and saves pictures of
+a crowded fight in light and dark, color blindness and thumbnail views. See [its README](tools/readability/README.md).
 
 `demo=60` shows two bots, one minute into a match. Every pull request gets that picture automatically, with
 its size and speed, in the summary of its "preview" check. 
