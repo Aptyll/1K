@@ -59,7 +59,7 @@ Smooth, confident shapes with a soft sheen, large calm surfaces and a little lig
 
 For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. These rings are thin and quiet. While a unit is selected, a solid, brighter ring takes the side ring's place, with a thin dark edge on both sides so it shows on any ground. Selection and health bars stay green for yours and red for the enemy, as strategy players expect. The controls module draws both rings. Violet against pink must never carry meaning on its own.
 
-Deep plum is almost as dark as the road, so the shared `bark` look lightens surfaces that face up. Keep the material at `#4A2A3C` and do not paint a lighter top. Scenery wood that should stay back can start darker. Model a few long grooves on big trunks and leave small parts such as horns plain.
+Deep plum is almost as dark as the road, so creatures use the shared `creature-bark` look, which lightens surfaces that face up. Keep its base color at `#4A2A3C` and do not paint a lighter top. Trees and other scenery use `bark`, which stays dark so they sit behind the units. Model a few long grooves on big trunks and leave small parts such as horns plain.
 
 Nature is never mostly white or cream, because the robots are. Nature never glows violet. Nobody glows cyan.
 
