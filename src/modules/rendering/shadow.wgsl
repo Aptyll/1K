@@ -29,6 +29,20 @@ fn vertexMain(
   return placeCaster(position, uv, color.a, material, instances[index], STILL);
 }
 
+@vertex
+fn vertexSkinned(
+  @builtin(instance_index) index: u32,
+  @location(0) position: vec3f,
+  @location(3) uv: vec2f,
+  @location(4) color: vec4f,
+  @location(5) material: u32,
+  @location(8) joints: vec4u,
+  @location(9) weights: vec4f,
+) -> Varyings {
+  let instance = instances[index];
+  return placeCaster(position, uv, color.a, material, instance, skinMatrix(instance.firstJoint, joints, weights));
+}
+
 // Only cutouts need this. Solid surfaces write their depth without it.
 @fragment
 fn cutoutMain(in: Varyings) {
