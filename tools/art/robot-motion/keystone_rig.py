@@ -26,7 +26,7 @@ class Keystone:
             self.J = like.J
             return
         with bpy.data.libraries.load(blend) as (src, dst):
-            dst.collections = ["robot-hero"]
+            dst.collections = [c for c in src.collections if c.startswith("robot-")][:1]
         col = dst.collections[0]
         sc.collection.children.link(col)
         self.rig = next(o for o in col.all_objects if o.type == "ARMATURE")

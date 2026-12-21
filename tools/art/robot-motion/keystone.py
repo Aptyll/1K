@@ -215,6 +215,9 @@ def solve(c, J):
     for s, sign in (("L", 1), ("R", -1)):
         # Shoulder armour rides on springs.
         hang("clav." + s, "chest", R_ch @ rx(sign * jolt * 2.2) @ ry(0.45 * tilt))
+        if "vent." + s in J:
+            # Back petals flare outwards when the machine dumps heat.
+            hang("vent." + s, "chest", R_ch @ rx(-sign * 0.75 * c["vent"]))
         # Legs
         hang("thigh." + s, "hips", np.eye(3))
         hip = W["thigh." + s][1]

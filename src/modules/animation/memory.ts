@@ -2,6 +2,8 @@ import type { Frame, UnitView } from '@contracts';
 
 /** What the animation needs to know about a unit's past. */
 export interface UnitMemory {
+  /** Seconds since it appeared. */
+  age: number;
   /** Metres walked since it appeared. */
   distance: number;
   /** Seconds since its last attack landed. Infinity before the first. */
@@ -56,6 +58,7 @@ export class Memories {
     let entry = this.#units.get(state.id);
     if (!entry) {
       entry = {
+        age: 0,
         distance: 0,
         sinceAttack: Infinity,
         attackInterval: FIRST_INTERVAL,
@@ -68,6 +71,7 @@ export class Memories {
       this.#units.set(state.id, entry);
     }
     entry.distance += Math.hypot(x - entry.x, z - entry.z);
+    entry.age += dt;
     entry.sinceAttack += dt;
     entry.sinceHit = state.hp < entry.hp ? 0 : entry.sinceHit + dt;
     entry.x = x;

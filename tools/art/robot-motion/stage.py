@@ -68,8 +68,8 @@ def ground(pitch=1.26, width=1.5):
     The slab length equals one march cycle, so a one-cycle clip loops cleanly.
     """
     bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -0.03))
-    bpy.context.object.data.materials.append(material("under", (0.10, 0.095, 0.10)))
-    tones = [material(f"slab{i}", c) for i, c in enumerate([(0.215, 0.205, 0.205), (0.235, 0.225, 0.222)])]
+    bpy.context.object.data.materials.append(material("under", (0.035, 0.042, 0.055)))
+    tones = [material(f"slab{i}", c) for i, c in enumerate([(0.071, 0.086, 0.111), (0.080, 0.097, 0.124)])]
     slabs = []
     for j in range(-3, 7):
         for i in range(-9, 13):
