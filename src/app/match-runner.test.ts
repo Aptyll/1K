@@ -37,6 +37,27 @@ test('the match waits while commands are late', () => {
   expect(runner.simulation.state.tick).toBe(1);
 });
 
+test('a match with one person can pause, and carries on where it stopped', () => {
+  const runner = new MatchRunner(createLocalSession(1), createFakeSimulation);
+  runner.advance(0.075);
+  const [first, second] = [runner.pause()!, runner.pause()!];
+  expect(runner.advance(0.2).units[0]!.x).toBeCloseTo(0.5);
+  first();
+  runner.advance(0.2);
+  expect(runner.simulation.state.tick).toBe(1);
+  second();
+  runner.advance(0.05);
+  expect(runner.simulation.state.tick).toBe(2);
+});
+
+test('a match pauses for nobody when others play too, or when only computers play', () => {
+  const session = createLocalSession(1);
+  const [me, bot] = session.setup.players;
+  const together = { ...session, setup: { ...session.setup, players: [me!, { ...bot!, control: 'human' as const }] } };
+  const online = { ...session, commands: { ...createLocalChannel(), ready: () => 1 } };
+  for (const each of [together, online, createLocalSession(1, true)]) expect(new MatchRunner(each, createFakeSimulation).pause()).toBeNull();
+});
+
 test('a local command is delivered once', () => {
   const channel = createLocalChannel();
   const command: Command = { type: 'build', playerId: 'a', building: 'b', plot: 0 };
