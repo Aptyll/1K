@@ -1,7 +1,6 @@
 # Lighting
 
 Owner: thread "Build in-game lighting"
-Next: check the looks on the finished stone road
 
 Supplies the `lighting` service: key, fill and rim light, ambient light, fog and exposure.
 
@@ -40,3 +39,6 @@ Beginner mistakes to check for, in the game view and never only close up:
 
 Checked on 2026-12-21 in the game view, with shadows: `shade.ts` put the two earlier roads within 3 lightness points of the
 picture in all three looks, before their sun was lowered. It leaves out highlights, the rim and textures. Check again when the shader's light changes.
+
+All three looks were checked on the finished road in the running game on 2026-12-21. At dusk the outline of nature's shooter
+is 69% clear of the road, where 70% passes.

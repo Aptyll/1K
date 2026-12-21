@@ -27,10 +27,10 @@ LANE = 6.0  # FIELD.laneHalfWidth
 CURB = 6.5  # the middle of the curbs, which are 1 m wide
 
 # From "The world" in docs/art/GUIDE.md. The road is the calmest thing on screen, so its stones stay close together.
-STONES = ("#4B4A49", "#4E4D4C", "#504E4C", "#52504E")
-JOINT = "#383736"
-CURBS = ("#6E6A63", "#67635C")
-POST = "#787268"
+STONES = ("#474C54", "#494E57", "#4B4F59", "#4D525B")
+JOINT = "#33363C"
+CURBS = ("#7A705F", "#726855")
+POST = "#847860"
 BRIDGE, BRIDGE_DARK = "#6B655B", "#5C564F"
 
 

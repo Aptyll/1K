@@ -32,7 +32,7 @@ LIGHT = {  # sun angles: elevation above the ground, azimuth the light comes FRO
 PALETTE = {
     "robot_shell": "#EAE7EF", "robot_frame": "#23242F", "robot_paint": "#D9601F", "robot_glow": "#FFA12B",
     "nature_body": "#35B07A", "nature_wood": "#4A2A3C", "nature_tip": "#DDEFA0", "nature_glow": "#FF4FA8",
-    "road": "#4E4D4C", "curb": "#6E6A63", "meadow": "#586539",
+    "road": "#494E57", "curb": "#7A705F", "meadow": "#577138",
 }
 # slot: (x, y, yaw). Units are modelled facing -Y; the yaw turns them down the lane, 25 degrees towards the camera.
 UNIT_PLACE = {"robot": (-1, 65), "nature": (1, -65)}  # direction from the border, yaw
