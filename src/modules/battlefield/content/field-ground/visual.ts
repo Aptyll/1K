@@ -1,15 +1,20 @@
-import { FIELD } from '@contracts';
-import type { VisualDef } from '@contracts';
+import { FIELD, LAND } from '@contracts';
+import type { ShapePart, VisualDef } from '@contracts';
 
-const length = FIELD.halfLength * 2;
+const gorge = (LAND.bridgeStrips / 2) * LAND.stripWidth;
+const bank = FIELD.halfLength - gorge;
 
-/** Placeholder: ground for each side, with the lane on top. */
+/** Plain land, the same on both banks, with the gorge left open between them. The lane crosses it as a bridge. */
+const land = [-1, 1].map(
+  (side): ShapePart => ({ shape: 'box', size: [bank, 2, 90], at: [side * (gorge + bank / 2), -1.06, 0], color: '#56683f' }),
+);
+
 export default {
   id: 'field-ground',
   kind: 'prop',
+  early: true,
   parts: [
-    { shape: 'box', size: [length / 2, 2, 60], at: [-length / 4, -1.06, 0], color: '#8f9a78' },
-    { shape: 'box', size: [length / 2, 2, 60], at: [length / 4, -1.06, 0], color: '#4a5f7a' },
-    { shape: 'box', size: [length, 1, FIELD.laneHalfWidth * 2], at: [0, -0.5, 0], color: '#cbbd9f' },
+    ...land,
+    { shape: 'box', size: [FIELD.halfLength * 2, 1, FIELD.laneHalfWidth * 2], at: [0, -0.5, 0], color: '#4b535e' },
   ],
 } satisfies VisualDef;

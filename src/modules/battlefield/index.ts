@@ -1,18 +1,19 @@
-import { FIELD, borderX, stripCentreX } from '@contracts';
+import { FIELD, borderX, isBridge, stripCentreX } from '@contracts';
 import type { GameModule, Vec3 } from '@contracts';
 
-const ROBOT_LAND: Vec3 = [1, 0.62, 0.3];
+const ROBOT_LAND: Vec3 = [0.27, 0.33, 0.43];
 
-/** The ground, a tint on each strip for the side that holds it, and the border. Placeholder look. */
+/** The ground, the gorge, a tint on the robots' strips, and the border. The border is a placeholder. */
 export default {
   id: 'battlefield',
   start({ scene }) {
-    scene.addStatic([{ visual: 'field-ground', position: [0, 0, 0] }]);
+    scene.addStatic(['field-ground', 'field-gorge'].map((visual) => ({ visual, position: [0, 0, 0] })));
     return {
       frame({ match }) {
         const { border } = match.land;
         // Nature's land has its own ground, from environment-nature.
         for (let strip = 0; strip < border; strip++) {
+          if (isBridge(strip)) continue;
           scene.draw({ visual: 'field-strip', position: [stripCentreX(strip), 0, 0], tint: ROBOT_LAND });
         }
         const x = borderX(border);
