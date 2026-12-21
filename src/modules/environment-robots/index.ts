@@ -1,17 +1,19 @@
-import { FIELD } from '@contracts';
-import type { DrawItem, GameModule } from '@contracts';
-
-/** Placeholder: a row of props in each yard, on this side's half. */
-const props: DrawItem[] = [];
-for (let i = 0; i < 8; i++) {
-  const x = -(4 + i * 7);
-  props.push({ visual: 'robot-pylon', position: [x, 0, -(FIELD.halfWidth - 1 - (i % 3))] });
-  props.push({ visual: 'robot-pylon', position: [x, 0, FIELD.halfWidth - 3 - (i % 2)], scale: 0.2 });
-}
+import { LAND } from '@contracts';
+import type { GameModule } from '@contracts';
+import { robotLand } from './land';
 
 export default {
   id: 'environment-robots',
   start({ scene }) {
-    scene.addStatic(props);
+    let border = LAND.strips / 2;
+    let remove = scene.addStatic(robotLand(border));
+    return {
+      frame({ match }) {
+        if (match.land.border === border) return;
+        border = match.land.border;
+        remove();
+        remove = scene.addStatic(robotLand(border));
+      },
+    };
   },
 } satisfies GameModule;
