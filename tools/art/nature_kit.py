@@ -84,6 +84,13 @@ def scythe(t):
     return (0.45 + 0.55 * math.sin(min(1, t / 0.36) * math.pi / 2)) * (1 - t**2.2) ** 0.9
 
 
+def mask(t):
+    """Outline of the face: a broad brow with a hard corner, then a narrow snout."""
+    if t < 0.26:
+        return 0.55 + 0.45 * t / 0.26
+    return 0.02 + 0.98 * (1 - (t - 0.26) / 0.74) ** 1.25
+
+
 def turned(pivot, yaw=0.0, nod=0.0, scale=1.0, shift=(0, 0, 0)):
     """Moves a head on its neck: turns it sideways, nods it down and resizes it, in radians and shares."""
     pivot, shift = np.array(pivot, float), np.array(shift, float)

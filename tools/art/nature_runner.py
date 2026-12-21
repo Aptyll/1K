@@ -11,7 +11,7 @@ import sys
 
 import numpy as np
 
-from nature_kit import PLUM, Creature, leg_bones, limb, scythe, tube, turned
+from nature_kit import PLUM, Creature, leg_bones, limb, mask, scythe, tube, turned
 
 GLB = "src/modules/units-nature/content/nature-runner/nature-runner.glb"
 
@@ -24,13 +24,6 @@ LEGS = {
     1: [(-0.18, 0.18, 1.06), (0.32, 0.38, 0.86), (-0.02, 0.42, 0.42), (0.24, 0.44, 0.09)],
     -1: [(-0.24, -0.18, 1.04), (0.0, -0.40, 0.72), (-0.60, -0.42, 0.44), (-0.50, -0.44, 0.09)],
 }
-
-
-def mask(t):
-    """Outline of the face: a broad brow with a hard corner, then a narrow snout."""
-    if t < 0.26:
-        return 0.55 + 0.45 * t / 0.26
-    return 0.02 + 0.98 * (1 - (t - 0.26) / 0.74) ** 1.25
 
 
 def bones(head):
