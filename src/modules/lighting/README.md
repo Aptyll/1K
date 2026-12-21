@@ -7,14 +7,15 @@ Supplies the `lighting` service: key, fill and rim light, ambient light, fog and
 
 | Light | Job |
 | --- | --- |
-| Key | The sun. Warm, high on the camera's left, and the only light with shadows. |
+| Key | The sun. Warm, on the camera's left, and the only light with shadows. |
 | Fill | Lights the faces that the key misses, which are mostly the robots', because they look right. |
-| Rim | Traces outlines from behind, so that dark parts stand out from dark ground. |
+| Rim | Traces outlines from behind, so that dark parts stand out from dark ground. Off by day, where it adds almost nothing. |
 | Sky and bounce | Ambient light from above and from the ground. |
 
 ## Adding a look
 
-A look is one file, `presets/<id>.ts`, found automatically. Copy `clear-day.ts`, the default. Angles and
+A look is one file, `presets/<id>.ts`, found automatically. Copy `clear-day.ts`, the default.
+The others are `last-light` (dusk) and `moonlit` (night). Angles and
 strengths are those of `LIGHT` in the shared benchmark scene, so a look tuned in Blender carries over.
 Its rim needs more strength here, because the game's rim only touches outlines.
 
