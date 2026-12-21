@@ -10,7 +10,7 @@ fn pearlShell(p: MaterialPoint) -> Look {
   var look = plain(p);
   let turn = 1.0 - clamp(dot(p.normal, p.view), 0.0, 1.0);
   // Slightly cool, because the sun is warm: the lit side ends up close to the artist's colour.
-  look.albedo = p.baseColor * vec3f(0.63, 0.66, 0.66);
+  look.albedo = p.baseColor * vec3f(0.74, 0.78, 0.79);
   look.metallic = 0.0;
   look.roughness = 0.42;
   look.softness = 0.30;

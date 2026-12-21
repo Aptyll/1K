@@ -88,7 +88,7 @@ def ball(name, at, radius, material, segments=28):
 
 def follow(name, point, u, start, end, radius, material):
     """A thin rib along the outside of a sheet, tapered at both ends."""
-    steps = 16
+    steps = 12
     path = [point(u, start + (end - start) * i / steps) for i in range(steps + 1)]
     return tube(name, path, [radius * math.sin(math.pi * (0.06 + 0.88 * i / steps)) ** 0.5 for i in range(steps + 1)], material, 8)
 
@@ -119,14 +119,14 @@ def robot_side():
     pearl, frame, copper = look("pearl-shell"), look("dark-frame"), look("copper-trim")
     heart, violet = look("heart-glow"), look("lamp-glow")
     center = Vector((-2.1, 0, 1.65))
-    ball("heart", center, 0.36, heart, 36)
+    ball("heart", center, 0.36, heart, 28)
     for degrees in (-148, -32, 90):
         point = shell(center, math.radians(degrees), 1.9, 1.15, 0.62, 0.16)
-        sheet("shell", 14, 12, point, pearl, solid=0.06)
+        sheet("shell", 11, 8, point, pearl, solid=0.06)
         follow("trim", lambda u, v: point(u, v, 0.035), 0.5, 0.10, 0.90, 0.028, copper)
     for degrees in (-90, 30, 150):
         point = petal(center - Vector((0, 0, 0.98)), math.radians(degrees), 0.86, 0.80, 0.42)
-        sheet("petal", 14, 12, point, pearl, solid=0.06)
+        sheet("petal", 11, 8, point, pearl, solid=0.06)
         follow("light", lambda u, v: point(u, v, 0.032), 0.5, 0.18, 0.88, 0.030, violet)
     # The stand: a dark waist with copper rings, on an orange painted foot.
     x, y = center.x, center.y
@@ -181,10 +181,11 @@ def grown_leaf(base, direction, length, width, material, droop=0.35, roll=0.0):
         fold = abs(s) * half * 0.38
         ripple = 0.02 * math.sin(v * 14 + s * 2) * abs(s)
         return Vector(base) + forward * length * v + across * half * s + up * (fold + ripple) - Vector((0, 0, 1)) * droop * length * v * v
-    thing = sheet("leaf", 12, 6, point, material, solid=0.018)
+    rows, columns = 8, 4
+    thing = sheet("leaf", rows, columns, point, material, solid=0.018)
     paint = thing.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
     for i, spot in enumerate(paint.data):
-        along = i // 7 / 12
+        along = i // (columns + 1) / rows
         amount = max(0.0, (along - 0.45) / 0.55) ** 1.5
         spot.color = [a + (b - a) * amount for a, b in zip(linear("#3FA35F"), linear("#CBE06A"))]
     return thing
@@ -195,7 +196,7 @@ def nature_side():
     root = Vector((2.2, 0.1, 0))
     path = [(0, 0, -0.1), (-0.06, 0, 0.25), (0.06, 0.02, 0.65), (0.30, 0.03, 1.05), (0.46, 0, 1.45), (0.36, -0.02, 1.85), (0.05, -0.04, 2.15), (-0.32, -0.06, 2.28), (-0.62, -0.10, 2.20)]
     path = smooth_path([root + Vector(p) for p in path], 4)
-    tube("trunk", path, [0.44 * (1 - t) ** 0.8 + 0.05 for t in (i / (len(path) - 1) for i in range(len(path)))], bark, 48, grooves=6, depth=0.24)
+    tube("trunk", path, [0.44 * (1 - t) ** 0.8 + 0.05 for t in (i / (len(path) - 1) for i in range(len(path)))], bark, 30, grooves=6, depth=0.24)
     for degrees, reach in ((200, 1.05), (258, 0.9), (318, 1.15), (15, 0.95), (100, 0.9)):
         a = math.radians(degrees)
         d = Vector((math.cos(a), math.sin(a), 0))
@@ -203,7 +204,7 @@ def nature_side():
         points = [root + Vector((0, 0, 0.50)) + d * 0.10, root + Vector((0, 0, 0.30)) + d * 0.36, root + Vector((0, 0, 0.10)) + d * 0.62 + side * 0.06,
                   root + Vector((0, 0, 0.04)) + d * reach * 0.88, root + Vector((0, 0, -0.06)) + d * reach + side * 0.10]
         points = smooth_path(points, 3)
-        tube("root", points, [0.20 * (1 - i / (len(points) - 1)) + 0.04 for i in range(len(points))], bark, 12)
+        tube("root", points, [0.20 * (1 - i / (len(points) - 1)) + 0.04 for i in range(len(points))], bark, 9)
     # Leaves gather in two sprays, with calm bark between them.
     for spot, count, size, start in (((0.10, -0.06, 2.12), 7, 1.0, 10), ((0.42, -0.02, 1.50), 5, 0.82, -70)):
         for i in range(count):
