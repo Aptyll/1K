@@ -34,7 +34,7 @@ GLOWS = {"glow-sun": 1.25, "glow-seed": 1.9, "glow-violet": 2.2}
 # Where the hearts are. src/modules/bases/layout.ts repeats these for effects.
 SUN, SUN_RADIUS, SUN_TILT = Vector((0, 0, 3.02)), .8, math.radians(36)
 COIL, SEED_RADIUS, LEAN = Vector((-.35, 0, 2.42)), .46, .3
-NATURE_SCALE = .915
+NATURE_SCALE = .91
 
 
 def rgb(color):
@@ -107,8 +107,8 @@ class Piece:
         for i, (c, side, up, w) in enumerate(zip(spine, sides, normals, widths)):
             across = [j / half for j in range(-half, half + 1)]
             thick = thickness * min(1, w / max(widths) * 1.5)
-            top = [c + side * (s * w) + up * (cup * s * s * w + thick * (1 - s * s)) for s in across]
-            under = [c + side * (s * w) + up * (cup * s * s * w - thick * (1 - s * s)) for s in across[-2:0:-1]]
+            top = [c + side * (s * w) + up * (cup * abs(s) ** 1.3 * w + thick * (1 - abs(s))) for s in across]
+            under = [c + side * (s * w) + up * (cup * abs(s) ** 1.3 * w - thick * (1 - abs(s))) for s in across[-2:0:-1]]
             rings.append(top + under)
             t = i / (len(spine) - 1)
             colors += [paint(t, s) for s in across] + [paint(t, s) * .6 for s in across[-2:0:-1]]
@@ -288,7 +288,7 @@ def robot_shield(number, turn, size):
     return shield
 
 
-def ribbon(piece, points, outs, widths, thickness, start=0.0):
+def ribbon(piece, points, outs, widths, thickness, start=0.0, material="glow-sun"):
     m, half = len(points), 2
     rings, uvs = [], []
     for i in range(m):
@@ -305,7 +305,7 @@ def ribbon(piece, points, outs, widths, thickness, start=0.0):
     n = 4 * half
     faces = [(i * n + q, i * n + (q + 1) % n, (i + 1) * n + (q + 1) % n, (i + 1) * n + q) for i in range(m - 1) for q in range(n)]
     faces += [tuple(range(n - 1, -1, -1)), tuple(range((m - 1) * n, m * n))]
-    piece.add(rings, faces, ORANGE, "glow-sun", uvs=uvs)
+    piece.add(rings, faces, ORANGE, material, uvs=uvs)
 
 
 def robot_sun():
@@ -335,13 +335,13 @@ def lean(v):
 
 def fern_spine():
     points = [Vector((1.0, .1, .1)), Vector((.98, .06, .8)), Vector((1.1, .02, 1.6))]
-    radii = [.62, .5, .46]
+    radii = [.7, .6, .57]
     for i in range(25):
         t = i / 24
         a = -.2 + t * TAU * 1.2
         r = .92 * (1 - t) ** .85 + .72
         points.append(COIL + Vector((r * math.cos(a), -.34 * t, r * math.sin(a))))
-        radii.append(.44 * (1 - t) ** .75 + .1)
+        radii.append(.5 * (1 - t) ** .95 + .07)
     return [lean(p) for p in points], radii
 
 
@@ -407,29 +407,26 @@ def nature_core():
 
     # overlapping leaves down its back: a crest row and a row on each flank
     side_axis = Vector((0, -1, LEAN * .3)).normalized()
-    i, row = 5, 0
-    while i < m - 20:
-        u = (i - 5) / (m - 25)
+    count = 15
+    for row in range(count):  # one swept mane that shrinks evenly into the curl, so the eye follows it to the seed
+        u = row / (count - 1)
+        i = 4 + round((m - 22) * u)
         along = (middle[i + 1] - middle[i - 1]).normalized()
         out = along.cross(Vector((0, 1, 0))).normalized()
         if out.dot(middle[i] - lean(COIL)) < 0:
             out = -out
-        length = (1.6 - 1.05 * u) * (.7 + .3 * min(1, u * 5))
-        if row % 2 == 0:  # crest, standing up
-            core.leaf(length * 1.02, length * .3, frame(middle[i] + out * size[i] * .7, out * .9 - along * .45, -along * -1 + out * .2),
-                      0, .75, stops=[(0, JADE_DEEP), (.35, JADE), (.7, JADE_LIGHT), (1, LIME)], rows=6)
-        for s in (-1, 1):  # flanks, lying closer
-            d = (out * .62 + side_axis * (s * .55) - along * .62).normalized()
-            core.leaf(length * .86, length * .27, frame(middle[i] + (out * .55 + side_axis * s * .72).normalized() * size[i] * .82, d, out * .5 + side_axis * s),
-                      0, .5, rows=6)
-        i += 3
-        row += 1
+        length = (2.0 - 1.55 * u ** .75) * min(1, .72 + 1.6 * u)
+        sweep = out * .8 - along * .75
+        core.leaf(length, length * .27 + .04, frame(middle[i] + out * size[i] * .6, sweep, along + out * .5), 0, .8, cup=.4, rows=8)
+        for s in (-1, 1):  # a shoulder leaf on each side, lying over the root of the one before
+            core.leaf(length * .72, length * .27 + .03, frame(middle[i] + (out * .75 + side_axis * s * .6).normalized() * size[i] * .8, sweep + side_axis * s * .42 - along * .3,
+                                                             out * .6 + side_axis * s), 0, .5, cup=-.22, rows=7)
 
     # a collar of big leaves hides where root becomes stem
-    for k in range(9):
-        a = TAU * k / 9 + rnd.uniform(-.12, .12)
+    for k in range(6):
+        a = TAU * k / 6 + rnd.uniform(-.12, .12)
         d = Vector((math.cos(a), math.sin(a), 0))
-        core.leaf(rnd.uniform(.95, 1.2), .27, frame(Vector((1.0, .08, .86)) + d * .36, d + Vector((0, 0, .55)), Vector((0, 0, 1)) - d * .6),
+        core.leaf((1.35, .95)[k % 2] * rnd.uniform(.95, 1.08), (.42, .3)[k % 2], frame(Vector((1.0, .08, .86)) + d * .36, d + Vector((0, 0, .55)), Vector((0, 0, 1)) - d * .6),
                   .25, -1.15, cup=.3, rows=6)
 
     # the living seed, hung from the tip of the coil
@@ -445,6 +442,17 @@ def nature_core():
         a = TAU * k / 5 + .3
         d = Vector((math.cos(a), math.sin(a), 0))
         core.leaf(.5, .16, frame(top, d, Vector((0, 0, 1))), .15, -1.7, cup=-.2, rows=5, half=1)
+    whorl = Matrix.Translation(seed) @ Matrix.Rotation(math.radians(48), 4, "X")
+    for k in range(9):
+        turn, big = TAU * k / 9, (1, .7, .85)[k % 3]
+        points, outs, widths = [], [], []
+        for i in range(9):
+            t = i / 8
+            a = turn + .7 * t
+            points.append(whorl @ polar(SEED_RADIUS * .75 + .36 * big * t, a, -.06 + .1 * t))
+            outs.append(whorl.to_3x3() @ Vector((0, 0, 1)))
+            widths.append(max(.01, .17 * big * math.sin(math.pi * min(1, .3 + .7 * t)) ** .8))
+        ribbon(core, points, outs, widths, .04, material="glow-seed")
     core.seed = seed
     return core
 
@@ -456,8 +464,8 @@ def nature_shield(number, angle, seed):
     up = Vector((0, LEAN, 1)).normalized()
     arm = Vector((1, 0, 0)) * math.cos(angle) + up * math.sin(angle)
     swirl = Vector((1, 0, 0)) * -math.sin(angle) + up * math.cos(angle)
-    root = seed + arm * 1.08 + face * (.12 + .05 * number)
-    shield.leaf(1.32, .47, frame(root, -arm + swirl * .3 + face * .42, face), .12, -.72, cup=-.32, thickness=.05, rows=9, half=3, point=.7,
+    root = seed + arm * 1.4 + face * (.3 + .05 * number)
+    shield.leaf(1.36, .54, frame(root, -arm + swirl * .42 + face * .42, face), .15, -.75, cup=-.3, thickness=.07, rows=9, half=3, point=.7,
                 stops=[(0, JADE), (.35, JADE_LIGHT), (.8, LIME), (1, "#EDF3A8")], rim="#F1F7B8")
     return shield
 
