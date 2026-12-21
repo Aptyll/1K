@@ -23,6 +23,11 @@ export interface ShapePart {
 export type VisualDef = {
   id: string;
   kind: VisualKind;
+  /**
+   * Load before the match starts. Only for what is on screen in the first
+   * seconds, because players wait for it. Everything else loads while they play.
+   */
+  early?: true;
 } & (
   | { parts: readonly ShapePart[] }
   /** URL of a .glb: `import model from './<id>.glb?url'`. */
