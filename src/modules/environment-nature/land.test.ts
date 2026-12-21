@@ -1,4 +1,4 @@
-import { FIELD, LAND, PLOT_COUNT, isBridge, plotPosition, plotStrip } from '@contracts';
+import { FIELD, PLOT_COUNT, gorgeEdgeX, isBridge, plotPosition, plotStrip } from '@contracts';
 import { expect, test } from 'vitest';
 import { LAND_ITEMS } from './land';
 
@@ -9,9 +9,11 @@ const plants = LAND_ITEMS.filter((item) => item.visual !== 'field-meadow').map((
 const REACH: Record<string, number> = { 'field-shrub': 1.65, 'field-rock': 1.4, 'field-rock-small': 0.8 };
 
 test('nothing grows on the road or in the river', () => {
-  for (const { visual, x, z } of plants) {
+  for (const { visual, x, z, scale, tree } of plants) {
     expect(Math.abs(z), visual).toBeGreaterThan(FIELD.laneHalfWidth + 1.5);
-    expect(Math.abs(x), visual).toBeGreaterThan((LAND.bridgeStrips / 2) * LAND.stripWidth + 1);
+    const bank = x < 0 ? -1 : 1;
+    const reach = tree ? 1 : REACH[visual]! * scale;
+    expect((x - gorgeEdgeX(z, bank)) * bank, `${visual} at ${x}, ${z}`).toBeGreaterThan(reach);
   }
 });
 
