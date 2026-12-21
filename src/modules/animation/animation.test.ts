@@ -72,11 +72,25 @@ describe('unit memory', () => {
   });
 });
 
+describe('the strike', () => {
+  it('moves through every moment up to the hit, with no jump as it lands', () => {
+    const interval = 1.5;
+    let last = attackSeconds(clip, interval - 0.45, interval) ?? 0;
+    for (let t = interval - 0.44; t < interval; t += 0.01) {
+      const now = attackSeconds(clip, t, interval) ?? 0;
+      expect(now - last).toBeCloseTo(0.01);
+      last = now;
+    }
+    expect(clip.contact - last).toBeLessThan(0.02);
+  });
+});
+
 describe('first blow of a fight', () => {
-  it('winds up during the delay in the rules, and never strikes before the hit is reported', () => {
+  it('winds up and strikes during the delay in the rules, and is held ready if the hit is late', () => {
     expect(firstBlowSeconds(clip, 0)).toBe(0);
-    expect(firstBlowSeconds(clip, 0.2)).toBeCloseTo(0.25);
-    expect(firstBlowSeconds(clip, 3)).toBeLessThan(clip.contact);
+    expect(firstBlowSeconds(clip, 0.25)).toBeCloseTo(0.25);
+    expect(firstBlowSeconds(clip, 0.5)).toBeCloseTo(clip.contact);
+    expect(firstBlowSeconds(clip, 3)).toBeCloseTo(0.4);
   });
 
   it('is told apart from the later ones', () => {
@@ -85,7 +99,7 @@ describe('first blow of a fight', () => {
     const unit = robot({ action: 'attack' });
     memories.update({ dt: 0.1, units: [unit], events: [] });
     memories.update({ dt: 0.1, units: [unit], events: [] });
-    expect(poseRobot(unit, memories.of(unit)).seconds).toBeCloseTo(0.125);
+    expect(poseRobot(unit, memories.of(unit)).seconds).toBeCloseTo(0.1);
     memories.update({ dt: 0.1, units: [unit], events: [attacked] });
     expect(poseRobot(unit, memories.of(unit)).seconds).toBeCloseTo(0.5);
   });
