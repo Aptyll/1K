@@ -1,6 +1,7 @@
 # Lighting
 
 Owner: thread "Build in-game lighting"
+Next: check the shadows once the renderer has them, and keep the game matching the shared benchmark scene
 
 Supplies the `lighting` service: key, fill and rim light, ambient light, fog and exposure.
 
