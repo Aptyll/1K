@@ -10,7 +10,7 @@ What a player reads during a match. It never takes mouse or keyboard input from 
 | Top right | Your gold and income |
 | Top left | Teammates and their gold, only when you have some |
 | Bottom left | Minimap |
-| Bottom centre and right | Left free for the building panel |
+| Bottom centre and right | Left free for `src/modules/build-panel/` |
 
 - **`match-view.ts`** turns the match into what the HUD shows. When the rules change, change only this file.
   Shields, waves, land strips and the damage bonus are already drawn, and stay hidden until it supplies them.
@@ -18,6 +18,5 @@ What a player reads during a match. It never takes mouse or keyboard input from 
   Size everything in multiples of `--hud-u`, which is 1 px on a 1080p screen.
 - **Telling sides apart:** robots are cream, square and cut at the corners. Nature is green, round and
   leaf-shaped. Never rely on colour alone.
-- **`placeholder-build.ts`** is temporary. Delete it once the building panel works.
 
 The font is Barlow Semi Condensed, under the licence in `barlow-license.txt`.

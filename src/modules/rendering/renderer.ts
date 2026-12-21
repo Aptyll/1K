@@ -8,11 +8,14 @@ import { createModelLayout, createModelStore } from './models';
 import type { GpuModel } from './models';
 import { fitShadow } from './shadow-fit';
 import { SHADOW_RESOLUTION, createShadowPass } from './shadows';
+import { Poser } from './skeleton/poser';
 import { createSpritePass } from './sprites';
 import { DEPTH_FORMAT, PACKED_FEATURE, SAMPLES, createSurfacePipelines, pictureFormat } from './surface';
 
 /** Matches `Instance` in frame.wgsl. */
 const FLOATS_PER_INSTANCE = 20;
+/** Where `firstJoint` is in an instance. */
+const FIRST_JOINT = 19;
 /** Matches `Frame` in frame.wgsl. */
 const FRAME_FLOATS = 72;
 const MISSING = 'missing';
@@ -21,9 +24,7 @@ const STAND_IN = 'stand-in';
 const STAND_IN_PARTS: ShapePart[] = [{ shape: 'sphere', size: [0.9, 1.6, 0.9], at: [0, 0.8, 0], color: '#8a93a0' }];
 
 interface Copy {
-  visual: string;
-  position: Vec3;
-  scale: number;
+  item: DrawItem;
   data: Float32Array;
 }
 
@@ -31,7 +32,7 @@ function createCopy(item: DrawItem): Copy {
   const data = new Float32Array(FLOATS_PER_INSTANCE);
   data.set(itemMatrix(item));
   data.set(item.tint ?? [1, 1, 1], 16);
-  return { visual: item.visual, position: item.position, scale: item.scale ?? 1, data };
+  return { item, data };
 }
 
 /** Some copies of one part of a model. */
@@ -45,6 +46,7 @@ interface Draw {
 function draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, { model, group, firstCopy, copies }: Draw): void {
   pass.setPipeline(pipeline);
   pass.setVertexBuffer(0, model.vertices);
+  if (model.skeleton) pass.setVertexBuffer(1, model.skeleton.influences);
   pass.setIndexBuffer(model.indices, 'uint32');
   pass.setBindGroup(1, group.bindings);
   pass.drawIndexed(group.count, copies, group.first, 0, firstCopy);
@@ -82,9 +84,10 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     ],
   });
   const modelLayout = createModelLayout(device);
-  const store = createModelStore(device, modelLayout, createSurfacePipelines(device, [frameLayout, modelLayout]));
+  const poser = await Poser.create(device);
+  const store = createModelStore(device, modelLayout, createSurfacePipelines(device, [frameLayout, modelLayout, poser.layout]), poser);
   const [shadows, finish] = await Promise.all([
-    createShadowPass(device, [casterLayout, modelLayout]),
+    createShadowPass(device, [casterLayout, modelLayout, poser.layout]),
     createFinishPass(device, format),
   ]);
 
@@ -175,6 +178,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
         statics.add(group);
         return () => void statics.delete(group);
       },
+      clipLength: (visual, clip) => models.get(visual)?.skeleton?.rig.clips.get(clip)?.seconds,
     },
 
     async load(visuals) {
@@ -203,11 +207,12 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
       let count = 0;
       for (const group of [...statics, drawn]) {
         for (const copy of group) {
-          const id = modelIdFor(copy.visual);
+          const { visual, position, scale = 1 } = copy.item;
+          const id = modelIdFor(visual);
           if (!id) continue;
-          const radius = models.get(id)!.radius * copy.scale;
+          const radius = models.get(id)!.radius * scale;
           // A copy outside the view still matters if its shadow may fall into it.
-          if (!touches(seen, copy.position, radius) && !touches(casting, copy.position, radius)) continue;
+          if (!touches(seen, position, radius) && !touches(casting, position, radius)) continue;
           const batch = batches.get(id);
           if (batch) batch.push(copy);
           else batches.set(id, [copy]);
@@ -225,21 +230,26 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
         for (const group of model.groups) {
           if (group.material.blending !== 'blended') solid.push({ model, group, firstCopy: copyIndex, copies: batch.length });
           else
-            batch.forEach(({ position }, i) =>
-              seeThrough.push({ model, group, firstCopy: copyIndex + i, copies: 1, distance: distanceSquared(position, view.eye) }),
+            batch.forEach(({ item }, i) =>
+              seeThrough.push({ model, group, firstCopy: copyIndex + i, copies: 1, distance: distanceSquared(item.position, view.eye) }),
             );
         }
-        for (const { data } of batch) instances.set(data, copyIndex++ * FLOATS_PER_INSTANCE);
+        for (const { item, data } of batch) {
+          if (model.skeleton) new Uint32Array(data.buffer)[FIRST_JOINT] = poser.add(model.skeleton.rig, item);
+          instances.set(data, copyIndex++ * FLOATS_PER_INSTANCE);
+        }
       }
       // See-through surfaces only look right on top of what is behind them.
       seeThrough.sort((a, b) => b.distance - a.distance);
       device.queue.writeBuffer(instanceBuffer!, 0, instances, 0, count * FLOATS_PER_INSTANCE);
 
       const encoder = device.createCommandEncoder();
+      poser.encode(encoder);
       const shadowPass = shadows.begin(encoder);
       shadowPass.setBindGroup(0, casterGroup!);
+      shadowPass.setBindGroup(2, poser.bindGroup);
       for (const item of solid) {
-        const pipeline = shadows.pipelineFor(item.group.material);
+        const pipeline = shadows.pipelineFor(item.group.material, !!item.model.skeleton);
         if (pipeline && item.model.castsShadow) draw(shadowPass, pipeline, item);
       }
       shadowPass.end();
@@ -250,6 +260,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
         depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
       });
       pass.setBindGroup(0, frameGroup!);
+      pass.setBindGroup(2, poser.bindGroup);
       for (const item of [...solid, ...seeThrough]) draw(pass, item.group.pipeline, item);
       sprites.draw(pass, view, canvas.width / canvas.height);
       pass.end();

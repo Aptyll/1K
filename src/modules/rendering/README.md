@@ -38,7 +38,7 @@ A new pass that draws into the picture outputs linear colours, with no tone mapp
 | --- | --- |
 | 0 | `frame.wgsl`: camera, light, and the position and tint of every copy |
 | 1 | The model's materials and textures |
-| 2 | Free for poses |
+| 2 | `skeleton/skin.wgsl`: the posed joints of every animated copy |
 
 ## Checked against Blender
 
@@ -46,7 +46,26 @@ A new pass that draws into the picture outputs linear colours, with no tone mapp
 `/mnt/project-files/rendering/blender_reference.py`. Paint, matte surfaces, normal maps and tone mapping match closely. Shadows fall in
 the same places. Metal differs, because it reflects a simple sky and ground here instead of the scene around it.
 
-Not done yet: skeletons and clips (`DrawItem.clip`), and simpler models at a distance. Speed has not been
+## Skeletons and clips
+
+A `.glb` with a skin or an animation becomes an animated model. All of this is in `skeleton/`.
+
+1. **At load**, `rig.ts` turns every clip into joint matrices at 60 frames per second. Bones that no vertex follows are left
+   out. Moving objects without a skin become joints too.
+2. **Each frame**, `Poser` runs one compute pass, `pose.wgsl`, before anything is drawn. For each copy it blends two baked
+   frames, and also the clip being left (`DrawItem.clipFrom`).
+3. **Every pass that draws models** uses `Poser.vertexLayout` as vertex buffer 1 and `poser.bindGroup` as bind group 2, and
+   calls `skinMatrix`. The shadow and main passes share the poses.
+
+A model may have 256 bones that move vertices, and 4 bones per vertex. Shape keys are not supported. `idle` and `move`
+repeat. The other clips hold their last pose. A clip that the model does not have shows the rest pose.
+
+`?view=gallery&only=<id>&clip=attack` plays a clip, and `&at=0.5` freezes it at that second.
+
+Posed test models match Blender's own result to within 0.5 mm. For 300 copies of a 19-bone robot in a crossfade, posing took
+0.1 ms per frame of processor time, and 2 ms on a software graphics card. Drawing them has not been measured on a real one.
+
+Not done yet: simpler models at a distance. Speed has not been
 measured on a real graphics card.
 
 ## Speed

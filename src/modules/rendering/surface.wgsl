@@ -22,22 +22,22 @@ struct Varyings {
   @location(8) @interpolate(flat) heart: vec4f,
 }
 
-fn placeVertex(vertex: Vertex, instance: Instance, pose: mat4x4f) -> Varyings {
-  // Copies only scale uniformly, so the model matrix is safe for normals.
+fn placeVertex(vertex: Vertex, instance: Instance, pose: mat4x4f, heartPose: mat4x4f) -> Varyings {
+  // Copies only scale uniformly, so the model matrix is safe for normals. Poses may squash, so they need more care.
   let model = instance.model * pose;
   let world = model * vec4f(vertex.position, 1.0);
   var out: Varyings;
   out.clip = frame.viewProjection * world;
   out.world = world.xyz;
   out.local = vertex.position;
-  out.normal = (model * vec4f(vertex.normal.xyz, 0.0)).xyz;
+  out.normal = (instance.model * vec4f(poseNormal(pose, vertex.normal.xyz), 0.0)).xyz;
   out.tangent = vec4f((model * vec4f(vertex.tangent.xyz, 0.0)).xyz, vertex.tangent.w);
   out.uv = vertex.uv;
   out.color = vertex.color;
   out.material = vertex.material;
   out.tint = instance.tint;
   let heart = materials[vertex.material].heart;
-  if (heart.w > 0.0) { out.heart = vec4f((model * vec4f(heart.xyz, 1.0)).xyz, heart.w * length(instance.model[0].xyz)); }
+  if (heart.w > 0.0) { out.heart = vec4f((instance.model * heartPose * vec4f(heart.xyz, 1.0)).xyz, heart.w * length(instance.model[0].xyz)); }
   return out;
 }
 
@@ -45,7 +45,20 @@ const STILL = mat4x4f(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 
 @vertex
 fn vertexMain(@builtin(instance_index) index: u32, vertex: Vertex) -> Varyings {
-  return placeVertex(vertex, instances[index], STILL);
+  return placeVertex(vertex, instances[index], STILL, STILL);
+}
+
+@vertex
+fn vertexSkinned(
+  @builtin(instance_index) index: u32,
+  vertex: Vertex,
+  @location(8) joints: vec4u,
+  @location(9) weights: vec4f,
+) -> Varyings {
+  let instance = instances[index];
+  // One place for the whole model, wherever this vertex moves.
+  let heartPose = skinMatrix(instance.firstJoint, vec4u(materials[vertex.material].heartJoint, 0, 0, 0), vec4f(1.0, 0.0, 0.0, 0.0));
+  return placeVertex(vertex, instance, skinMatrix(instance.firstJoint, joints, weights), heartPose);
 }
 
 // Which maps a material has. A map that is missing costs nothing.

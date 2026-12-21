@@ -8,7 +8,7 @@ import { waveArrives, waveReach } from './side';
 function createFakeScene() {
   const sprites: Sprite[] = [];
   const solids: DrawItem[] = [];
-  const scene: Scene = { draw: (item) => void solids.push(item), drawSprite: (sprite) => void sprites.push(sprite), addStatic: () => () => {} };
+  const scene: Scene = { draw: (item) => void solids.push(item), drawSprite: (sprite) => void sprites.push(sprite), addStatic: () => () => {}, clipLength: () => undefined };
   return { scene, sprites, solids };
 }
 const unit: UnitState = { id: 1, type: 'u', role: 'shooter', ownerId: 'a', order: 'march', goal: null, side: 'robots', x: 3, z: 1, dirX: 1, dirZ: 0, hp: 60, maxHp: 60, action: 'attack' };

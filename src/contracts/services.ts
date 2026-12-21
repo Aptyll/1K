@@ -2,7 +2,7 @@ import type { Controls } from './controls';
 import type { MatchSetup, Simulation } from './match';
 import type { SettingsStore } from './settings';
 import type { Sprite } from './sprites';
-import type { DrawItem, VisualDef } from './visuals';
+import type { ClipName, DrawItem, VisualDef } from './visuals';
 import type { Vec3 } from './world';
 
 /** Where modules put things in the world. */
@@ -13,6 +13,8 @@ export interface Scene {
   drawSprite?(sprite: Sprite): void;
   /** Keeps items in the world until the returned function is called. */
   addStatic(items: readonly DrawItem[]): () => void;
+  /** How long a visual's clip lasts, in seconds, or undefined if its model has no such clip. */
+  clipLength(visual: string, clip: ClipName): number | undefined;
 }
 
 export interface CameraView {

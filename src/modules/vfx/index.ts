@@ -54,7 +54,7 @@ export function dieInWave(player: EffectPlayer, unit: Readonly<UnitState>, side:
   const core = coreOf(side);
   const wait = BLAST.gather + waveArrives(Math.hypot(unit.x - core.x, unit.z - core.z), radius);
   const heading = headingOf(unit.dirX, unit.dirZ);
-  player.play({ life: wait, draw: (_, { solid }) => solid({ visual: unit.type, position: [unit.x, 0, unit.z], heading }) }, { priority: 'event' });
+  player.play({ life: wait, draw: (_, { solid }) => solid({ visual: unit.type, position: [unit.x, 0, unit.z], heading, clip: { name: 'idle', seconds: 0 } }) }, { priority: 'event' });
   player.after(wait, () => EFFECTS[unit.side].died(player, unit));
 }
 
