@@ -12,19 +12,19 @@ const memory = (over: Partial<UnitMemory> = {}): UnitMemory => ({
 });
 
 describe('nature motion', () => {
-  it('takes one full stride for each 1.75 m walked', () => {
+  it('takes one full stride for each 1.889 m walked', () => {
     const at = (distance: number) => poseNature(creature('move'), memory({ distance })).seconds;
-    expect(at(0.875)).toBeCloseTo(0.5);
-    expect(at(1.75 * 4 + 0.35)).toBeCloseTo(0.2);
+    expect(at(1.889 / 2)).toBeCloseTo(0.45);
+    expect(at(1.889 * 4.25)).toBeCloseTo(0.225);
   });
 
   it('lands the horns when the rules report the hit', () => {
-    expect(poseNature(creature('attack'), memory({ sinceAttack: 0 }))).toMatchObject({ clip: 'attack', seconds: 0.5 });
+    expect(poseNature(creature('attack'), memory({ sinceAttack: 0 }))).toMatchObject({ clip: 'attack', seconds: 0.452 });
   });
 
   it('passes from the attack to idle without a jump, and always gives a usable time', () => {
-    expect(poseNature(creature('attack'), memory({ sinceAttack: 0.901, attackInterval: 3 })).clip).toBe('idle');
-    expect(poseNature(creature('attack'), memory({ sinceAttack: 0.901, attackInterval: 3 })).seconds).toBeCloseTo(0, 2);
+    expect(poseNature(creature('attack'), memory({ sinceAttack: 0.816, attackInterval: 3 })).clip).toBe('idle');
+    expect(poseNature(creature('attack'), memory({ sinceAttack: 0.816, attackInterval: 3 })).seconds).toBeCloseTo(0, 2);
     for (const action of ['idle', 'move', 'attack'] as const) {
       for (const sinceAttack of [0, 0.3, 1, 2.7, 9, Infinity]) {
         const { seconds, lean } = poseNature(creature(action), memory({ sinceAttack }));

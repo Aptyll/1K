@@ -7,11 +7,15 @@ charges: head down, shoulders high, hips small. Its curled horns are its biggest
 """
 
 import math
+import os
 import sys
 
 import numpy as np
 
 from nature_kit import Creature, leg_bones, limb, tube, turned
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "nature-motion"))
+import rig  # noqa: E402
 
 GLB = "src/modules/units-nature/content/nature-tank/nature-tank.glb"
 
@@ -117,4 +121,6 @@ def build():
 
 
 if __name__ == "__main__":
-    build().save(GLB, *([sys.argv[1], "nature-tank"] if len(sys.argv) > 1 else []))
+    ram = build()
+    rig.animate(ram.objects[1], ram.name)
+    ram.save(GLB, *([sys.argv[1], "nature-tank"] if len(sys.argv) > 1 else []))

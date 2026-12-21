@@ -1,9 +1,9 @@
 """Puts every clip from motion.py on a model that has the same bone names.
 
-    python tools/art/nature-motion/rig.py MODEL.blend OUT.blend [hook|sweep]     (needs `pip install bpy==5.3.1`)
+    python tools/art/nature-motion/rig.py MODEL.blend OUT.blend UNIT     (needs `pip install bpy==5.3.1`)
 
 It also writes OUT.json, with the length of each clip and the moments when feet and horns land.
-The last word picks the attack: a forward horn hook, or a wide sweep for units that hit an area.
+UNIT is one of the ids in motion.UNITS, which picks its march and attack.
 The model stands on Z = 0 and faces -Y. Its bones may be longer, shorter, or parented differently.
 """
 
@@ -63,14 +63,20 @@ def add_clips(rig):
     return actions
 
 
+def animate(rig, unit):
+    """Gives a model script everything in one call, just before it exports."""
+    motion.use(*motion.UNITS[unit])
+    add_clips(rig)
+    print(json.dumps(motion.describe(skeleton_of(rig))))
+
+
 if __name__ == "__main__":
-    source, target = sys.argv[1:3]
-    motion.use_attack(sys.argv[3] if len(sys.argv) > 3 else "hook")
+    source, target, unit = sys.argv[1:4]
     bpy.ops.wm.open_mainfile(filepath=os.path.abspath(source))
     model = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
     for bone in model.pose.bones:
         bone.matrix_basis.identity()
-    add_clips(model)
+    animate(model, unit)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(target))
     with open(os.path.splitext(target)[0] + ".json", "w") as f:
         json.dump(motion.describe(skeleton_of(model)), f, indent=2)
