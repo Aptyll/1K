@@ -16,7 +16,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bases import CONTENT, TAU, Piece, armor, build, materials, polar, ramp, rgb, shade  # noqa: E402
+from bases import CONTENT, TAU, Piece, armor, build, materials, polar, ramp, rgb  # noqa: E402
 from export_glb import export  # noqa: E402
 
 FRONT = Matrix.Rotation(-TAU / 4, 4, "Z")  # turns a slab's outside towards the lane
@@ -99,7 +99,17 @@ def tank_foundry():
     for a in (-34, 0, 34):
         armor(b, [Vector((.31, 0, .55)), Vector((.33, 0, 1.0)), Vector((.29, 0, 1.45))], [.05, .11, .17], .07, lit, "glow-violet", fold=.05,
               at=door @ move(0, 0, .1) @ turn(a, "X"))
-    return b, Vector((0, -2.5, 1.3)), "#8A78F0", 1.2
+    # level 2: a fourth, taller shell behind the others
+    two = Piece(f"{b.name}-2")
+    armor(two, arch(2.36, 3.0, 6), [.4, .5, .5, .5, .4], .28, both(pearl), "pearl", fold=.3, steps=3, at=move(0, 1.95, 0))
+    armor(two, arch(2.1, 2.72, 6, .3), [.2, .26, .26, .2], .16, both(paint), "paint", fold=.3, steps=3, at=move(0, 1.5, 0))
+    # level 3: a standing shield on each side of the door
+    three = Piece(f"{b.name}-3")
+    for s in (-1, 1):
+        stand = move(s * 1.95, -1.55, 0) @ turn(s * 24, "Z") @ turn(-14, "X") @ FRONT
+        armor(three, [Vector((.1, 0, 0)), Vector((.16, 0, .6)), Vector((.12, 0, 1.25)), Vector((0, 0, 1.75))], [.5, .68, .64, .3], .24, pearl, "pearl", fold=.25, at=stand)
+        armor(three, [Vector((.3, 0, .45)), Vector((.32, 0, .85)), Vector((.27, 0, 1.3))], [.06, .14, .08], .07, lit, "glow-violet", fold=.05, at=stand)
+    return b, two, three
 
 
 def runner_foundry():
@@ -120,58 +130,79 @@ def runner_foundry():
         kerb = slope @ move(s * 1.5, 0, 0) @ turn(s * 6, "Z") @ FRONT
         armor(b, [Vector((.22, 0, -.02)), Vector((-.6, 0, .12)), Vector((-1.55, 0, .1))], [.17, .22, .12], .24, pearl, "pearl", at=kerb)
         b.tube([(s * 1.2, .7, .3), (s * 1.55, .8, .75), (s * 1.75, .9, 1.45)], [.3, .24, .2], "#34324A", "graphite", 8, 4)
-    return b, Vector((0, -.8, 1.1)), "#8A78F0", 1.6
+    # level 2: a second, wider crescent
+    two = Piece(f"{b.name}-2")
+    crescent(two, 2.42, .42, .6, 100, pearl, "pearl", move(0, -.1, 1.0) @ turn(16, "X"))
+    # level 3: a third, wider still
+    three = Piece(f"{b.name}-3")
+    crescent(three, 3.0, .4, .5, 86, pearl, "pearl", move(0, .1, .85) @ turn(14, "X"))
+    return b, two, three
 
 
 def shooter_foundry():
-    """One heavy barrel on a turning mount, raised towards the enemy."""
+    """One heavy barrel lying in an open cradle, half built, with a pearl hoop over it."""
     b = Piece("robot-shooter-foundry")
-    plinth(b, [(1.35, 0), (1.32, .12), (.95, .34), (.72, .7), (.8, 1.05), (.95, 1.2)])
-    for a in (-90, 30, 150):
-        armor(b, [Vector((2.05, 0, .08)), Vector((1.5, 0, .5)), Vector((.95, 0, .95))], [.36, .54, .4], .24, pearl, "pearl", at=turn(a, "Z"))
-    aim = move(-.15, 0, 1.75) @ turn(-22, "Z") @ turn(-32, "Y")
-    # the mount: a drum across the barrel, with painted caps like Sunhold's joints
-    drum = aim @ turn(90, "X")
-    b.disc(.66, 1.5, "#4A4862", "graphite", drum, 20, .08)
-    for s in (0, 180):
-        b.revolve([(.001, 0), (.62, 0), (.66, .06), (.58, .2), (.26, .27), (.001, .27)], "#D9601F", "paint", segments=20, at=drum @ turn(s, "X") @ move(0, 0, .72))
-    along = aim @ turn(90, "Y")
-    b.revolve([(.001, -1.5), (.42, -1.5), (.5, -1.3), (.44, .6), (.34, 2.2), (.36, 2.5), (.24, 2.5), (.2, 2.3), (.001, 2.3)], "#34324A", "graphite", segments=12, at=along)
-    b.disc(.22, .08, "#8A78F0", "glow-violet", along @ move(0, 0, 2.4), 12, .02)
-    for a, k in ((0, 1), (78, .85), (-78, .85)):
-        ride = aim @ turn(a, "X")
-        armor(b, [Vector((1.05, 0, .46)), Vector((0, 0, .66)), Vector((-1.0, 0, .66)), Vector((-1.75, 0, .5))], [.3 * k, .46 * k, .52 * k, .3 * k], .2, lambda t: pearl(.55 + .45 * math.sin(math.pi * t)), "pearl", at=ride)
-        armor(b, [Vector((2.35, 0, .38)), Vector((1.8, 0, .5)), Vector((1.2, 0, .52))], [.3 * k, .36 * k, .3 * k], .18, lambda t: pearl(.9), "pearl", at=ride)
-    return b, Vector((2.0, -.7, 3.0)), "#8A78F0", 1.0
+    lie = move(0, 0, 0) @ turn(-38, "Z")  # local X runs along the barrel, towards the lane and the enemy
+    b.rings([[lie @ Vector((x, y, z)) for x, y in ((-2.0, -.75), (-1.7, -1.05), (1.7, -1.05), (2.0, -.75), (2.0, .75), (1.7, 1.05), (-1.7, 1.05), (-2.0, .75))]
+             for z in (0, .22)] + [[lie @ Vector((x * .94, y * .9, .32)) for x, y in ((-2.0, -.75), (-1.7, -1.05), (1.7, -1.05), (2.0, -.75), (2.0, .75), (1.7, 1.05), (-1.7, 1.05), (-2.0, .75))]],
+            [dark(.2), dark(.6), dark(.8)], "graphite")
+    for x in (-1.25, 1.2):  # two painted clamps hold it up
+        for s in (0, 180):
+            armor(b, [Vector((1.0, 0, .2)), Vector((1.02, 0, .75)), Vector((.66, 0, 1.2))], [.3, .3, .2], .24, paint, "paint", at=lie @ move(x, 0, 0) @ turn(90 + s, "Z"))
+    axis = lie @ move(0, 0, 1.15)
+    along = axis @ turn(90, "Y")
+    b.revolve([(.001, -2.1), (.4, -2.1), (.5, -1.95), (.44, .4), (.36, 2.0), (.42, 2.05), (.42, 2.35), (.24, 2.35), (.22, 2.1), (.001, 2.1)], "#34324A", "graphite", segments=12, at=along)
+    # three plates are on, the front ones are still missing
+    for a in (0, 82, -82):
+        armor(b, [Vector((.3, 0, .58)), Vector((-.6, 0, .72)), Vector((-1.5, 0, .72)), Vector((-2.15, 0, .5))], [.36, .52, .54, .34], .2,
+              lambda t: pearl(.6 + .4 * math.sin(math.pi * t)), "pearl", at=axis @ turn(a, "X"))
+    armor(b, [Vector((2.2, 0, .46)), Vector((1.85, 0, .54)), Vector((1.4, 0, .52))], [.3, .36, .28], .16, lambda t: pearl(.9), "pearl", at=axis)
+    hoop = lie @ move(.72, 0, .1) @ turn(90, "Z")
+    armor(b, arch(1.62, 2.35, 7), [.3, .36, .42, .46, .42, .36, .3], .3, both(pearl), "pearl", fold=.3, steps=3, at=hoop)
+    armor(b, arch(1.4, 2.06, 7, .5), [.1, .12, .12, .1], .08, lit, "glow-violet", fold=.05, steps=3, at=hoop @ turn(180, "Z") @ Matrix.Scale(1, 4))
+    # one more hoop for each level, so the level can be counted
+    more = []
+    for level, x, size in ((2, -.35, 1.06), (3, -1.42, 1.12)):
+        extra = Piece(f"{b.name}-{level}")
+        at = lie @ move(x, 0, .1) @ turn(90, "Z")
+        armor(extra, arch(1.62 * size, 2.35 * size, 7), [.3, .36, .42, .46, .42, .36, .3], .3, both(pearl), "pearl", fold=.3, steps=3, at=at)
+        more.append(extra)
+    return b, *more
 
 
 def giant_foundry():
-    """A giant half risen from its dock, leaning on both fists."""
+    """One huge fist on its dock, as big as the building, with the heart set in the back of the hand."""
     b = Piece("robot-giant-foundry")
-    plinth(b, [(1.8, 0), (1.76, .16), (1.4, .36), (1.3, .38)], 8, .85)
-    b.revolve([(1.2, .3), (1.52, .3), (1.56, .5), (1.42, .62), (1.2, .55)], "#D9601F", "paint", segments=32, squash=.85)
-    # body: narrow waist in the dock, broad chest
-    b.rings([[Vector((rx * math.cos(TAU * (i + .5) / 10), .15 - lean + ry * math.sin(TAU * (i + .5) / 10), z)) for i in range(10)]
-             for rx, ry, z, lean in ((.75, .6, .4, 0), (.7, .55, .9, 0), (1.15, .85, 1.5, .1), (1.4, .95, 2.1, .18), (.9, .6, 2.55, .2), (.4, .35, 2.65, .2))],
-            [dark(k / 5) for k in range(6)], "graphite")
-    for s in (-1, 1):
-        flip = Matrix.Scale(s, 4, (1, 0, 0))
-        b.tube([flip @ Vector(p) for p in ((1.0, .05, 2.2), (1.85, 0, 1.95), (2.15, -.55, 1.2), (2.0, -1.1, .6))], [.36, .32, .3, .34], "#34324A", "graphite", 10, 4)
-        spin = 0 if s > 0 else 180
-        # shoulder: the biggest shape of the building
-        armor(b, [Vector((2.2, 0, 1.55)), Vector((2.3, 0, 2.2)), Vector((1.85, 0, 2.85)), Vector((1.0, 0, 3.05))], [.66, .98, .98, .62], .34, pearl, "pearl", at=turn(spin, "Z"))
-        # forearm and fist, planted by the lane
-        arm = move(s * 2.05, -1.0, 0) @ FRONT
-        armor(b, [Vector((.42, 0, .62)), Vector((.36, 0, 1.1)), Vector((.05, 0, 1.6))], [.44, .46, .3], .22, pearl, "pearl", at=arm)
-        b.rings([[move(s * 2.05, -1.2, 0) @ Vector((w * x, .46 * y, z)) for x, y in ((-1, -.6), (-.6, -1), (.6, -1), (1, -.6), (1, .6), (.6, 1), (-.6, 1), (-1, .6))]
-                 for w, z in ((.42, 0), (.5, .1), (.5, .42), (.4, .54))], [dark(.3), dark(.6), dark(1), dark(1)], "graphite")
-    # chest: two plates that leave the heart open, and a low head between the shoulders
-    for s in (-1, 1):
-        armor(b, [Vector((.78, 0, 1.0)), Vector((1.02, 0, 1.6)), Vector((.98, 0, 2.15)), Vector((.5, 0, 2.6))], [.26, .42, .42, .28], .22, pearl, "pearl", at=move(s * .74, 0, 0) @ turn(s * 16, "Z") @ FRONT)
-    orb(b, Vector((0, -.9, 1.85)), .36, (-.2, -.75, .62))
-    armor(b, [Vector((.98, 0, 2.5)), Vector((.98, 0, 2.72)), Vector((.7, 0, 2.95)), Vector((.2, 0, 2.95))], [.3, .4, .42, .3], .2, pearl, "pearl", at=FRONT)
-    armor(b, [Vector((1.09, 0, 2.55)), Vector((1.09, 0, 2.68))], [.26, .28], .07, lit, "glow-violet", fold=.05, at=FRONT)
-    return b, Vector((0, -1.25, 1.85)), "#FF9A2E", 1.5
+    plinth(b, [(2.1, 0), (2.05, .2), (1.75, .42), (1.7, .5)], 8, .85)
+    b.rings([[Vector((rx * math.cos(TAU * (i + .5) / 10), y, 1.35 + rz * math.sin(TAU * (i + .5) / 10))) for i in range(10)]
+             for y, rx, rz in ((-1.35, .85, .5), (-1.2, 1.1, .72), (-.2, 1.15, .8), (.15, .85, .66), (.4, .8, .62), (1.5, 1.0, .8), (1.75, .8, .6))],
+            [dark(.5), dark(.7), dark(.8), dark(.5), dark(.5), dark(.7), dark(.4)], "graphite")
+    # four fingers folded over the front, thick and clearly apart
+    for k in range(4):
+        x, big = (k - 1.5) * .6, (.94, 1.05, 1.0, .86)[k]
+        armor(b, [Vector((.95, 0, .55)), Vector((1.55, 0, .75)), Vector((1.72 * big, 0, 1.35)), Vector((1.5 * big, 0, 1.95)), Vector((.8, 0, 2.2 * big ** .5))],
+              [.2, .27, .29, .29, .24], .34, lambda t: pearl(.15 + .85 * t), "pearl", fold=.3, at=move(x, 0, 0) @ FRONT)
+    # the thumb, tucked along the near side
+    armor(b, [Vector((1.2, 0, .5)), Vector((1.52, 0, 1.0)), Vector((1.3, 0, 1.6))], [.4, .62, .44], .3, pearl, "pearl", at=move(0, -.7, 0) @ turn(180, "Z"))
+    armor(b, [Vector((1.2, 0, .6)), Vector((1.46, 0, 1.1)), Vector((1.2, 0, 1.75))], [.5, .66, .5], .26, pearl, "pearl", at=move(0, -.55, 0))
+    # back of the hand: a round seat for the heart
+    seat = move(0, -.32, 2.02) @ turn(6, "X")
+    b.revolve([(.42, -.1), (.86, -.12), (1.0, .06), (.9, .26), (.56, .3), (.44, .16)], "#F4F0F4", "pearl", segments=20, at=seat)
+    b.revolve([(.001, -.05), (.46, -.05), (.46, .1), (.001, .1)], "#23212F", "graphite", segments=16, at=seat)
+    orb(b, seat @ Vector((0, 0, .16)), .4, (-.2, -.62, .74))
+    # wrist in paint, then the open forearm plates
+    b.revolve([(.7, -.22), (1.0, -.22), (1.06, -.1), (1.06, .1), (1.0, .22), (.7, .22)], "#D9601F", "paint", segments=24, squash=.86, at=move(0, .5, 1.35) @ turn(90, "X"))
+    for a in (-62, 0, 62):
+        armor(b, [Vector((-.85, 0, .82)), Vector((-1.4, 0, 1.0)), Vector((-1.95, 0, .86))], [.4, .54, .38], .24, lambda t: pearl(.8), "pearl", at=move(0, 0, 1.35) @ turn(a, "Y") @ FRONT)
+    # level 2: a great guard blade on each side of the wrist
+    two = Piece(f"{b.name}-2")
+    for s in (0, 180):
+        armor(two, [Vector((1.5, 0, .35)), Vector((2.05, 0, 1.0)), Vector((2.15, 0, 1.9)), Vector((1.75, 0, 2.75))], [.55, .85, .75, .3], .3, pearl, "pearl", at=move(0, .75, 0) @ turn(s, "Z"))
+    # level 3: a hoop over the forearm
+    three = Piece(f"{b.name}-3")
+    armor(three, arch(1.75, 3.0, 7), [.3, .4, .46, .5, .46, .4, .3], .32, both(pearl), "pearl", fold=.3, steps=3, at=move(0, 1.72, 0))
+    armor(three, arch(1.5, 2.7, 7, .4), [.12, .2, .2, .12], .14, both(paint), "paint", fold=.3, steps=3, at=move(0, 1.32, 0))
+    return b, two, three
 
 
 def harvester():
@@ -188,27 +219,33 @@ def harvester():
     orb(b, Vector((0, 0, .8)), .4, (-.2, -.62, .74))
     # harvesters stand between the camera and the fight, so even at level 3 (drawn at 1.1) they stay under 1.2 m
     b.meshes = [([Vector((p.x, p.y, p.z * .9)) for p in v], *rest) for v, *rest in b.meshes]
-    return b, Vector((0, 0, .77)), "#FF9A2E", 2.0
+    # two more mirrors for each level, set outside the ring to the left and right, so that they stay off the road
+    more = []
+    for level in (2, 3):
+        extra = Piece(f"{b.name}-{level}")
+        for i in range(2):
+            middle = math.pi * i - .35 + math.radians(27 if level == 2 else -27)  # the game turns the building by .35
+            a0, a1 = middle - .36, middle + .36
+            extra.revolve([(2.02, .5), (2.08, .62), (2.6, .86), (2.66, .76), (2.6, .66), (2.1, .42)], "#5A5490", "graphite", a0, a1, 3, chamfer=.03)
+            extra.revolve([(2.54, .78), (2.6, .98), (2.76, .98), (2.82, .78), (2.7, .6)], "#D9601F", "paint", a0 - .02, a1 + .02, 3, chamfer=.05)
+        extra.meshes = [([Vector((p.x, p.y, p.z * .9)) for p in v], *rest) for v, *rest in extra.meshes]
+        more.append(extra)
+    return b, *more
 
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     made = materials()
-    objects = []
-    for piece, light, color, reach in (f() for f in (tank_foundry, runner_foundry, shooter_foundry, giant_foundry, harvester)):
-        shade([piece], [piece], light, color, reach)
-        objects.append(build(piece, made))
-    if "--blend" in sys.argv:
+    objects = [build(piece, made) for make in (tank_foundry, runner_foundry, shooter_foundry, giant_foundry, harvester) for piece in make()]
+    if "--blend" in sys.argv:  # one column for each building, one row for each level
         c = bpy.data.collections.new("robot-buildings")
-        for i, o in enumerate(objects):
+        for o in objects:
             c.objects.link(o)
-            o.location.x, o.rotation_euler.z = (i - 2) * 6.5, .35
         bpy.data.libraries.write(sys.argv[sys.argv.index("--blend") + 1], {c}, fake_user=True)
     for o in objects:
         for other in objects:
             other.hide_render = other is not o
-        o.location, o.rotation_euler = (0, 0, 0), (0, 0, 0)
-        export(os.path.join(CONTENT, o.name, o.name + ".glb"))
+        export(os.path.join(CONTENT, o.name, o.name + ".glb"), "building")
 
 
 if __name__ == "__main__":
