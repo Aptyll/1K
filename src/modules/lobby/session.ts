@@ -1,0 +1,32 @@
+import type { Command, CommandChannel, MatchSession, MatchSetup } from '@contracts';
+
+/** Applies the local player's commands on the next tick, with no network. */
+export function createLocalChannel(): CommandChannel {
+  let waiting: Command[] = [];
+  return {
+    send: (command) => void waiting.push(command),
+    poll: () => waiting.splice(0),
+    close: () => void (waiting = []),
+  };
+}
+
+export const newSeed = (): number => Math.floor(Math.random() * 2 ** 32);
+
+/** A match on this machine only: the computer plays everyone but the local player. */
+export function createOfflineSession(setup: MatchSetup, localPlayerId: string): MatchSession {
+  const players = setup.players.map((p) => ({ ...p, control: p.id === localPlayerId ? 'human' : 'bot' }) as const);
+  return { setup: { ...setup, players }, localPlayerId, commands: createLocalChannel() };
+}
+
+/** The computer against itself, to watch behind the lobby. */
+export const createBackdropSession = (): MatchSession =>
+  createOfflineSession(
+    {
+      seed: newSeed(),
+      players: [
+        { id: 'backdrop-robots', name: 'Computer', side: 'robots', control: 'bot' },
+        { id: 'backdrop-nature', name: 'Computer', side: 'nature', control: 'bot' },
+      ],
+    },
+    'nobody',
+  );
