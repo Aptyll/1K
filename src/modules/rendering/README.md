@@ -1,6 +1,7 @@
 # Rendering
 
 Owner: thread "Render textures and shadows". Skeletons and clips: thread "Render skeletons and animation clips".
+Next: measure the frame rate on a real graphics card, then make the slowest part cheaper.
 
 Supplies the `renderer` service, on WebGPU with no engine. It draws copies of a visual together, so a crowd of one unit is cheap.
 
@@ -37,6 +38,15 @@ A new pass that draws into the picture outputs linear colours, with no tone mapp
 | 1 | The model's materials and textures |
 | 2 | `skeleton/skin.wgsl`: the posed joints of every animated copy |
 
+## Simpler versions at a distance
+
+A `.glb` can carry simpler versions of its model (`MSFT_lod`). The Blender export adds them. For each copy, `levels.ts` picks one by
+how much of the screen's height the model takes up, compared with the limits in the file (`MSFT_screencoverage`). The model's size is
+the diameter of a sphere around the middle of its box in the rest pose, which is what the export measures. The shadow uses the same version.
+
+One object of a model can have simpler versions. Everything else in the file is drawn with each of them. The last version stays on
+screen however small it gets.
+
 ## Checked against Blender
 
 `rendering-check` was rendered in Cycles with the same camera and light, without bounced light. The script is
@@ -62,12 +72,10 @@ repeat. The other clips hold their last pose. A clip that the model does not hav
 Posed test models match Blender's own result to within 0.5 mm. For 300 copies of a 19-bone robot in a crossfade, posing took
 0.1 ms per frame of processor time, and 2 ms on a software graphics card. Drawing them has not been measured on a real one.
 
-Not done yet: simpler models at a distance. Speed has not been
-measured on a real graphics card.
-
 ## Speed
 
 - A map that a material does not have costs nothing: each mix of maps gets its own pipeline.
+- Speed has not been measured on a real graphics card.
 - Copies are skipped when neither they nor their shadow can be in view.
 - The picture is `rg11b10ufloat` where the device offers it, which halves its memory traffic against `rgba16float`. It has
   no alpha, so a pass must not read back the picture's alpha.
