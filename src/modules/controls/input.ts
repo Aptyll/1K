@@ -47,6 +47,7 @@ export class Input {
     private readonly settings: SettingsStore,
     private readonly events: InputEvents,
   ) {
+    canvas.style.outline = 'none';
     addEventListener('keydown', (event) => this.keyDown(event));
     addEventListener('keyup', (event) => this.keyUp(event));
     addEventListener('blur', () => this.release());
