@@ -2,25 +2,35 @@
 
     python tools/art/nature_runner.py [shared-scene.blend]
 
-A quick two-legged hunter. Two broad leaf blades sweep forward past its head, so
-from above it is an arrow that points where it runs. The dark body keeps the blades apart.
+A quick two-legged hunter with one job for each shape. A pale head leads, and two great
+blades sweep back from it, so from above it is an arrow that points where it runs. The
+body between them stays dark and bare, which keeps ten of them apart in a crowd.
 """
 
 import sys
 
 import numpy as np
 
-from nature_kit import Creature, leg_bones, limb, scythe, tube, turned
+from nature_kit import PLUM, Creature, leg_bones, limb, scythe, tube, turned
 
 GLB = "src/modules/units-nature/content/nature-runner/nature-runner.glb"
 
 # Shoulder to wrist, for the side where Y is positive.
-ARM = np.array([(0.24, 0.1, 1.44), (0.08, 0.40, 1.52), (-0.16, 0.62, 1.56), (-0.12, 0.84, 1.72)])
+ARM = np.array([(0.34, 0.12, 1.42), (0.36, 0.36, 1.56), (0.46, 0.56, 1.62), (0.40, 0.70, 1.74)])
+# From the wrist to the tip of the blade.
+BLADE = np.array([(0.70, 0.52, 1.66), (0.50, 0.92, 1.84), (-0.05, 1.24, 1.96), (-0.78, 1.26, 1.93), (-1.50, 0.88, 1.70)])
 # Hip, knee, heel and foot. One leg reaches forward while the other pushes off.
 LEGS = {
     1: [(-0.18, 0.18, 1.06), (0.32, 0.38, 0.86), (-0.02, 0.42, 0.42), (0.24, 0.44, 0.09)],
     -1: [(-0.24, -0.18, 1.04), (0.0, -0.40, 0.72), (-0.60, -0.42, 0.44), (-0.50, -0.44, 0.09)],
 }
+
+
+def mask(t):
+    """Outline of the face: a broad brow with a hard corner, then a narrow snout."""
+    if t < 0.26:
+        return 0.55 + 0.45 * t / 0.26
+    return 0.02 + 0.98 * (1 - (t - 0.26) / 0.74) ** 1.25
 
 
 def bones(head):
@@ -35,7 +45,7 @@ def bones(head):
         out |= {
             "arm_upper" + side: ("chest", ARM[0] * (1, s, 1), ARM[2] * (1, s, 1)),
             "arm_lower" + side: ("arm_upper" + side, ARM[2] * (1, s, 1), ARM[3] * (1, s, 1)),
-            "blade" + side: ("arm_lower" + side, ARM[3] * (1, s, 1), (1.8, 0.5 * s, 1.18)),
+            "blade" + side: ("arm_lower" + side, ARM[3] * (1, s, 1), BLADE[-1] * (1, s, 1)),
         }
         out |= leg_bones("leg", "hips", s, LEGS[s], np.array(LEGS[s][3]) + (0.18, 0, -0.05))
     return out
@@ -43,46 +53,39 @@ def bones(head):
 
 def build():
     runner = Creature("nature-runner")
-    head = turned((0.8, 0, 1.6), nod=0.05, scale=1.28)
+    head = turned((0.8, 0, 1.6), nod=0.05, scale=1.45, shift=(0.12, 0, 0))
     runner.bones = bones(head)
-    shapes = limb([(-0.42, 0, 1.0), (-0.2, 0, 1.06), (0.05, 0, 1.2), (0.3, 0, 1.4), (0.58, 0, 1.54), (0.86, 0, 1.62)],
-                  [0.18, 0.28, 0.27, 0.38, 0.24, 0.16], strands=7, twist=0.5)
-    shapes += limb([(-0.3, 0, 1.03), (-0.7, 0, 1.02), (-1.05, 0, 1.18)], [0.18, 0.12, 0.08], strands=4, twist=1.4)
-    skull = tube([(0.8, 0, 1.58), (1.02, 0, 1.66), (1.27, 0, 1.57), (1.5, 0, 1.41)], [0.12, 0.17, 0.12, 0.02], 14, 12, 0.85)
+    shapes = limb([(-0.42, 0, 1.0), (-0.2, 0, 1.06), (0.05, 0, 1.2), (0.3, 0, 1.4), (0.58, 0, 1.54), (0.98, 0, 1.62)],
+                  [0.18, 0.28, 0.27, 0.38, 0.24, 0.18], strands=7, twist=0.5)
+    shapes += limb([(-0.3, 0, 1.03), (-0.7, 0, 1.02), (-1.05, 0, 1.18), (-1.4, 0, 1.42)], [0.18, 0.13, 0.08, 0.02], strands=4, twist=1.4)
+    skull = tube([(0.8, 0, 1.58), (1.02, 0, 1.64), (1.27, 0, 1.55), (1.46, 0, 1.40)], [0.12, 0.17, 0.12, 0.02], 14, 12, 0.85)
     shapes.append(([head(v) for v in skull[0]], skull[1]))
     for s in (-1, 1):
         hip, knee, heel, foot = [np.array(p) for p in LEGS[s]]
         shapes += limb([hip, (hip + knee) / 2 + (0.02, 0.03 * s, 0.05), knee, (knee + heel) / 2, heel, foot],
-                       [0.19, 0.21, 0.13, 0.115, 0.085, 0.09], strands=5, twist=0.5)
+                       [0.21, 0.25, 0.15, 0.125, 0.09, 0.095], strands=5, twist=0.5)
         for ahead, out in ((0.30, -0.16), (0.40, 0), (0.30, 0.16), (-0.2, 0)):
             shapes.append(tube([foot, foot + (ahead / 2, out / 2, 0.02), foot + (ahead, out, -0.075)], [0.08, 0.075, 0.012], 10, 10))
-        shapes += limb(ARM * (1, s, 1), [0.16, 0.15, 0.115, 0.12], strands=4, twist=0.8)
-    runner.body(shapes, triangles=1250, voxel=0.024)
+        shapes += limb(ARM * (1, s, 1), [0.18, 0.16, 0.13, 0.12], strands=4, twist=0.8)
+    runner.body(shapes, triangles=1500, voxel=0.024)
 
     for s in (-1, 1):
-        hip, knee, heel, _ = [np.array(p) for p in LEGS[s]]
-        side = "_L" if s > 0 else "_R"
-        runner.bone = "blade" + side
-        # The blade is thick, tilted so the camera sees its flat side on both arms, and lit only
-        # along its inner cutting edge.
-        rise = 0.10 if s < 0 else 0.0
-        runner.leaf([(-0.34, 0.74 * s, 1.60), (0.02, 1.02 * s, 1.88 + rise), (0.72, 1.12 * s, 1.92 + rise), (1.42, 0.86 * s, 1.60 + rise), (1.80, 0.50 * s, 1.18 + rise)],
-                    0.39, (-0.1, 0.36 + 0.10 * s, 0.9), outline=scythe, thickness=0.085, cup=-0.16, rings=11,
-                    green=(-0.4, 0.1), tip=0.35, glow=(0.3, 0.99), glow_side=-s)
-        runner.bone = "leg_upper" + side
-        runner.leaf([hip + (-0.22, 0.07 * s, 0.16), (hip + knee) / 2 + (-0.06, 0.21 * s, 0.12), knee + (0.12, 0.15 * s, 0.02), (knee + heel) / 2 + (0.13, 0.07 * s, 0)],
-                    0.21, (0.25, s, 0.35), thickness=0.05, cup=-0.45, rings=7)
-        runner.bone = "tail"
-        runner.leaf([(-0.95, 0.03 * s, 1.14), (-1.22, 0.16 * s, 1.36), (-1.62, 0.30 * s, 1.40 + 0.08 * s)], 0.20, (0, 0.4 * s, 1),
-                    thickness=0.05, cup=-0.2, rings=7)
+        # The outer edge cuts, so only that edge is lit. Both blades tilt towards the camera.
+        runner.bone = "blade" + ("_L" if s > 0 else "_R")
+        runner.leaf(BLADE * (1, s, 1), 0.36, (0, 0.12 * s, 1), outline=scythe, thickness=0.075, cup=-0.16, rings=12,
+                    green=(-0.4, 0.1), tip=0.5, glow=(0.12, 0.97), glow_side=-s)
         runner.move, runner.bone = head, "head"
-        runner.eye((1.08, 0.15 * s, 1.63), (1.36, 0.085 * s, 1.50), 0.06, (0, s, 0.2))
+        # Set into the mask, dark round the light, so both eyes show from above.
+        runner.horn([(0.90, 0.21 * s, 1.785), (1.08, 0.16 * s, 1.745), (1.32, 0.06 * s, 1.63)], [0.03, 0.075, 0.008], 7, 6, end=PLUM)
+        runner.eye((0.98, 0.235 * s, 1.815), (1.26, 0.115 * s, 1.695), 0.055, (0, 0.6 * s, 1.0))
+        # Two short horns carry the brow back, in line with the blades.
+        runner.leaf([(0.84, 0.17 * s, 1.80), (0.62, 0.27 * s, 1.90), (0.30, 0.34 * s, 1.93)], 0.085, (0, 0, 1), outline=scythe,
+                    thickness=0.05, cup=-0.3, rings=5, green=(-2, -1), tip=-6)
         runner.move = lambda p: p
+    # One pale mask is the whole face. It is the lightest shape, so the eye finds the front first.
     runner.move, runner.bone = head, "head"
-    # Hood and one long crest leaf: the lightest shapes, so the head is found first.
-    runner.leaf([(0.66, 0, 1.82), (0.96, 0, 1.86), (1.28, 0, 1.73), (1.54, 0, 1.50), (1.66, 0, 1.26)], 0.21, (0, 0, 1),
-                thickness=0.05, cup=-0.5, green=(0, 0.1), tip=0.15)
-    runner.leaf([(0.92, 0, 1.84), (0.58, 0, 2.08), (0.12, 0.03, 2.2), (-0.34, 0.08, 2.1)], 0.19, (0, 0, 1), thickness=0.05, cup=-0.35)
+    runner.leaf([(0.60, 0, 1.90), (0.86, 0, 1.86), (1.18, 0, 1.75), (1.46, 0, 1.53), (1.62, 0, 1.28)], 0.30, (0, 0, 1), outline=mask,
+                thickness=0.07, cup=-0.5, green=(-2, -1), tip=-6)
     runner.finish(height=1.35)
     return runner
 
