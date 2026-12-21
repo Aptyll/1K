@@ -63,8 +63,8 @@ export interface Controls {
   /** True after the build key, while each building's own key works. */
   readonly buildMenuOpen: boolean;
 
-  /** While placing a building: the free slot that a click would use, or null. */
-  readonly placementSlot: number | null;
+  /** While placing a building: the free plot that a click would use, or null. */
+  readonly placementPlot: number | null;
 
   /** Ids of the selected units and buildings. Ids are unique across both. */
   readonly selection: readonly number[];
