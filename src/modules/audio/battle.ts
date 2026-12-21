@@ -9,6 +9,8 @@ export interface Cue {
   /** Where it happens. Without it, it is heard in the middle wherever the player looks. */
   at?: { x: number; z: number };
   gain?: number;
+  /** Heard at full strength however far away it is, for a warning. Only its direction changes. */
+  carries?: boolean;
   /** Seconds. */
   delay?: number;
 }
@@ -67,15 +69,18 @@ export function cuesFor(event: MatchEvent, own: Side): Cue[] {
       const loser = event.side === 'robots' ? 'nature' : 'robots';
       return [{ sound: `${loser}-collapse`, side: loser }, { ...result, delay: 0.7 }];
     }
-    case 'unit-spawned':
-      return [];
+    case 'unit-spawned': {
+      const { side, role } = event.unit;
+      // Units leave on the wave's drum, so the giant waits for it to pass.
+      return role === 'giant' ? [{ sound: `${side}-giant-arrival`, side, at: event.unit, carries: side !== own, gain: side === own ? 0.8 : 1, delay: 0.3 }] : [];
+    }
   }
 }
 
 /** A warning for an attack that the player may not see. The core has its own alarm. */
 export function warningAt(at: { x: number; z: number }, own: Side): Cue | null {
   const core = corePosition(own);
-  return at.x === core.x && at.z === core.z ? null : { sound: 'attack-alert', side: own, at };
+  return at.x === core.x && at.z === core.z ? null : { sound: 'attack-alert', side: own, at, carries: true };
 }
 
 const corePosition = (side: Side) => ({ x: sideSign(side) * FIELD.baseX, z: 0 });

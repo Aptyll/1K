@@ -24,7 +24,7 @@ that ever changes, write each file's source and licence here.
 - **Robots** are glass and tight metal: pitched, bright, and quick to stop.
 - **Nature** is wood, breath and leaves: soft at the start, and slow to fade.
 - **Must be heard over everything:** a shield breaking (yours and theirs differ), your core under attack,
-  and a strip won or lost. The rest turns down for the big ones.
+  a strip won or lost, and an enemy giant arriving. The rest turns down for the big ones.
 - **The wave** is a drum to play along to, not an alarm. The music is four bars to a wave, so each wave
   leaves on a first beat. Instruments join as the fight grows, and the side with more land plays the tune.
 - Anything with a clear pitch is in D minor, so that it fits the music.

@@ -10,7 +10,7 @@ import type { Layer, Random } from './synth';
 type Fighter = Exclude<Role, 'harvester'>;
 export type BattleSound =
   | `${Side}-${Fighter}-attack`
-  | `${Side}-${'death' | 'giant-death' | 'place' | 'upgrade' | 'collapse' | 'building-shot'}`
+  | `${Side}-${'death' | 'giant-death' | 'giant-arrival' | 'place' | 'upgrade' | 'collapse' | 'building-shot'}`
   | 'burst' | 'building-hit' | 'sell'
   | 'core-hit' | 'core-shot' | 'core-alarm' | 'attack-alert'
   | 'shield-won' | 'shield-lost' | 'strip-won' | 'strip-lost'
@@ -169,6 +169,30 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       { freq: 110, to: 49, glide: 0.8, attack: 0.08, decay: 1.2, gain: 0.7, fm: { ratio: 0.5, index: 1.6, decay: 1 } },
       { noise: [1500, 260], pass: 'band', attack: 0.15, decay: 1.1, gain: 0.9, flutter: { rate: 13, depth: 0.5 } },
       ...pieces(r, 7, 0.05, 0.7, (at, gain) => struck(around(r, 210, 0.45), WOOD, { at, gain: gain * 0.5, decay: 0.2 })),
+    ],
+  },
+  // A giant takes the field: rare, and a warning when it is not yours. These rise, and the deaths fall.
+  'robots-giant-arrival': {
+    ...event, priority: PRIORITY.own, level: -8, gap: 2, most: 1, takes: 1, echo: 0.35, drive: 1.3,
+    make: () => [
+      // An engine winding up under two iron footsteps, and a lock snapping shut.
+      { freq: 55, to: A3, glide: 1.1, attack: 0.25, hold: 0.55, decay: 0.5, gain: 0.55, fm: { ratio: 2, index: 2.4, decay: 3 }, flutter: { rate: 24, depth: 0.35 } },
+      ...[0, 0.5].flatMap((at): Layer[] => [
+        { freq: 120, to: 42, glide: 0.1, at, decay: 0.45 },
+        ...struck(D3 * 2, METAL, { at, decay: 0.45, gain: 0.45 }),
+        { noise: [2800, 700], pass: 'band', at, decay: 0.1, gain: 0.9 },
+      ]),
+      ...struck(A4, METAL, { at: 0.95, decay: 0.7, gain: 0.6 }),
+    ],
+  },
+  'nature-giant-arrival': {
+    ...event, priority: PRIORITY.own, level: -8, gap: 2, most: 1, takes: 1, echo: 0.4,
+    make: (r) => [
+      // Something old draws breath and calls, while roots creak.
+      { noise: [320, 1400], pass: 'band', q: 1.4, attack: 0.45, decay: 0.7, gain: 1.8 },
+      { freq: D2, to: D3, glide: 0.7, at: 0.2, attack: 0.3, hold: 0.45, decay: 0.8, gain: 0.6, fm: { ratio: 0.5, index: 1.8, decay: 3 }, flutter: { rate: 11, depth: 0.4 } },
+      { freq: D3, to: D4, glide: 0.7, at: 0.3, attack: 0.35, hold: 0.35, decay: 0.8, gain: 0.8, fm: { ratio: 1.01, index: 1.3, decay: 3 } },
+      ...pieces(r, 6, 0.05, 0.8, (at, gain) => struck(around(r, 240, 0.4), WOOD, { at, attack: 0.006, gain: gain * 0.4, decay: 0.16 })),
     ],
   },
   burst: {
