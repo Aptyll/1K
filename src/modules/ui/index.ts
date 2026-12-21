@@ -6,14 +6,17 @@ import { createAlert, createResult, createTeam, createWallet } from './panels';
 import { createBuildButtons } from './placeholder-build';
 import { createScoreboard } from './scoreboard';
 
-/** The in-match HUD. It only reads the match, and leaves the mouse to the battlefield. */
+/** The in-match HUD. It only reads the match, and takes the mouse only on the minimap. */
 export default {
   id: 'ui',
   start(game) {
     const layer = game.overlay('ui');
     const scoreboard = createScoreboard();
-    const minimap = createMinimap();
+    const showClock = () => layer.toggleAttribute('data-hide-clock', !game.settings.current.gameplay.matchClock);
+    const minimap = createMinimap(game.controls);
     const panels = [createTeam(), createWallet(), createAlert(), createResult()];
+    game.settings.subscribe(showClock);
+    showClock();
     layer.append(scoreboard.element, minimap.element, ...panels.map(({ element }) => element));
     const refreshBuildButtons = createBuildButtons(game, layer);
     refreshBuildButtons();

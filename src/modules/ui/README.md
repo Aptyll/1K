@@ -2,14 +2,14 @@
 
 Owner: thread "Design in-match HUD"
 
-What a player reads during a match. It never takes mouse or keyboard input from the battlefield.
+What a player reads during a match. It takes the mouse only on the minimap, and no keys.
 
 | Where | What |
 | --- | --- |
 | Top centre | Core health, clock, and the lane as one line with the border on it |
 | Top right | Your gold and income |
 | Top left | Teammates and their gold, only when you have some |
-| Bottom left | Minimap |
+| Bottom left | Minimap. Left click or drag moves the camera, right click orders the selected units |
 | Bottom centre and right | Left free for the building panel |
 
 - **`match-view.ts`** turns the match into what the HUD shows. When the rules change, change only this file.

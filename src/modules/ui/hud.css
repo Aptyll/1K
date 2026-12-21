@@ -7,8 +7,8 @@
 
 /* Shared with the other interface modules. Every size is a multiple of --hud-u. */
 :root {
-  /* 1 px at 1920 x 1080. The floor keeps the smallest text at 12 px on a laptop. */
-  --hud-u: clamp(0.8px, min(100vh / 1080, 100vw / 1920), 3px);
+  /* 1 px at 1920 x 1080, times the player's own interface scale. The floor keeps the smallest text at 12 px on a laptop. */
+  --hud-u: calc(clamp(0.8px, min(100vh / 1080, 100vw / 1920), 3px) * var(--ui-scale, 1));
   --hud-plate: rgb(20 24 31 / 0.84);
   --hud-line: rgb(239 230 214 / 0.16);
   --hud-text: #f6f0e4;
@@ -20,6 +20,11 @@
   --hud-gold: #ffd35c;
   --hud-danger: #ff6a55;
   --hud-font: 'Barlow Semi Condensed', system-ui, sans-serif;
+}
+
+:root[data-high-contrast] {
+  --hud-plate: #0b0e13;
+  --hud-muted: #e4e6ea;
 }
 
 [data-module='ui'] {
@@ -168,7 +173,7 @@
 
   & .minimap { left: 0; bottom: 0; padding: calc(8 * var(--hud-u)); }
   /* The page pins every canvas to the window, so undo that here. */
-  & .minimap canvas { position: static; display: block; width: calc(340 * var(--hud-u)); aspect-ratio: var(--aspect); }
+  & .minimap canvas { position: static; pointer-events: auto; display: block; width: calc(340 * var(--hud-u)); aspect-ratio: var(--aspect); }
 
   & .alert {
     position: absolute;
@@ -207,10 +212,9 @@
     & .alert { top: calc(140 * var(--hud-u)); }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    & .core.hit .ring { animation: none; }
-    & .core .lost { transition: none; }
-  }
+  &[data-hide-clock] time { visibility: hidden; }
+  [data-reduce-motion] & .core.hit .ring { animation: none; }
+  [data-reduce-motion] & .core .lost { transition: none; }
 }
 
 @keyframes hud-hit {
