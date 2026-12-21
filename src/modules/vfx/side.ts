@@ -62,8 +62,8 @@ export interface SideEffects {
   spawned(player: EffectPlayer, unit: Readonly<UnitState>): void;
   /** A living unit gained `amount` health. Called at most once a second for each unit, with everything since the last call. */
   healed?(player: EffectPlayer, unit: Readonly<UnitState>, amount: number): void;
-  /** This side's core lost health. Called at most four times a second. */
-  coreHit?(player: EffectPlayer, core: Core): void;
+  /** This side's core lost health while `shields` of its three were up. Called at most four times a second. */
+  coreHit?(player: EffectPlayer, core: Core, shields: number): void;
   /** One of this side's three shields broke, and destroyed every attacker near the core. Those die as the wave reaches them, see `waveArrives`. */
   coreBlast?(player: EffectPlayer, core: Core, blast: Blast): void;
   /** Extra effects to look at on the preview stage, by name. See stage.ts. */

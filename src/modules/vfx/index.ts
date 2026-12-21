@@ -18,8 +18,8 @@ const CORE_HIT_EVERY = 0.25;
 const enemyOf = (side: Side): Side => (side === 'robots' ? 'nature' : 'robots');
 const coreOf = (side: Side): Core => ({ x: sideSign(side) * FIELD.baseX, z: 0, towardsEnemy: side === 'robots' ? 1 : -1 });
 
-/** Hands an event to the side that caused it. */
-export function showEvent(player: EffectPlayer, event: MatchEvent, unitOf: (id: number) => Readonly<UnitState> | undefined): void {
+/** Hands an event to the side that caused it. `shieldsOf` counts the shields that a core has up. */
+export function showEvent(player: EffectPlayer, event: MatchEvent, unitOf: (id: number) => Readonly<UnitState> | undefined, shieldsOf: (side: Side) => number): void {
   if (event.type === 'unit-attacked') {
     const attacker = unitOf(event.unitId);
     if (!attacker) return;
@@ -43,7 +43,7 @@ export function showEvent(player: EffectPlayer, event: MatchEvent, unitOf: (id: 
   } else if (event.type === 'unit-spawned') {
     EFFECTS[event.unit.side].spawned(player, event.unit);
   } else if (event.type === 'base-hit') {
-    EFFECTS[event.side].coreHit?.(player, coreOf(event.side));
+    EFFECTS[event.side].coreHit?.(player, coreOf(event.side), shieldsOf(event.side));
   } else if (event.type === 'shield-broken') {
     EFFECTS[event.side].coreBlast?.(player, coreOf(event.side), { radius: event.blastRadius, shieldsLeft: event.shieldsLeft });
   }
@@ -73,7 +73,7 @@ export default {
         player.clear();
         health.clear();
       },
-      frame({ time, dt, units, events }) {
+      frame({ time, dt, match, units, events }) {
         // A unit can attack and die in the same tick, so look among the dead as well.
         const known = new Map<number, Readonly<UnitState>>(units.map(({ state }) => [state.id, state]));
         /** Blasts in this frame that destroy the other side's units, by the side that lost a shield. */
@@ -96,7 +96,7 @@ export default {
               continue;
             }
           }
-          showEvent(player, event, (id) => known.get(id));
+          showEvent(player, event, (id) => known.get(id), (side) => match.bases[side].shields);
         }
         // The rules do not announce healing, so compare with the last frame.
         health = new Map(units.map(({ state }) => {

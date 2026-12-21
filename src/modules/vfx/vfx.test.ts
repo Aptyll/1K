@@ -41,14 +41,14 @@ test.each(['robots', 'nature'] as const)('every %s effect draws only real number
   const actor = { ...unit, side };
   for (const role of ['tank', 'runner', 'shooter', 'giant'] as const) {
     for (const range of [0, 2, 9]) {
-      showEvent(player, { type: 'unit-attacked', unitId: 1, unitType: 'u', targetId: null, fromX: 0, fromZ: 0, toX: range, toZ: 0, chain: [{ x: 8, z: 2 }, { x: 8, z: 2 }], splash: 2 }, () => ({ ...actor, role }));
+      showEvent(player, { type: 'unit-attacked', unitId: 1, unitType: 'u', targetId: null, fromX: 0, fromZ: 0, toX: range, toZ: 0, chain: [{ x: 8, z: 2 }, { x: 8, z: 2 }], splash: 2 }, () => ({ ...actor, role }), () => 2);
     }
   }
-  showEvent(player, { type: 'base-attacked', side, toX: 40, toZ: 2, splash: 2.5 }, () => actor);
-  for (const shieldsLeft of [2, 1, 0]) showEvent(player, { type: 'shield-broken', side, shieldsLeft, blastRadius: 35 }, () => actor);
-  showEvent(player, { type: 'unit-spawned', unit: actor, buildingId: 1 }, () => actor);
-  showEvent(player, { type: 'unit-died', unit: actor }, () => actor);
-  showEvent(player, { type: 'base-hit', side, damage: 5 }, () => actor);
+  showEvent(player, { type: 'base-attacked', side, toX: 40, toZ: 2, splash: 2.5 }, () => actor, () => 2);
+  for (const shieldsLeft of [2, 1, 0]) showEvent(player, { type: 'shield-broken', side, shieldsLeft, blastRadius: 35 }, () => actor, () => 2);
+  showEvent(player, { type: 'unit-spawned', unit: actor, buildingId: 1 }, () => actor, () => 2);
+  showEvent(player, { type: 'unit-died', unit: actor }, () => actor, () => 2);
+  showEvent(player, { type: 'base-hit', side, damage: 5 }, () => actor, () => 2);
   for (let i = 0; i < 180; i++) player.frame(1 / 60, []);
   expect(sprites.length + solids.length).toBeGreaterThan(0);
   const numbers = [...sprites, ...solids].flatMap((item) => JSON.stringify(item, (_, v) => (typeof v === 'number' && !Number.isFinite(v) ? 'BAD' : v)));

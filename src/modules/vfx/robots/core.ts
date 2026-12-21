@@ -6,7 +6,7 @@ import type { Blast, Core } from '../side';
 import { AMBER, AMBER_HOT, VIOLET, VIOLET_HOT } from './palette';
 
 /** Height of the captive sun above the core's origin. */
-const SUN = 3.05;
+const SUN = 3.02;
 const SIDES = 8;
 const HALF_SIDE = Math.tan(Math.PI / SIDES);
 
@@ -16,39 +16,37 @@ const OCTAGON = Array.from({ length: SIDES }, (_, i) => {
   return { out: [Math.cos(angle), 0, Math.sin(angle)] as Vec3, along: [-Math.sin(angle), 0, Math.cos(angle)] as Vec3 };
 });
 
-/** The shields are curved plates this far from the middle of the sun, each about a quarter of the way round it. */
-const SHIELD_RADIUS = 1.35;
+/** The shields are tall slabs that lean outwards on the backs of the core's arms. These numbers follow the table in the bases module's README. */
+const SHIELD = { radius: 2.05, height: 2.8, width: 1.7, tall: 3.9 };
+/** The core stands turned by this heading, so that the camera sees its sun. */
+const TURN = 0.4;
 const HIT_LIFE = 0.3;
 
-/** The direction, on the ground, of the shield that breaks when `shieldsLeft` remain afterwards. */
-const shieldAngle = (towardsEnemy: 1 | -1, shieldsLeft: number): number => {
-  if (shieldsLeft === 1) return -Math.PI / 2;
-  return (shieldsLeft === 2) === (towardsEnemy === 1) ? 0 : Math.PI;
-};
+/** The direction, on the ground, of the shield that breaks when `shieldsLeft` remain afterwards: right, back, then left. */
+const shieldAngle = (shieldsLeft: number): number => -TURN - ((2 - shieldsLeft) * Math.PI) / 2;
 
-/** Lights the face of one shield: three flat panels that follow its curve. */
-function lightShield(sprite: Paint['sprite'], { x, z }: Core, middle: number, strength: number, reach = SHIELD_RADIUS): void {
-  for (const turn of [-0.6, 0, 0.6]) {
-    const angle = middle + turn;
-    sprite({
-      shape: 'plate',
-      position: [x + Math.cos(angle) * reach, SUN, z + Math.sin(angle) * reach],
-      size: [0.8, 1.7],
-      facing: { right: [-Math.sin(angle), 0, Math.cos(angle)], up: [0, 1, 0] },
-      color: mixVec(VIOLET, VIOLET_HOT, strength * strength),
-      opacity: strength,
-      glow: 0.4,
-      line: 0.1,
-      lift: 0.4,
-    });
-  }
+/** Lights the face of one shield. */
+function lightShield(sprite: Paint['sprite'], { x, z }: Core, angle: number, strength: number): void {
+  const out: Vec3 = [Math.cos(angle), 0, Math.sin(angle)];
+  sprite({
+    shape: 'plate',
+    position: [x + out[0] * SHIELD.radius, SHIELD.height, z + out[2] * SHIELD.radius],
+    size: [SHIELD.width, SHIELD.tall],
+    facing: { right: [-out[2], 0, out[0]], up: [0, 1, 0] },
+    color: mixVec(VIOLET, VIOLET_HOT, strength * strength),
+    opacity: strength,
+    glow: 0.4,
+    line: 0.12,
+    lift: 1.2,
+  });
 }
 
-/** The shield on the enemy side lights up where it was hit. */
-export function robotCoreHit(player: EffectPlayer, core: Core): void {
+/** The shield that will break next lights up. */
+export function robotCoreHit(player: EffectPlayer, core: Core, shields: number): void {
+  const angle = shieldAngle(Math.max(0, shields - 1));
   player.play({
     life: HIT_LIFE,
-    draw: (age, { sprite }) => lightShield(sprite, core, shieldAngle(core.towardsEnemy, 2), 1 - age / HIT_LIFE),
+    draw: (age, { sprite }) => lightShield(sprite, core, angle, 1 - age / HIT_LIFE),
   });
 }
 
@@ -60,7 +58,7 @@ const LAST_RADIUS = 9;
 export function robotCoreBlast(player: EffectPlayer, core: Core, { radius: full, shieldsLeft }: Blast): void {
   const radius = shieldsLeft > 0 ? full : LAST_RADIUS;
   const { x, z } = core;
-  const broken = shieldAngle(core.towardsEnemy, shieldsLeft);
+  const broken = shieldAngle(shieldsLeft);
   const sun: Vec3 = [x, SUN, z];
   const rays = Array.from({ length: 14 }, (_, i) => {
     const angle = (i / 14) * Math.PI * 2 + player.random(-0.15, 0.15);
@@ -70,7 +68,7 @@ export function robotCoreBlast(player: EffectPlayer, core: Core, { radius: full,
     const angle = broken + player.random(-1, 1);
     const speed = player.random(5, 13);
     return {
-      from: [x + Math.cos(angle) * SHIELD_RADIUS, SUN + player.random(-0.7, 0.7), z + Math.sin(angle) * SHIELD_RADIUS] as Vec3,
+      from: [x + Math.cos(angle) * SHIELD.radius, SHIELD.height + player.random(-1.7, 1.7), z + Math.sin(angle) * SHIELD.radius] as Vec3,
       velocity: [Math.cos(angle) * speed, player.random(2, 8), Math.sin(angle) * speed] as Vec3,
       spin: player.random(-9, 9),
       scale: player.random(1, 2),
@@ -86,7 +84,7 @@ export function robotCoreBlast(player: EffectPlayer, core: Core, { radius: full,
         const head = mixVec(from, sun, near);
         sprite({ shape: 'streak', position: head, size: [mix(0.6, 2.4, near), 0.2], facing: { along: towards(from, sun) }, color: AMBER_HOT, rim: AMBER, opacity: span(age, start, start + 0.06), glow: 0.3, lift: 1 });
       }
-      lightShield(sprite, core, broken, mix(0.4, 1, t), SHIELD_RADIUS * mix(1, 0.9, easeIn(t)));
+      lightShield(sprite, core, broken, mix(0.4, 1, t));
       sprite({ shape: 'glow', position: sun, size: [mix(3, 6, t), mix(3, 6, t)], color: AMBER_HOT, rim: AMBER, opacity: t, glow: 0.6, lift: 3 });
     },
   }, { priority: 'event' });

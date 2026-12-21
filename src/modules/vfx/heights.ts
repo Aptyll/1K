@@ -6,4 +6,4 @@ export const BODY: Record<Role, number> = { runner: 0.6, harvester: 1, shooter: 
 /** Where units hit a building or a core. */
 export const BUILDING = 1.8;
 export const TOWER_WEAPON = 3.2;
-export const CORE_WEAPON = 3.05;
+export const CORE_WEAPON = 3.02;

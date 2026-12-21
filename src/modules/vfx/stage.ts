@@ -131,7 +131,7 @@ export function createStage(game: Game, effects: Record<Side, SideEffects>): Mod
 
   const core: Core = { x: 0, z: 0, towardsEnemy: side === 'robots' ? 1 : -1 };
   if (only.startsWith('core')) {
-    game.scene.addStatic([{ visual: side === 'robots' ? 'robot-base' : 'nature-base', position: [0, 0, 0], heading: headingOf(core.towardsEnemy, 0) }]);
+    game.scene.addStatic([{ visual: side === 'robots' ? 'robot-base' : 'nature-base', position: [0, 0, 0], heading: side === 'robots' ? 0.4 : -0.15 }]);
   }
 
   let time = PERIOD - 0.4;
@@ -159,7 +159,7 @@ export function createStage(game: Game, effects: Record<Side, SideEffects>): Mod
           const own = effects[side];
           if (name === 'arc') attack(own, player, actor, enemy, spot.crowd.map(({ x, z }) => [x, 1, z]));
           else if (name in ATTACKS) attack(own, player, actor, enemy);
-          else if (name === 'core-hit') own.coreHit?.(player, core);
+          else if (name === 'core-hit') own.coreHit?.(player, core, 3 - (round % 3));
           else if (name === 'core-blast') {
             own.coreBlast?.(player, core, { radius: BLAST_RADIUS, shieldsLeft: (3 - (round % 3)) % 3 });
             player.after(CLEARED_AT, () => spot.crowd.forEach((attacker) => effects[attacker.side].died(player, attacker)));
