@@ -4,8 +4,8 @@ Owner: thread "Design faction bases and buildings"
 
 How both cores and every building look, and drawing the ones in the match. A building's id matches its rules.
 
-Next: move the cores to the shared stylized materials when they merge, then give building levels 2 and 3 their own parts, and model
-nature's buildings.
+Next: move the cores to the shared stylized materials when they merge, then give building levels 2 and 3, and nature's
+growth, their own parts.
 
 ## The cores
 
@@ -29,9 +29,9 @@ For effects, in the model's own space (metres, Y up, facing +Z), before the core
 `python tools/art/bases.py` builds these models. It needs `pip install bpy==5.3.1 numpy`. Shade and the heart's
 light are painted into the vertex colours until the renderer adds them.
 
-## Robot buildings
+## The other buildings
 
-`python tools/art/robot_buildings.py` builds all five. Each is the big version of what its unit is known for.
+`tools/art/robot_buildings.py` and `tools/art/nature_buildings.py` build five each. Each is the big version of what its unit is known for.
 
 | Building | Shape |
 | --- | --- |
@@ -40,5 +40,10 @@ light are painted into the vertex colours until the renderer adds them.
 | `robot-shooter-foundry` | One heavy barrel on a turning mount |
 | `robot-giant-foundry` | A giant half risen from its dock |
 | `robot-harvester` | A low ring of mirrors round one bead of light |
+| `nature-tank-grove` | A leafy hump that carries two great curled horns |
+| `nature-runner-grove` | A wheel of sickle blades around three buds |
+| `nature-shooter-grove` | A forked root drawn like a slingshot, with one great burr |
+| `nature-giant-grove` | A den shaped like the giant: a maned arch and two planted paws |
+| `nature-harvester` | Three cups of nectar in a low bed of leaves |
 
-They open towards the lane and the camera, turned 0.35 radians towards the enemy. For now a higher level is only a larger building.
+They open towards the lane and the camera, turned 0.35 radians towards the enemy. For now a higher level is only a larger building, and nature's growth does not show.
