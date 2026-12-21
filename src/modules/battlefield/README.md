@@ -12,7 +12,7 @@ land does not show who holds it, the posts do.
   fight. Robots' banner is a straight shield with a chevron on the left, nature's a leaf on the right, so the sides
   differ in shape as well as colour.
 - The posts lean up to 2.5 m into a strip that is being taken, and slide the rest of the way when it falls.
-- `field-ground` and `field-strip` are placeholders. They go when the road and the meadow cover the field.
+- The posts stand on a slim version of the road's split boundary stone, its square half on the robots' side.
+- `field-ground` is a placeholder. It goes when the meadow is in.
 
-Next: put the banners on the road's curb post, then remove the placeholder ground.
-Blocked: the road and meadow pull requests come first.
+Next: remove `field-ground` once the meadow is merged.
