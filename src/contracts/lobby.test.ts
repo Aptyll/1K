@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import * as rules from './rules';
-import type { Lobby, Mode, Result } from './rules';
+import * as rules from './lobby';
+import type { Lobby, Mode, Result } from './lobby';
 
 const who = (id: string) => ({ id, name: id.toUpperCase() });
 const fresh = (mode?: Mode) => rules.createLobby({ id: '1', code: 'ABC234', host: who('a'), mode });
@@ -10,6 +10,12 @@ function ok(result: Result): Lobby {
   return result.lobby;
 }
 const add = (lobby: Lobby, id: string, seat?: number) => ok(rules.join(lobby, who(id), seat));
+
+test('names are trimmed, shortened, and refused when empty', () => {
+  expect(rules.cleanName('  Copper \n Fern ')).toBe('Copper Fern');
+  expect(rules.cleanName('a'.repeat(40))).toHaveLength(16);
+  expect(rules.cleanName(' \u200b ')).toBeNull();
+});
 
 test('codes survive being typed badly, and bad codes are refused', () => {
   expect(rules.readCode(' abc-2 34')).toBe('ABC234');

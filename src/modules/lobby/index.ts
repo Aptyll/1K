@@ -20,14 +20,16 @@ export default {
     let playing = false;
     let resultShown = false;
     let backdropPending = true;
+    const openLobby = () => {
+      playing = false;
+      backdropPending = true;
+      screen.showResult(null);
+      screen.setOpen(true);
+    };
     const platform = new DemoPlatform();
     const screen = createScreen(game.overlay('lobby'), platform, {
       matchStarting: play,
-      back() {
-        playing = false;
-        backdropPending = true;
-        screen.setOpen(true);
-      },
+      back: openLobby,
     });
     screen.setOpen(!newcomer);
     let firstMatch = newcomer ? createFirstSession(platform.me) : null;
@@ -42,6 +44,10 @@ export default {
     }
 
     return {
+      matchLeft() {
+        openLobby();
+        return true;
+      },
       frame({ match }) {
         if (firstMatch) {
           // Waits for the first frame, when every module is ready for a new match.

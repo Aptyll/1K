@@ -18,5 +18,5 @@ test('two suppliers of a service are refused, and so is a missing one', () => {
   const lighting = () => ({ update: () => ({}) as never });
   const modules: GameModule[] = [{ id: 'a', services: { lighting } }, { id: 'b', services: { lighting } }];
   expect(() => collectServices(modules)).toThrow('Both "a" and "b" supply the lighting service');
-  expect(() => collectServices([])).toThrow('No module supplies the renderer service');
+  expect(() => collectServices([])).toThrow('No module supplies the settings service');
 });

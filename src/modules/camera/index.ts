@@ -1,29 +1,26 @@
 import { FIELD } from '@contracts';
-import type { CameraRig, GameModule } from '@contracts';
+import type { CameraRig, Controls, GameModule } from '@contracts';
 
 /** Looking down at 48 degrees. */
 const PITCH = (48 * Math.PI) / 180;
+const FOV = 0.35;
+const DEFAULT_DISTANCE = 64;
 
-/** Placeholder: a fixed angle that slides along the lane (left and right arrows) and zooms (wheel). */
-function createCamera(canvas: HTMLCanvasElement): CameraRig {
-  const held = new Set<string>();
+/** Placeholder: a fixed angle that slides along the lane and zooms, as the player asks through controls. */
+function createCamera(canvas: HTMLCanvasElement, { controls }: { controls: Controls }): CameraRig {
   let x = 0;
-  // Shows about 40 m of lane on a 16:9 screen.
-  let distance = 64;
-  window.addEventListener('keydown', (event) => held.add(event.code));
-  window.addEventListener('keyup', (event) => held.delete(event.code));
-  window.addEventListener('blur', () => held.clear());
-  canvas.addEventListener('wheel', (event) => {
-    event.preventDefault();
-    distance = Math.min(110, Math.max(24, distance * Math.exp(event.deltaY * 0.001)));
-  }, { passive: false });
+  let distance = DEFAULT_DISTANCE;
 
   return {
     update(dt) {
-      const right = held.has('ArrowRight') ? 1 : 0;
-      const left = held.has('ArrowLeft') ? 1 : 0;
-      x = Math.min(FIELD.halfLength, Math.max(-FIELD.halfLength, x + (right - left) * distance * 0.7 * dt));
-      return { eye: [x, distance * Math.sin(PITCH), distance * Math.cos(PITCH)], target: [x, 0, 0], fovY: 0.35 };
+      const input = controls.takeCameraInput();
+      if (input.reset) distance = DEFAULT_DISTANCE;
+      if (input.lookAt) x = input.lookAt.x;
+      distance = Math.min(110, Math.max(24, distance * 1.1 ** input.zoom));
+      const metresPerPixel = (2 * distance * Math.tan(FOV / 2)) / canvas.clientHeight;
+      x += input.scrollX * distance * 0.7 * dt - input.dragX * metresPerPixel;
+      x = Math.min(FIELD.halfLength, Math.max(-FIELD.halfLength, x));
+      return { eye: [x, distance * Math.sin(PITCH), distance * Math.cos(PITCH)], target: [x, 0, 0], fovY: FOV };
     },
   };
 }
