@@ -173,7 +173,16 @@
   & .team div { display: flex; align-items: center; gap: calc(8 * var(--hud-u)); height: calc(32 * var(--hud-u)); }
   & .team .name { width: calc(120 * var(--hud-u)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
 
-  & .minimap { left: 0; bottom: 0; padding: calc(8 * var(--hud-u)); }
+  & .map { position: absolute; left: 0; bottom: 0; }
+  & .minimap { position: static; padding: calc(8 * var(--hud-u)); }
+  & .tip {
+    width: fit-content;
+    margin: 0 0 calc(8 * var(--hud-u)) calc(8 * var(--hud-u));
+    padding: calc(7 * var(--hud-u)) calc(12 * var(--hud-u));
+    background: var(--hud-plate);
+    font-size: calc(18 * var(--hud-u));
+  }
+  & .tip kbd { padding: calc(2 * var(--hud-u)) calc(8 * var(--hud-u)); border-radius: calc(3 * var(--hud-u)); background: var(--hud-gold); color: #14181f; font: inherit; }
   /* The page pins every canvas to the window, so undo that here. */
   & .minimap canvas { position: static; pointer-events: auto; display: block; width: calc(340 * var(--hud-u)); aspect-ratio: var(--aspect); }
 
