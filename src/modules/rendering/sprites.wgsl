@@ -104,7 +104,7 @@ fn shapeAt(sprite: Sprite, at: vec2f, pixel: f32) -> vec2f {
       return vec2f(cover, saturate(1.0 - edge / line));
     }
     case 4u: { // plate
-      let inside = -cutRectangle(at, half, min(half.x, half.y) * 0.4);
+      let inside = -cutRectangle(at, half, min(half.x, half.y) * 0.2);
       let border = saturate((line - inside) / pixel + 0.5);
       return vec2f(saturate(inside / pixel + 0.5) * mix(0.35, 1.0, border), border);
     }
@@ -124,7 +124,12 @@ fn shapeAt(sprite: Sprite, at: vec2f, pixel: f32) -> vec2f {
       let width = half.y * min(along * 1.1, (1.0 - along) * 10.0);
       let inside = width - abs(at.y);
       let across = saturate(inside / max(width, 1e-4));
-      return vec2f(saturate(inside / pixel + 0.5) * along * smoothstep(0.0, 0.35, across), across * along);
+      return vec2f(saturate(inside / pixel + 0.5) * along * smoothstep(0.0, 0.35, across), across * along * along);
+    }
+    case 8u: { // spike
+      let width = half.y * (1.0 - unit.x);
+      let inside = min(width - abs(at.y), at.x + pixel);
+      return vec2f(saturate(inside / pixel + 0.5), saturate(inside / max(width, 1e-4)) * (1.0 - unit.x));
     }
     default: { // leaf
       let width = half.y * (1.0 - unit.x * unit.x);
@@ -144,9 +149,17 @@ fn fragmentMain(in: Varyings) -> @location(0) vec4f {
   return vec4f(color * cover, cover * (1.0 - sprite.glow));
 }
 
-// The same curve as shader.wgsl. Once a later pass does this for the whole
-// picture, return the colour unchanged here.
-fn display(color: vec3f) -> vec3f {
-  let mapped = color * (1.0 + color / 6.0) / (1.0 + color);
-  return pow(clamp(mapped, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2));
+// Khronos PBR Neutral, the art guide's tone curve, then linear light to sRGB.
+// Once a later pass does this for the whole picture, return the colour unchanged.
+fn display(linear: vec3f) -> vec3f {
+  let start = 0.76;
+  let least = min(linear.r, min(linear.g, linear.b));
+  var color = linear - select(0.04, least - 6.25 * least * least, least < 0.08);
+  let peak = max(color.r, max(color.g, color.b));
+  if (peak > start) {
+    let room = 1.0 - start;
+    let newPeak = 1.0 - room * room / (peak + room - start);
+    color = mix(color * newPeak / peak, vec3f(newPeak), 1.0 - 1.0 / (0.15 * (peak - newPeak) + 1.0));
+  }
+  return pow(clamp(color, vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2));
 }

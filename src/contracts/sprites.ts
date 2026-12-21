@@ -9,9 +9,10 @@ import type { Vec3 } from './world';
  * - frame: a rectangle's outline
  * - brackets: only the four corners of a frame
  * - streak: a pointed line, bright at its right end and fading to its left
+ * - spike: a straight-sided point that starts at the centre and reaches the right end
  * - leaf: a filled shape with a point at each end
  */
-export type SpriteShape = 'glow' | 'disc' | 'ring' | 'arc' | 'plate' | 'frame' | 'brackets' | 'streak' | 'leaf';
+export type SpriteShape = 'glow' | 'disc' | 'ring' | 'arc' | 'plate' | 'frame' | 'brackets' | 'streak' | 'spike' | 'leaf';
 
 /** A flat blended shape for effects, drawn over the solid world for this frame only. */
 export interface Sprite {

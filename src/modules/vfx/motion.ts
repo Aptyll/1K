@@ -24,7 +24,7 @@ export const towards = (a: Vec3, b: Vec3): Vec3 => {
   return length < 1e-6 ? [1, 0, 0] : [(b[0] - a[0]) / length, (b[1] - a[1]) / length, (b[2] - a[2]) / length];
 };
 
-const GRAVITY = 16;
+const GRAVITY = 24;
 
 /** Where a thrown piece is, landing on the ground and bouncing twice before it rests. `floor` is its resting height. */
 export function tossed(from: Vec3, velocity: Vec3, age: number, floor: number): { position: Vec3; resting: boolean } {

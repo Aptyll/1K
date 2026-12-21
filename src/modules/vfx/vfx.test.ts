@@ -14,10 +14,12 @@ function createFakeScene() {
 const unit: UnitState = { id: 1, type: 'u', side: 'robots', x: 3, z: 1, dirX: 1, dirZ: 0, hp: 60, maxHp: 60, action: 'attack' };
 const view: UnitView = { state: unit, x: 3, z: 1 };
 
-test('effects wait for their delay, end on time, and draw once even in a long frame', () => {
+test('effects wait for their moment, even when a frame is longer than they are', () => {
   const ages: number[] = [];
   const player = createPlayer(createFakeScene().scene);
-  player.play({ life: 0.1, draw: (age) => void ages.push(age) }, { delay: 0.2 });
+  player.after(0.25, () => player.play({ life: 0.1, draw: (age) => void ages.push(age) }));
+  player.frame(0.2, []);
+  expect(ages).toEqual([]);
   for (let i = 0; i < 5; i++) player.frame(0.2, []);
   expect(ages).toEqual([0]);
 });

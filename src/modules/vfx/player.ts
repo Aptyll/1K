@@ -29,8 +29,10 @@ export interface Paint {
 }
 
 export interface EffectPlayer {
-  /** Starts an effect, after `delay` seconds if given. */
-  play(effect: Effect, options?: { delay?: number; priority?: Priority }): void;
+  /** Starts an effect now. */
+  play(effect: Effect, options?: { priority?: Priority }): void;
+  /** Runs something later, such as the impact when a projectile lands. Never skipped, even by a long frame. */
+  after(delay: number, act: () => void): void;
   /** 1 when little is happening, falling to 0.35 in a crowd. Multiply counts of small pieces by it. */
   detail(): number;
   /** Seeded random number from `min` to `max`. Take these when an effect is made, not while it draws. */
@@ -47,12 +49,14 @@ const LEAST_DETAIL = 0.35;
 
 export function createPlayer(scene: Scene, seed = 1): EffectPlayer {
   let playing: { effect: Effect; age: number }[] = [];
+  let waiting: { act: () => void; left: number }[] = [];
   let state = seed;
 
   return {
-    play(effect, { delay = 0, priority = 'action' } = {}) {
-      if (playing.length < LIMIT[priority]) playing.push({ effect, age: -delay });
+    play(effect, { priority = 'action' } = {}) {
+      if (playing.length < LIMIT[priority]) playing.push({ effect, age: 0 });
     },
+    after: (delay, act) => void waiting.push({ act, left: delay }),
     detail() {
       const crowd = Math.min(1, Math.max(0, (playing.length - CALM) / (BUSY - CALM)));
       return 1 - crowd * (1 - LEAST_DETAIL);
@@ -70,13 +74,19 @@ export function createPlayer(scene: Scene, seed = 1): EffectPlayer {
         solid: (item) => scene.draw(item),
         unit: (id) => byId.get(id),
       };
-      // An effect is always drawn at least once, however long the frame was.
+      const due = waiting.filter(({ left }) => left <= 0);
+      waiting = waiting.filter(({ left }) => left > 0);
+      for (const { act } of due) act();
+      for (const entry of waiting) entry.left -= dt;
       playing = playing.filter(({ effect, age }) => age < effect.life);
       for (const entry of playing) {
-        if (entry.age >= 0) entry.effect.draw(entry.age, paint);
+        entry.effect.draw(entry.age, paint);
         entry.age += dt;
       }
     },
-    clear: () => void (playing = []),
+    clear() {
+      playing = [];
+      waiting = [];
+    },
   };
 }

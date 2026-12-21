@@ -25,6 +25,7 @@ player.play({
 
 - `paint.sprite` draws a flat blended shape. `src/contracts/sprites.ts` lists the shapes.
 - `paint.solid` draws a lit visual. It cannot fade, so shrink it away.
+- To start something later, such as an impact when a projectile lands, use `player.after(delay, () => ...)`.
 - Take random numbers from `player.random` before calling `play`, never inside `draw`.
 - Multiply counts of small pieces by `player.detail()`, which falls in a crowd.
 
@@ -34,7 +35,7 @@ player.play({
 
 ## Keeping fights readable
 
-- The unit stays the clearest thing on screen. Flashes last about 0.1 s, and marks are outlines, not fills.
+- The unit stays the clearest thing on screen. Flashes last about 0.1 s, and ground marks are outlines, not fills.
 - Nothing except a shield lasts longer than about 1 s.
 - Robots: straight lines, right angles, amber, hard mechanical timing. Nature: curves, blossom pink, soft growth.
 - A projectile lands within `LONGEST_FLIGHT`, because the rules apply its damage at once.

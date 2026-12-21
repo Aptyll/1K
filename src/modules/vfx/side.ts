@@ -20,7 +20,7 @@ export interface SideEffects {
   attacked(player: EffectPlayer, attack: Attack): void;
   died(player: EffectPlayer, unit: Readonly<UnitState>): void;
   spawned(player: EffectPlayer, unit: Readonly<UnitState>): void;
-  /** A living unit gained `amount` health. */
+  /** A living unit gained `amount` health. Called at most once a second for each unit, with everything since the last call. */
   healed?(player: EffectPlayer, unit: Readonly<UnitState>, amount: number): void;
   /** Extra effects to look at on the preview stage, by name. See stage.ts. */
   previews?: Record<string, (player: EffectPlayer, at: PreviewSpot) => void>;

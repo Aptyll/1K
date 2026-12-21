@@ -5,7 +5,7 @@ import { AMBER, HOT } from './palette';
 
 const PANELS = 8;
 const RADIUS = 1.15;
-const PANEL_HEIGHT = 0.8;
+const PANEL_HEIGHT = 0.7;
 /** Metres above the ground at a panel's middle. */
 const MIDDLE = 0.95;
 /** Panels lean in at the top, so that the view from above still sees their faces. */
@@ -47,23 +47,31 @@ export function raiseShield(player: EffectPlayer, unitId: number, size = 1): Shi
         if (joined <= 0) continue;
         let heat = 1 - span(now, i * 0.03 + 0.18, i * 0.03 + 0.4);
         let push = 0;
+        let struck = 0;
         for (const hit of hits) {
           const t = (now - hit.at) / HIT_LIFE;
           const near = clamp01(1.25 - Math.abs(Math.atan2(Math.sin(angle - hit.angle), Math.cos(angle - hit.angle))));
-          heat = Math.max(heat, near * (1 - t));
+          struck = Math.max(struck, near * (1 - t));
+          heat = Math.max(heat, struck);
           push = Math.max(push, near * (1 - t) ** 2);
         }
         const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
         const out = size * (mix(2.2, RADIUS, snapIn(joined)) - push * 0.22 + easeOut(broken) * (0.8 + (i % 3) * 0.35));
+        const position: Vec3 = [center[0] + cos * out, size * (MIDDLE + broken * 0.4 * (i % 2)), center[2] + sin * out];
+        const [width, height] = [size * RADIUS * 0.78 * (1 - broken * 0.6), size * PANEL_HEIGHT * (1 - broken * 0.6)];
+        const facing = { right: [-sin, 0, cos], up: [-cos * Math.sin(LEAN), Math.cos(LEAN), -sin * Math.sin(LEAN)] } as const;
+        if (struck > 0) {
+          sprite({ shape: 'glow', position, size: [width * 1.7, height * 1.7], facing, color: HOT, rim: AMBER, opacity: struck, glow: 0.4, lift: 0.3 });
+        }
         sprite({
           shape: 'plate',
-          position: [center[0] + cos * out, size * (MIDDLE + broken * 0.4 * (i % 2)), center[2] + sin * out],
-          size: [size * RADIUS * 0.72 * (1 - broken * 0.6), size * PANEL_HEIGHT * (1 - broken * 0.6)],
-          facing: { right: [-sin, 0, cos], up: [-cos * Math.sin(LEAN), Math.cos(LEAN), -sin * Math.sin(LEAN)] },
+          position,
+          size: [width, height],
+          facing,
           turn: broken * (i % 2 ? 1.4 : -1.4),
           color: mixVec(AMBER, HOT, heat),
           rim: AMBER,
-          opacity: mix(0.32, 0.95, Math.max(heat, broken > 0 ? 0.8 : 0)) * joined * (1 - broken),
+          opacity: mix(0.4, 1, Math.max(heat, broken > 0 ? 0.8 : 0)) * joined * (1 - broken),
           glow: 0.5,
           line: 0.05 * size,
         });

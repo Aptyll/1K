@@ -12,10 +12,9 @@ export default {
     // The rules have no shields yet, so this is the only place to see one.
     shield(player, { unit, enemy }) {
       const shield = raiseShield(player, unit.id);
-      const at = (delay: number, act: () => void) => player.play({ life: 0.001, draw: act }, { delay, priority: 'event' });
-      at(0.7, () => shield.hit(enemy));
-      at(1.0, () => shield.hit(enemy));
-      at(1.4, () => shield.break());
+      player.after(0.7, () => shield.hit(enemy));
+      player.after(1.05, () => shield.hit(enemy));
+      player.after(1.5, shield.break);
     },
   },
 } satisfies SideEffects;
