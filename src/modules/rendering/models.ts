@@ -1,4 +1,4 @@
-import type { VisualDef } from '@contracts';
+import type { MaterialLibrary, VisualDef } from '@contracts';
 import { modelFromGlb } from './glb';
 import { TEXTURE_SLOTS, encodeMaterials } from './material';
 import type { Material } from './material';
@@ -22,11 +22,11 @@ export interface ModelStore {
   upload(model: Model): Promise<GpuModel>;
 }
 
-async function readModel(visual: VisualDef): Promise<Model> {
+async function readModel(visual: VisualDef, isSeeThrough: (material: string) => boolean): Promise<Model> {
   if ('parts' in visual) return modelFromParts(visual.parts);
   const response = await fetch(visual.model);
   if (!response.ok) throw new Error(`${response.status} for ${visual.model}`);
-  return modelFromGlb(await response.arrayBuffer());
+  return modelFromGlb(await response.arrayBuffer(), isSeeThrough);
 }
 
 /** Bind group 1. */
@@ -42,9 +42,11 @@ export const createModelLayout = (device: GPUDevice): GPUBindGroupLayout =>
 export function createModelStore(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
+  looks: MaterialLibrary,
   pipelineFor: (material: Material) => Promise<GPURenderPipeline>,
 ): ModelStore {
   const textures = createTextureLoader(device);
+  const isSeeThrough = (material: string) => looks.isTransparent(looks.indexOf(material));
 
   function createBuffer(data: ArrayBuffer | ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer {
     const buffer = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
@@ -54,14 +56,14 @@ export function createModelStore(
 
   const store: ModelStore = {
     // Sparks and flashes give light, so they throw no shadow.
-    fetch: async (visual) => ({ ...(await store.upload(await readModel(visual))), castsShadow: visual.kind !== 'effect' }),
+    fetch: async (visual) => ({ ...(await store.upload(await readModel(visual, isSeeThrough))), castsShadow: visual.kind !== 'effect' }),
     async upload(model) {
       const { mesh, materials } = model;
       const [loaded, pipelines] = await Promise.all([
         textures.load(model),
         Promise.all(mesh.groups.map(({ material }) => pipelineFor(materials[material]!))),
       ]);
-      const table = createBuffer(encodeMaterials(materials, mesh.heart), GPUBufferUsage.STORAGE);
+      const table = createBuffer(encodeMaterials(materials, mesh.heart, looks.indexOf), GPUBufferUsage.STORAGE);
       return {
         vertices: createBuffer(mesh.vertices, GPUBufferUsage.VERTEX),
         indices: createBuffer(mesh.indices, GPUBufferUsage.INDEX),

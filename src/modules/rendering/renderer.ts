@@ -1,4 +1,4 @@
-import type { CameraView, DrawItem, LightingState, Renderer, SettingsStore, ShapePart, Vec3, VisualKind } from '@contracts';
+import type { CameraView, DrawItem, LightingState, MaterialLibrary, Renderer, SettingsStore, ShapePart, Vec3, VisualKind } from '@contracts';
 import { planesOf, touches } from './cull';
 import { createFinishPass } from './finish';
 import { itemMatrix, viewProjection } from './matrix';
@@ -55,7 +55,7 @@ const distanceSquared = (a: Vec3, b: Vec3): number => (a[0] - b[0]) ** 2 + (a[1]
  * Draws the shadow map, then the world in one lit pass into an HDR picture,
  * then converts it to display colours. Copies of a visual are drawn together.
  */
-export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { settings: SettingsStore }): Promise<Renderer> {
+export async function createRenderer(canvas: HTMLCanvasElement, { materials, settings }: { materials: MaterialLibrary; settings: SettingsStore }): Promise<Renderer> {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This device or browser does not offer WebGPU. Try a current version of Chrome or Edge.');
   const device = await adapter.requestDevice({ requiredFeatures: adapter.features.has(PACKED_FEATURE) ? [PACKED_FEATURE] : [] });
@@ -81,7 +81,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     ],
   });
   const modelLayout = createModelLayout(device);
-  const store = createModelStore(device, modelLayout, createSurfacePipelines(device, [frameLayout, modelLayout]));
+  const store = createModelStore(device, modelLayout, materials, createSurfacePipelines(device, [frameLayout, modelLayout], materials.wgsl));
   const [shadows, finish] = await Promise.all([
     createShadowPass(device, [casterLayout, modelLayout]),
     createFinishPass(device, format),

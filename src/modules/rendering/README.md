@@ -23,7 +23,7 @@ A material named `heart-glow` marks a model's glowing heart. Its centre and radi
    per texel in the game view. Only the sun throws shadows. See-through surfaces and
    visuals of kind `effect` do not.
 2. `surface.wgsl` draws every model into an HDR picture (`pictureFormat(device)`, linear colours, `SAMPLES` samples per pixel). It
-   reads the textures and calls `shadeMaterial(MaterialPoint, MaterialLight)` from `standard-look.wgsl`. The light itself is
+   reads the textures and calls `shadeMaterial(MaterialPoint, MaterialLight)` from the `materials` service. The light itself is
    in `lighting.wgsl`.
 3. `finish.wgsl` applies the exposure and Khronos PBR Neutral, the view transform that the art guide uses in Blender.
 

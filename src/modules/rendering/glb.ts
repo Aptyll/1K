@@ -46,7 +46,7 @@ function transformUvs(uvs: ArrayLike<number>, { offset = [0, 0], rotation = 0, s
   return out;
 }
 
-function readMaterial(glb: OpenedGlb, source: GltfMaterial): Material {
+function readMaterial(glb: OpenedGlb, source: GltfMaterial, isSeeThrough: (material: string) => boolean): Material {
   const { gltf } = glb;
   const pbr = source.pbrMetallicRoughness ?? {};
   const [r = 1, g = 1, b = 1, a = 1] = pbr.baseColorFactor ?? [];
@@ -72,17 +72,20 @@ function readMaterial(glb: OpenedGlb, source: GltfMaterial): Material {
     bumpiness: source.normalTexture?.scale ?? 1,
     occlusion: source.occlusionTexture?.strength ?? 1,
     cutoff: source.alphaCutoff ?? 0.5,
-    blending: BLENDING[source.alphaMode ?? 'OPAQUE'],
+    blending: isSeeThrough(source.name ?? '') ? 'blended' : BLENDING[source.alphaMode ?? 'OPAQUE'],
     doubleSided: source.doubleSided ?? false,
     textures,
   };
 }
 
-/** Reads a .glb as one still model in its rest pose. Skins and animation clips are skipped. */
-export function modelFromGlb(data: ArrayBuffer): Model {
+/**
+ * Reads a .glb as one still model in its rest pose. Skins and animation clips are skipped.
+ * Materials whose name `isSeeThrough` are blended, whatever the file says.
+ */
+export function modelFromGlb(data: ArrayBuffer, isSeeThrough: (material: string) => boolean = () => false): Model {
   const glb = openGlb(data);
   const { gltf, read } = glb;
-  const materials = (gltf.materials ?? []).map((material) => readMaterial(glb, material));
+  const materials = (gltf.materials ?? []).map((material) => readMaterial(glb, material, isSeeThrough));
   // Surfaces without a material use this last one.
   materials.push(DEFAULT_MATERIAL);
 

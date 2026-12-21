@@ -4,7 +4,6 @@ import { TEXTURE_SLOTS } from './material';
 import type { Material, TextureSlot } from './material';
 import { VERTEX_LAYOUT } from './mesh';
 import shadowSource from './receive-shadow.wgsl?raw';
-import standardLook from './standard-look.wgsl?raw';
 import surfaceSource from './surface.wgsl?raw';
 
 /** Ask for this when creating the device, where it is offered. It halves the memory traffic of the picture. */
@@ -30,8 +29,10 @@ const MAP_SWITCHES: Record<TextureSlot, string> = {
 export function createSurfacePipelines(
   device: GPUDevice,
   layouts: GPUBindGroupLayout[],
+  /** Defines `shadeMaterial`. See MaterialLibrary. */
+  looks: string,
 ): (material: Material) => Promise<GPURenderPipeline> {
-  const module = device.createShaderModule({ code: [frameSource, shadowSource, lightingSource, standardLook, surfaceSource].join('\n') });
+  const module = device.createShaderModule({ code: [frameSource, shadowSource, lightingSource, looks, surfaceSource].join('\n') });
   const layout = device.createPipelineLayout({ bindGroupLayouts: layouts });
   const format = pictureFormat(device);
   const pipelines = new Map<string, Promise<GPURenderPipeline>>();
