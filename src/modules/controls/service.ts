@@ -366,7 +366,10 @@ export class ControlsService implements Controls {
 
   // Selection
 
+  /** The local player, unless the computer plays for them, as behind the lobby. */
   private player() {
+    const { setup, localPlayerId } = this.game?.session ?? {};
+    if (setup?.players.find(({ id }) => id === localPlayerId)?.control !== 'human') return undefined;
     return this.game?.simulation.state.players.find(({ id }) => id === this.game!.session.localPlayerId);
   }
 
@@ -445,7 +448,7 @@ export class ControlsService implements Controls {
       projection: this.projection(),
       targets: this.all(),
       showsHealth: ({ id, friendly, health }) =>
-        all || chosen.has(id) || (friendly ? own : enemy) || (healthBars === 'damaged' && health! < 1),
+        player !== undefined && (all || chosen.has(id) || (friendly ? own : enemy) || (healthBars === 'damaged' && health! < 1)),
       box: this.input.box,
       ownColor: this.colors.own.css,
       enemyColor: this.colors.enemy.css,
