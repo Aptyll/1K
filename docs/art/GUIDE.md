@@ -63,6 +63,10 @@ Deep plum is almost as dark as the road, so creatures use the shared `creature-b
 
 Nature is never mostly white or cream, because the robots are. Nature never glows violet. Nobody glows cyan.
 
+Nature's large green surfaces lean toward the jade above, not toward yellow-green. Yellow-green is close to the meadow, and for people without blue cones it is close to pearl. Horns, faces and leaf tips stay pale yellow-green, because they show which way a creature faces.
+
+Meridian, the robot giant, is the one two-tone robot: a warm gray body, darker than pearl, with a pearl crest and fists. Pearl on pearl hid it among the smaller robots. Keep the gray clear of beige.
+
 ## It runs in a browser
 
 People click and play at once, on an ordinary laptop, with up to 300 units on screen.
@@ -82,6 +86,7 @@ People click and play at once, on an ordinary laptop, with up to 300 units on sc
 - The top of each unit needs its own readable shape and its lightest color. All-dark legs vanish on the road.
 - A tank is about 125 pixels tall on a 1080p screen at the default zoom, and a runner about 62. Anything thinner than 0.1 m disappears.
 - Big, medium and small shapes at about 70 / 25 / 5. Leave at least half of each unit calm, with one focal point.
+- Units fight in crowds, and many equal leaves or plates merge there. Give each unit one clear face or front, two or three big shapes and a calm, darker body behind them.
 - The road is the calmest thing on screen: low contrast, low saturation, no glow.
 
 ## Sizes and camera
@@ -91,7 +96,7 @@ Exact values are in `src/contracts/world.ts`, which wins.
 - **Lane:** 12 m wide in 4 x 4 m tiles, 1 m curbs, yards out to 19 m. The front line starts at X = 0.
 - **Strips:** land changes hands in strips 7 m long, but its look stays the same. Each has two building plots on the far side of the lane and one low plot on the camera side. The two center strips, X -7 to 7, have no plots: that is the open river. Plots look the same for both sides.
 - **Heights:** runner 1.35 m, shooter 2.1, tank 2.7, giant 5.4. Long creatures stay under 4.2 m. Buildings: 5 m tall at most, 5.5 x 4 m on the ground.
-- **Camera side of the lane:** nothing taller than 1.2 m, harvesters included, or it hides the fight.
+- **Camera side of the lane:** nothing taller than 1.2 m, harvesters included, or it hides the fight. The near front line banner may reach 1.4 m, because it is thin.
 - **Facing:** model facing -Y in Blender, origin on the ground between the feet.
 - **Camera:** 48 degrees down, long lens, 48 m of lane across by default. Players can zoom in to 24 m. **Light:** one sun from the camera's upper left, soft cool rim, Khronos PBR Neutral color.
 
@@ -103,7 +108,7 @@ One owner per piece. Owners ask each other for help, hand work over freely, and 
 |---|---|---|
 | `robot-tank` | Model a polished robot character | The gate bearer, in pearl with the violet gate |
 | `robot-runner`, `robot-shooter`, then `robot-giant` | Design robot units, luminous arcane style (**robot look lead**) | Glint, Longlight, Meridian |
-| `nature-tank`, `nature-runner`, then `nature-shooter` | Design plant units, sleek modern style (**nature look lead**) | The living ram, the blade runner |
+| `nature-tank`, `nature-runner`, `nature-shooter` | Design plant units, sleek modern style (**nature look lead**) | The living ram, Sickleleaf, Burrsling |
 | `nature-giant` | Model the nature giant character | Hollowmane |
 | `landmark-robot`, `landmark-nature`, then unit buildings | Design faction bases and buildings | The cores, each with three shields that break one at a time |
 | `road` | Build robot-side environment art | The whole road, curbs, posts, bridge and neutral building plots |
