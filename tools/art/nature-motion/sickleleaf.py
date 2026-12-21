@@ -56,36 +56,37 @@ class Run(Clip):
     lands = {"leg_L": 0.0, "leg_R": 0.5}
 
     def __init__(self):
-        self.rise = curve((0.0, 0.02), (0.12, -0.20), (0.38, 0.13), loop=0.5)
+        self.rise = curve((0.0, 0.04), (0.13, -0.25), (0.38, 0.17), loop=0.5)
         k = 1 - self.planted
         half = self.stride * self.planted / 2
         self.swing_y = curve((0, half), (0.14 * k, half + 0.14), (0.76 * k, -half - 0.24), (k, -half))
-        self.swing_z = curve((0, 0), (0.30 * k, 0.24), (0.62 * k, 0.26), (0.85 * k, 0.12), (k, 0))
+        self.swing_z = curve((0, 0), (0.30 * k, 0.15), (0.62 * k, 0.17), (0.85 * k, 0.10), (k, 0))
         self.swing_heel = curve((0, 38), (0.22 * k, 50), (0.65 * k, 10), (0.86 * k, -10), (k, 0))
         self.roll_off = curve((0.4 * self.planted, 0), (self.planted, 38))
 
     def body(self, t):
         u = t / self.length
         wave = lambda lag, amount: amount * math.cos(2 * math.pi * (u - lag))
-        rise = self.rise(u) / 0.13
+        rise = self.rise(u) / 0.17
         out = {
             "shift": (wave(0.13, 0.05), 0, -0.16 + self.rise(u)),
             "hips": (5 - 1.5 * rise, wave(0.0, -11), wave(0.13, 4)),
-            "chest": (5 + 2.5 * self.rise(u - 0.06) / 0.13, wave(0.03, 20), wave(0.16, -5)),
+            "chest": (5 + 2.5 * self.rise(u - 0.06) / 0.17, wave(0.03, 20), wave(0.16, -5)),
             # The head holds still and low, aimed at the prey.
             "head": (-3 - 1.5 * rise, wave(0.03, -9), wave(0.16, 1)),
         }
-        late = lambda lag, amount: amount * self.rise(u - lag) / 0.13
+        late = lambda lag, amount: amount * self.rise(u - lag) / 0.17
         for side, s in SIDES:
-            # The blades trail stiffly. They must never beat up and down, or it looks like a bird.
-            out["blade" + side] = (-3 - 2.5 * self.rise(u) / 0.13, 5 * s + wave(0.14, -5), 0)
+            # The blades trail stiffly, held high enough to show the planted foot. They must never beat up and
+            # down, or it looks like a bird, so they cancel most of the body's rocking.
+            out["blade" + side] = (9 - 2.5 * self.rise(u) / 0.17, 5 * s + wave(0.14, -5), 0)
         out["tail"] = (late(0.12, 5), wave(0.2, 14), 0)
         return out
 
     def foot(self, leg, t):
         p = (t / self.length - self.lands[leg]) % 1.0
         half = self.stride * self.planted / 2
-        tuck = -0.22 if leg.endswith("L") else 0.22
+        tuck = -0.10 if leg.endswith("L") else 0.10
         if p < self.planted:
             return (tuck, self.stride * p - half, 0, self.roll_off(p), 0)
         p -= self.planted
