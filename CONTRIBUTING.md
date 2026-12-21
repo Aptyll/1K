@@ -12,6 +12,7 @@ About 30 threads work here at once. These rules let their work merge without con
 4. **Run `npm run check` before you push.** The same check runs on every pull request, and a pull
    request that fails it does not merge.
 5. **Original names and content only.** Nothing copied from another game.
+6. **Standard strategy game controls.** This is Noah's fixed decision. See [Controls](#controls).
 
 `npm run check` enforces rule 3, the owner lines, names, file sizes and texture sizes.
 
@@ -51,6 +52,20 @@ export default {
 ```
 
 Put HTML in `game.overlay('<your id>')`. A new module is a new folder with a README and an owner line.
+
+## Controls
+
+The game controls like StarCraft 2, Warcraft 3, Age of Empires 4, League of Legends and Dota. Match what
+those games do, and do not simplify, swap or reinvent it, even if another scheme seems better.
+
+- **Left click** selects, and dragging draws a selection box.
+- **Right click** gives the order that fits what is under the cursor.
+- **Screen edges, arrow keys and middle mouse drag** move the camera, and the **wheel** zooms.
+- **Letter keys** are for commands, so they never move the camera.
+- **Escape** cancels what is in progress, or else opens the menu with the settings.
+
+What there is to select and order depends on the game design. Where these games differ, follow
+StarCraft 2. `src/modules/controls/` owns input and settings, so no other module adds its own keys.
 
 ## Changing a shared interface
 

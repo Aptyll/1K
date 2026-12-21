@@ -1,7 +1,7 @@
 import { FIELD } from '@contracts';
 import type { CameraRig, GameModule } from '@contracts';
 
-/** Placeholder: a fixed angle that slides along the lane (A/D or arrows) and zooms (wheel). */
+/** Placeholder: a fixed angle that slides along the lane (left and right arrows) and zooms (wheel). */
 function createCamera(canvas: HTMLCanvasElement): CameraRig {
   const held = new Set<string>();
   let x = 0;
@@ -16,8 +16,8 @@ function createCamera(canvas: HTMLCanvasElement): CameraRig {
 
   return {
     update(dt) {
-      const right = held.has('KeyD') || held.has('ArrowRight') ? 1 : 0;
-      const left = held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0;
+      const right = held.has('ArrowRight') ? 1 : 0;
+      const left = held.has('ArrowLeft') ? 1 : 0;
       x = Math.min(FIELD.halfLength, Math.max(-FIELD.halfLength, x + (right - left) * distance * dt));
       return { eye: [x, distance * 0.66, distance * 0.75], target: [x, 0, 0], fovY: 0.6 };
     },
