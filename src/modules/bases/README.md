@@ -4,7 +4,7 @@ Owner: thread "Design faction bases and buildings"
 
 How both cores and every building look, and drawing the ones in the match. A building's id matches its rules.
 
-Next: a short, clear moment when a building goes up a level, then show nature's growth.
+Next: show nature's growth.
 
 ## The cores
 
@@ -66,3 +66,6 @@ A building that its core's shield protects (`shielded`) takes on its heart's lig
 players see why units pass it by. Neighbours take turns.
 
 When a core's blast destroys a building, it stands until the wave reaches it (`falling.ts`).
+
+A building that goes up or gains a level springs to its new size within half a second, in a flash of its heart's light, and its
+newest part grows out of it (`rising.ts`).
