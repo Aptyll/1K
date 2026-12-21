@@ -27,6 +27,8 @@ async function serve() {
 const server = await serve();
 // All of these are needed for a WebGPU canvas to show up in a picture without a GPU.
 const browser = await chromium.launch({
+  // The full browser, because Playwright's smaller headless one cannot load textures.
+  channel: 'chromium',
   args: [
     '--enable-unsafe-webgpu',
     '--use-webgpu-adapter=swiftshader',
