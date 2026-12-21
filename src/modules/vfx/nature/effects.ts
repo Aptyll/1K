@@ -3,7 +3,7 @@ import type { DrawItem, Vec3 } from '@contracts';
 import type { Effect, Paint } from '../player';
 import { clamp01, easeIn, easeOut, mix, snapIn, span } from '../motion';
 import { LONGEST_FLIGHT } from '../side';
-import { BLUSH, LIME, PINK, SHADE, TAU, easeInOut, lifeSize, pick, pickBetween } from './growth';
+import { BLUSH, LIME, PINK, SHADE, SPRING, TAU, easeInOut, lifeSize, pick, pickBetween } from './growth';
 
 /**
  * What each effect has to say:
@@ -294,7 +294,8 @@ export function scatter(at: Vec3, size: number, radius: number, seed: number): E
 }
 
 /**
- * Seedlings spring up one after another around the feet while leaves climb round the body.
+ * The body lights up from within, leaves rise off it and seedlings spring up around the feet.
+ * Nature's units are green too, so what says "healing" is the pale light and leaves that leave the body upwards.
  * `spot` gives the place each frame, because the unit may be walking.
  */
 export function heal(spot: (paint: Paint) => Vec3, size: number, seed: number, detail: number): Effect {
@@ -312,6 +313,8 @@ export function heal(spot: (paint: Paint) => Vec3, size: number, seed: number, d
         opacity: 0.6 * span(age, 0, 0.15) * (1 - easeInOut(span(age, 0.45, 1.05))),
         glow: 0,
       });
+      const light = Math.sin(Math.PI * span(age, 0, 0.8));
+      paint.sprite({ shape: 'glow', position: [at[0], size * 1.1, at[2]], size: [size * 3, size * 3], color: SPRING, rim: LIME, opacity: 0.5 * light, glow: 0.3, lift: 1.5 });
       const sprouts = Math.max(4, Math.round(6 * detail));
       for (let i = 0; i < sprouts; i++) {
         const angle = spin + (i / sprouts) * TAU;
@@ -327,18 +330,21 @@ export function heal(spot: (paint: Paint) => Vec3, size: number, seed: number, d
           scale: grown * size * pickBetween(seed, i + 40, 0.8, 1),
         });
       }
-      const climbing = some(5, detail);
-      for (let i = 0; i < climbing; i++) {
-        const t = span(age, 0.1 + i * 0.05, 0.75 + i * 0.05);
+      const rising = some(5, detail);
+      for (let i = 0; i < rising; i++) {
+        const t = span(age, 0.05 + i * 0.07, 0.75 + i * 0.07);
         if (t <= 0 || t >= 1) continue;
-        const angle = spin + (i / climbing) * TAU + t * 2.6;
-        const away = size * mix(0.75, 0.4, t);
-        paint.solid({
-          visual: 'fx-nature-pair',
-          position: [at[0] + Math.sin(angle) * away, size * mix(0.3, 2.1, easeOut(t)), at[2] + Math.cos(angle) * away],
-          heading: Math.sin(age * 5 + i) * 0.4,
-          scale: size * 0.8 * Math.sin(Math.PI * t) ** 0.6,
-        });
+        const angle = spin + (i / rising) * TAU + t * 1.2;
+        const away = size * 0.55;
+        const place: Vec3 = [at[0] + Math.sin(angle) * away, size * mix(1.2, 2.9, easeOut(t)), at[2] + Math.cos(angle) * away];
+        const shown = Math.sin(Math.PI * t) ** 0.6;
+        // Two leaves in a V, always turned to the camera.
+        for (const lean of [-0.55, 0.55]) {
+          paint.sprite({
+            shape: 'leaf', position: [place[0] + Math.sin(lean) * size * 0.2, place[1], place[2]], size: [size * 0.6, size * 0.24],
+            turn: Math.PI / 2 - lean, color: SPRING, rim: LIME, opacity: shown, glow: 0.3, lift: 1.5,
+          });
+        }
       }
     },
   };
