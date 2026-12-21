@@ -12,8 +12,9 @@ decision, so do not simplify, swap or reinvent it. `bindings.test.ts` guards the
 | Left click, drag | Select one, or box select. A box takes your units first, then your buildings. |
 | Shift + click or drag | Add to the selection, or remove by clicking |
 | Double click, Ctrl + click | Select every one of that type on screen |
-| Right click | Units: move, or attack an enemy. Buildings: set the rally point, or clear it on the building itself |
-| A, then left click | Attack-move |
+| Right click | Units: move, or follow and attack the enemy under the cursor. Buildings: set the rally point, or clear it on the building itself |
+| Shift + an order | Do it after the current orders |
+| A, then left click | Attack-move, or attack only the enemy under the cursor |
 | M, S, H | Move, stop, hold position |
 | B, then a letter | Build. Left click places it, Shift places more |
 | 1 to 0 | Select a control group. Twice jumps to it. Ctrl sets, Shift adds, Alt moves |
