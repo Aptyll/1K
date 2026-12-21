@@ -32,7 +32,12 @@ export type Command = { playerId: string } & (
   | { type: 'upgrade'; buildingId: number }
   | { type: 'sell'; buildingId: number }
   /** Without x and z, 'attack' marches on the enemy core. 'hold' and 'stop' need no point. */
-  | { type: 'order'; unitIds: readonly number[]; order: 'move' | 'attack' | 'hold' | 'stop'; x?: number; z?: number }
+  | { type: 'order'; unitIds: readonly number[]; order: 'move' | 'attack' | 'hold' | 'stop'; x?: number; z?: number;
+      /** With 'attack': the enemy unit or building to follow and attack. x and z say where it stood. */
+      targetId?: number;
+      /** Do this after the units' current orders, instead of now. */
+      queued?: true;
+    }
   /** Where new units gather. null sends them straight at the enemy core. */
   | { type: 'rally'; buildingIds: readonly number[]; point: { x: number; z: number } | null }
   | { type: 'surrender' }
@@ -65,10 +70,19 @@ export interface UnitState {
   hp: number;
   maxHp: number;
   action: 'idle' | 'move' | 'attack';
-  /** march: attack-move to `goal`, or to the enemy core if it is null. guard: stand, but chase what comes near. */
-  order: 'march' | 'move' | 'guard' | 'hold';
+  /**
+   * march: attack-move to `goal`, or to the enemy core if it is null. guard: stand, but chase what comes near.
+   * focus: follow and attack `targetId`, and ignore everything else.
+   */
+  order: 'march' | 'move' | 'guard' | 'hold' | 'focus';
   goal: { x: number; z: number } | null;
+  /** The enemy unit or building of a 'focus' order. */
+  targetId?: number;
+  /** What it does after this order, in order. */
+  queue?: UnitOrder[];
 }
+
+export type UnitOrder = Pick<UnitState, 'order' | 'goal' | 'targetId'>;
 
 export interface BuildingState {
   id: number;
