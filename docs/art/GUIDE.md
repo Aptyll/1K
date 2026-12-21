@@ -39,12 +39,14 @@ Smooth, confident shapes with a soft sheen, large calm surfaces and a little lig
 | Shapes | Clean arcs and shells with visible gaps, symmetrical | Continuous curves, overlapping leaves, slightly uneven |
 | Stance | Upright, balanced, held up | Low, long, weight forward |
 | Main color, 60% | Pearl `#EAE7EF` | Jade `#35B07A` |
-| Second, 25% | Graphite `#23242F` | Plum wood `#4A2A3C` |
+| Second, 25% | Graphite `#23242F` | Plum wood: `#875570` where a creature's horns and legs catch light, `#4A2A3C` underneath and in scenery |
 | Accent, 10% | Orange paint `#D9601F`, mostly on buildings | Pale leaf tips `#DDEFA0` |
 | Light, 5% | Amber heart `#FFA12B`, violet working light `#8A78F0` | Blossom pink `#FF4FA8` |
 | Ground | Pale concrete, cool slate road `#4B535E` | Rock and moss, mossy road `#454F42` |
 
 For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. These rings are thin and quiet. The selection ring sits outside them, solid and brighter, with a thin dark edge on both sides so it shows on jade ground. Selection and health bars stay green for yours and red for the enemy, as strategy players expect. The controls module draws both rings. Violet against pink must never carry meaning on its own.
+
+Deep plum is almost as dark as the mossy road, so a creature's wood must be lighter on top or its legs and horns vanish in gray. Model a few long grooves on big trunks and leave small parts such as horns plain.
 
 Nature is never mostly white or cream, because the robots are. Nature never glows violet. Nobody glows cyan.
 
@@ -65,7 +67,7 @@ People click and play at once, on an ordinary laptop, with up to 300 units on sc
 
 - Units cross the screen **sideways**, seen from above. A flat shield, face or chest emblem that points forward becomes a sliver. Put the signature on the **top and flank**.
 - The top of each unit needs its own readable shape and its lightest color. All-dark legs vanish on the road.
-- A tank is about 150 pixels tall on a 1080p screen, and a runner about 75. Anything thinner than 0.08 m disappears.
+- A tank is about 125 pixels tall on a 1080p screen at the default zoom, and a runner about 62. Anything thinner than 0.1 m disappears.
 - Big, medium and small shapes at about 70 / 25 / 5. Leave at least half of each unit calm, with one focal point.
 - The road is the calmest thing on screen: low contrast, low saturation, no glow.
 
@@ -78,7 +80,7 @@ Exact values are in `src/contracts/world.ts`, which wins.
 - **Heights:** runner 1.35 m, shooter 2.1, tank 2.7, giant 5.4. Long creatures stay under 4.2 m. Buildings: 5 m tall at most, 5.5 x 4 m on the ground.
 - **Camera side of the lane:** nothing taller than 1.2 m, harvesters included, or it hides the fight.
 - **Facing:** model facing -Y in Blender, origin on the ground between the feet.
-- **Camera:** 48 degrees down, long lens, 40 m of lane across. **Light:** one sun from the camera's upper left, soft cool rim, Khronos PBR Neutral color.
+- **Camera:** 48 degrees down, long lens, 48 m of lane across by default. Players can zoom in to 24 m. **Light:** one sun from the camera's upper left, soft cool rim, Khronos PBR Neutral color.
 
 ## Who makes what
 
