@@ -12,11 +12,11 @@ Test every unit and building against one idea: robots are **assembled**, nature 
 
 | Shared world | Color |
 |---|---|
-| Road stones, joints | `#4B4A49` to `#52504E`, `#383736` |
-| Curbs, posts | `#6E6A63` and `#67635C`, `#787268` |
-| Meadow, lighter patches | `#586539`, `#606D3D` |
+| Road stones, joints | `#474C54` to `#4D525B`, `#33363C` |
+| Curbs, posts | `#7A705F` and `#726855`, `#847860` |
+| Meadow, lighter patches | `#577138`, `#627D3F` |
 | Rock | `#6E675E`, `#5C564F` |
-| Bushes | `#4D5A30`, `#586234` |
+| Bushes | `#44592F`, `#4F6534` |
 | Tree crowns, trunks | `#6B5D2C`, `#776830` and `#837337`, `#54443A` |
 | Water | `#2F6470` |
 

@@ -20,7 +20,7 @@ CONTENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/mo
 
 # The world's colours belong to "Design lighting presets". Ask there before changing them.
 ROCK, ROCK_LOW, WATER = "#6E675E", "#5C564F", "#2F6470"
-STONE, CURB = "#787268", "#67635C"
+STONE, CURB = "#847860", "#726855"
 # The sides' colours, muted by a fifth, so that the banners sit below the units and the cores.
 GRAPHITE, PEARL, ORANGE = "#23242F", "#DCD9DF", "#BB602F"
 JADE, TIP = "#47925F", "#BFCF76"
