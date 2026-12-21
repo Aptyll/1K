@@ -219,3 +219,53 @@ def bank():
         cap = smooth(.62, .72, n[:, 2]) * smooth(-1.1, -.8, p[:, 2]); g = lerp(g, lerp(col("ground"), col("ground_hi"), .35), cap[:, None]); b = np.min([l(p) for l in L], 0); w = smooth(.10, .03, b)[:, None]
         g = lerp(g, lerp(col("bark_dark"), col("bark_light"), (.12 + .58 * smooth(.05, .45, n[:, 2] - n[:, 1] * .5))[:, None]), w); return lerp(shade(g, edge, ao, .25, .35, .5), col("deep"), deep * .85)
     v, fa, c = sculpt(f, (-3.2, -6.0, -12.0), (4.0, 6.0, 1.1), .1, paint, ao=(.12, .35, .8, 1.6)); M = Mesh(); M.add(v, fa, c, "stone"); M.open = True; return M
+
+# ---------------- plants of the shared world: a few thick cushions of leaves, each with one scalloped outline ----------------
+def cushion(c, R, H, tilt=(0, 0), n=7, turn=0., cut=.30):
+    """A thick pad of leaves: domed on top, flat below, with n broad scallops round the rim that fade towards the middle."""
+    c = np.asarray(c, float); up = unit([tilt[0], tilt[1], 1.]); e = unit(np.cross([0, 1., 0], up)); g = np.cross(up, e)
+    def local(p): q = p - c; x, y, z = q @ e, q @ g, q @ up; return np.hypot(x, y) / R, np.arctan2(y, x) + turn, z / H
+    def d(p):
+        r, a, z = local(p); a = a + .30 * np.sin(2 * a + turn) + .16 * np.sin(3 * a + 2 * turn); q = .5 * n * a; lobe = np.abs(np.cos(q)) ** .6 - .62 + .75 * (1 - np.abs(np.sin(q))) ** 1.6; s = (1 + .24 * lobe * smooth(.30, 1., r)) * (1 + .10 * np.sin(a + turn))
+        z = z + .34 * r ** 2.2 + .10 * (1 - np.abs(np.cos(q)) ** .5) * smooth(.3, .9, r)
+        return smax((np.sqrt((r / s) ** 2 + z ** 2 + 1e-6) - 1) * min(R, H) * .8, (-z - cut) * H, .10 * R)
+    d.local = local; d.n = n; return d
+
+def crown(M, pads, tones, step, extra=None, budget_mat="foliage"):
+    lo = np.min([p[0] - p[1] * 1.3 for p in pads], 0); hi = np.max([p[0] + p[1] * 1.3 for p in pads], 0); D = [p[2] for p in pads]
+    def f(p):
+        d = D[0](p)
+        for q in D[1:]: d = smin(d, q(p), .03)
+        return d
+    dark, mid, light, tip = [col(t) for t in tones]
+    def paint(p, n, edge, ao):
+        A = np.array([q(p) for q in D]); w = A.argmin(0); r = np.zeros(len(p)); z = r.copy()
+        for i, q in enumerate(D): a = q.local(p); r = np.where(w == i, a[0], r); z = np.where(w == i, a[2], z)
+        lit = n[:, 2] * .85 - n[:, 0] * .18 + n[:, 1] * .22; g = lerp(dark, mid, smooth(-.25, .35, lit)[:, None]); g = lerp(g, light, smooth(.35, .75, lit)[:, None]); g = lerp(g, tip, (.75 * smooth(.72, .95, lit) * smooth(.75, .35, r))[:, None])
+        return shade(g, edge, ao, .16, .40, .50)
+    v, fa, c = sculpt(f, lo, hi, step, paint, ao=(.1, .25, .55, 1.0)); M.add(v, fa, c, budget_mat)
+
+def tree(H=5.4, seed=0, step=.055):
+    """Forked trunk under four stacked cushions that lean the way the wind blows."""
+    r = np.random.default_rng(seed); k = H / 5.4; M = Mesh(); j = lambda a: r.uniform(-a, a)
+    spec = [((-.75, .10, 3.05), 1.35, .82, (-.24, -.14), 6), ((.95, -.15, 3.35), 1.25, .78, (.30, -.16), 5), ((.05, .55, 4.05), 1.35, .85, (.0, .10), 6), ((.25, -.10, 4.75), .95, .72, (.14, -.12), 5)]
+    pads = []; tops = []
+    for (x, y, z), R, h, t, n in spec:
+        c = np.array([x + j(.15), y + j(.12), z + j(.10)]) * k; tops.append(c); pads.append((c, R * k, cushion(c, R * k, h * k, t, n, r.uniform(0, 6.28))))
+    P = lambda *q: relax(resample(np.array(q) * k, 60), 25); L = [Limb(P((.10, 0, -.2), (.16, .02, 1.0), (-.02, .02, 2.0), (.05, .1, 3.2), (.1, .1, 4.4)), np.linspace(.34, .13, 60) * k + .20 * k * np.exp(-np.linspace(0, 1, 60) * 9), dress=flute(5, .22, 5))]
+    for i in (0, 1): e = tops[i] / k; L.append(Limb(P((.02, .02, 1.75), (e[0] * .55, e[1] * .5, 2.35), (e[0], e[1], e[2])), np.linspace(.20, .10, 60) * k, dress=flute(4, .2, 4)))
+    for i in range(4): a = i * 1.57 + .5 + j(.3); L.append(Limb(P((.1, 0, .45), (.1 + .45 * math.cos(a), .45 * math.sin(a), .12), (.1 + .85 * math.cos(a), .85 * math.sin(a), -.10)), np.linspace(.20, .07, 60) * k, ref=(0, 0, 1)))
+    def f(p):
+        d = L[0](p)
+        for l in L[1:]: d = smin(d, l(p), .14 * k)
+        return d
+    def paint(p, n, edge, ao): return shade(lerp(col("trunk_dark"), col("trunk_light"), (smooth(-.5, .8, n[:, 1] * .5 - n[:, 0] * .5 + n[:, 2] * .4) * smooth(3.4 * k, 1.6 * k, p[:, 2]))[:, None]), edge, ao)
+    v, fa, c = sculpt(f, np.array([-1.5, -1.3, -.15]) * k, np.array([1.7, 1.3, 4.6]) * k, .04 * k, paint, ao=(.06, .15, .3, .6)); M.add(v, fa, c, "bark")
+    crown(M, pads, ("crown_dark", "crown_mid", "crown_light", "crown_tip"), step * k); return M
+
+def shrub(size=1., seed=0, step=.03):
+    """Two or three of the same cushions sitting on the ground."""
+    r = np.random.default_rng(seed); M = Mesh(); pads = []
+    for x, y, R, h, n in ((0, .1, 1.0, .85, 6), (.95, -.30, .62, .55, 5)):
+        c = np.array([x, y, .20 * h]) * size; pads.append((c, R * size, cushion(c, R * size, h * size, (x * .2, -.12), n, r.uniform(0, 6.28), cut=.6)))
+    crown(M, pads, ("shrub_dark", "shrub_mid", "shrub_light", "shrub_tip"), step * size); return M
