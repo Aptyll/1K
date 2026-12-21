@@ -1,4 +1,4 @@
-import type { Audio, Game, InterfaceSound, ModuleInstance, Side } from '@contracts';
+import type { Audio, ControlFeedback, Game, InterfaceSound, ModuleInstance, Side } from '@contracts';
 import { LAND, TICKS_PER_SECOND } from '@contracts';
 import { Heat, cuesFor, hear } from './battle';
 import type { Cue } from './battle';
@@ -24,6 +24,15 @@ const SPREAD = 0.045;
 /** How long the border may jump after a shield breaks. */
 const BLAST_SECONDS = 2;
 const BLIPS = 'button, [role="button"], [role="tab"], select, input[type="checkbox"], input[type="radio"]';
+
+/** A placed building already has its own sound in the battle. */
+const FEEDBACK: Record<ControlFeedback, InterfaceSound | null> = {
+  select: 'ui-select',
+  order: 'ui-order',
+  attack: 'ui-attack-order',
+  refused: 'ui-refused',
+  place: null,
+};
 
 export class AudioPlayer implements Audio {
   private readonly library = new Library();
@@ -54,6 +63,10 @@ export class AudioPlayer implements Audio {
       this.followTab();
     });
 
+    game.controls.onFeedback((feedback) => {
+      const sound = FEEDBACK[feedback];
+      if (sound) this.play(sound);
+    });
     // One place for every module's buttons, so that none of them has to ask.
     document.addEventListener('click', ({ target }) => {
       if (target instanceof Element && target.closest(BLIPS)) this.play('ui-click');
