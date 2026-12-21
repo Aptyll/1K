@@ -8,6 +8,8 @@ export const PINK: Vec3 = [0.95, 0.06, 0.4];
 export const BLUSH: Vec3 = [1.2, 0.5, 0.82];
 /** Painted, not lit: healing and birth are never confused with harm. */
 export const LIME: Vec3 = [0.72, 0.85, 0.2];
+/** Pale enough to stand out on nature's own green units. */
+export const SPRING: Vec3 = [1.25, 1.35, 0.9];
 export const SHADE: Vec3 = [0.012, 0.018, 0.012];
 
 export const TAU = Math.PI * 2;
