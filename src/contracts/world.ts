@@ -30,7 +30,7 @@ export const FIELD = {
  * The land is cut into strips across the lane. One border splits it: robots hold every strip to its
  * left, nature every strip to its right. The border always lies between two strips.
  */
-export const LAND = { strips: 14, stripWidth: 7, plotsPerStrip: 3 } as const;
+export const LAND = { strips: 14, stripWidth: 7, plotsPerStrip: 3, bridgeStrips: 2 } as const;
 
 /** Every strip has two plots beyond the lane for unit buildings, and one low plot by the camera for a harvester. */
 export const PLOT_Z = [-15.5, -9.5, 9.5] as const;
@@ -43,6 +43,8 @@ export const isHarvesterPlot = (plot: number): boolean => plot % LAND.plotsPerSt
 export const sideSign = (side: Side): -1 | 1 => (side === 'robots' ? -1 : 1);
 
 export const stripCentreX = (strip: number): number => (strip + 0.5 - LAND.strips / 2) * LAND.stripWidth;
+/** The middle strips are a bridge. They change sides like any other, but nothing can be built on them. */
+export const isBridge = (strip: number): boolean => Math.abs(strip + 0.5 - LAND.strips / 2) < LAND.bridgeStrips / 2;
 /** Centre of a plot. */
 export const plotPosition = (plot: number): { x: number; z: number } => ({
   x: stripCentreX(plotStrip(plot)),

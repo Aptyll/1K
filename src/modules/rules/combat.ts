@@ -178,7 +178,7 @@ export class Combat {
       chain.push(next);
     }
     this.emit({
-      type: 'unit-attacked', unitId: unit.id, unitType: unit.type, splash,
+      type: 'unit-attacked', unitId: unit.id, unitType: unit.type, targetId: enemy.unit.id, splash,
       fromX: unit.x, fromZ: unit.z, toX: enemy.unit.x, toZ: enemy.unit.z,
       chain: chain.slice(1).map(({ unit: { x, z } }) => ({ x, z })),
     });
@@ -204,7 +204,7 @@ export class Combat {
     const damage = stats.damage * f.power * this.state.cornered[unit.side] * stats.siege;
     f.wait = stats.cooldown;
     this.emit({
-      type: 'unit-attacked', unitId: unit.id, unitType: unit.type, splash: stats.splash ?? 0, chain: [],
+      type: 'unit-attacked', unitId: unit.id, unitType: unit.type, targetId: null, splash: stats.splash ?? 0, chain: [],
       fromX: unit.x, fromZ: unit.z, toX: solid.x, toZ: solid.z,
     });
     if (solid.building) {

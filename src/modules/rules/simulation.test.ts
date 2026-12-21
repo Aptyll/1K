@@ -42,7 +42,7 @@ test('commands that are not allowed change nothing', () => {
   const simulation = createSimulation(quiet);
   const before = JSON.stringify(simulation.state.buildings);
   const bad = [
-    build(LAND.strips * 3), build(0.5), build(2), build(21), build(-1), { ...build(0), playerId: 'nobody' }, { ...build(0), building: 'missing' },
+    build(LAND.strips * 3), build(0.5), build(2), build(18), build(24), build(-1), { ...build(0), playerId: 'nobody' }, { ...build(0), building: 'missing' },
     { type: 'order', playerId: 'a', order: 'move', x: NaN, z: 0, unitIds: [1] }, { type: 'order', playerId: 'a', order: 'hold' },
     { type: 'rally', playerId: 'a', point: null }, { type: 'upgrade', playerId: 'a', buildingId: 1 },
   ] as Command[];
@@ -56,7 +56,7 @@ test('commands that are not allowed change nothing', () => {
 
 test('an upgrade sends one more set of units', () => {
   const simulation = createSimulation(quiet);
-  run(simulation, 1, [build(18, 'runner')]);
+  run(simulation, 1, [build(15, 'runner')]);
   run(simulation, 1, [{ type: 'upgrade', playerId: 'a', buildingId: simulation.state.buildings[0]!.id }]);
   run(simulation, BEAT);
   expect(simulation.state.units).toHaveLength(TUNING.units.robots.runner.count * 2);
@@ -64,7 +64,7 @@ test('an upgrade sends one more set of units', () => {
 
 test('robot neighbours of a different kind link, and nature grows', () => {
   const simulation = createSimulation(quiet);
-  run(simulation, 1, [build(0, 'runner'), build(1), build(21, 'tank', 'b')]);
+  run(simulation, 1, [build(0, 'runner'), build(1), build(24, 'tank', 'b')]);
   const [runner, , grove] = simulation.state.buildings;
   expect(runner!.links).toHaveLength(1);
   expect(runner!.strength).toBeCloseTo(1 + TUNING.linkBonus);
@@ -77,7 +77,7 @@ test('robot neighbours of a different kind link, and nature grows', () => {
 
 test('units follow move, hold and attack orders', () => {
   const simulation = createSimulation(quiet);
-  run(simulation, 1, [build(18)]);
+  run(simulation, 1, [build(15)]);
   run(simulation, BEAT);
   const unit = simulation.state.units[0]!;
   const order = (rest: Pick<Extract<Command, { type: 'order' }>, 'order' | 'x' | 'z'>): Command =>
@@ -97,7 +97,8 @@ test('each unit loses clearly to the kind that beats it, on both sides', () => {
   for (const mine of ['robots', 'nature'] as const) {
     for (const theirs of ['robots', 'nature'] as const) {
       for (const role of UNIT_ROLES) {
-        const score = duel(mine, role, theirs, BEATEN_BY[role], 900, 1);
+        // Budgets that buy whole giants.
+        const score = (duel(mine, role, theirs, BEATEN_BY[role], 760, 1) + duel(mine, role, theirs, BEATEN_BY[role], 1140, 3)) / 2;
         expect(score, `${mine} ${role} against ${theirs} ${BEATEN_BY[role]}`).toBeLessThan(-0.1);
       }
     }

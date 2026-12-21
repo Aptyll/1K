@@ -92,16 +92,16 @@ export const TUNING = {
 
   units: {
     robots: {
-      tank: { count: 1, every: 1, hp: 234, damage: 17, cooldown: 1.05, range: 1.2, speed: 3, armor: 6, radius: 0.75, siege: 1 },
-      runner: { count: 3, every: 1, hp: 59, damage: 10, cooldown: 0.85, range: 0.9, speed: 4.6, armor: 0, radius: 0.4, siege: 1 },
-      shooter: { count: 2, every: 1, hp: 51, damage: 15, cooldown: 1.05, range: 8, speed: 3.2, armor: 0, radius: 0.5, siege: 0.6, chain: 2 },
-      giant: { count: 1, every: 2, hp: 815, damage: 166, cooldown: 1.65, range: 9, speed: 2.2, armor: 3, radius: 1.4, siege: 1.4 },
+      tank: { count: 1, every: 1, hp: 292, damage: 19, cooldown: 1.3, range: 1.2, speed: 3, armor: 6, radius: 0.75, siege: 1 },
+      runner: { count: 3, every: 1, hp: 49, damage: 11, cooldown: 0.8, range: 0.9, speed: 4.6, armor: 0, radius: 0.4, siege: 1 },
+      shooter: { count: 2, every: 1, hp: 65, damage: 13, cooldown: 1.1, range: 8, speed: 3.2, armor: 0, radius: 0.5, siege: 0.6, chain: 2 },
+      giant: { count: 1, every: 2, hp: 754, damage: 280, cooldown: 1.8, range: 9, speed: 2.2, armor: 3, radius: 1.4, siege: 1.4 },
     },
     nature: {
-      tank: { count: 1, every: 1, hp: 343, damage: 15, cooldown: 0.95, range: 1.2, speed: 3, armor: 5, radius: 0.75, siege: 1, regen: 25 },
-      runner: { count: 5, every: 1, hp: 43, damage: 8, cooldown: 0.9, range: 0.9, speed: 4.8, armor: 0, radius: 0.35, siege: 1 },
-      shooter: { count: 2, every: 1, hp: 58, damage: 16, cooldown: 1.9, range: 8, speed: 3.2, armor: 0, radius: 0.5, siege: 0.6, splash: 1.7 },
-      giant: { count: 1, every: 2, hp: 1200, damage: 156, cooldown: 1.25, range: 1.8, speed: 2.6, armor: 3, radius: 1.4, siege: 1.4 },
+      tank: { count: 1, every: 1, hp: 324, damage: 17, cooldown: 1.05, range: 1.2, speed: 3, armor: 5, radius: 0.75, siege: 1, regen: 25 },
+      runner: { count: 5, every: 1, hp: 39, damage: 8, cooldown: 0.95, range: 0.9, speed: 4.8, armor: 0, radius: 0.35, siege: 1 },
+      shooter: { count: 2, every: 1, hp: 48, damage: 16, cooldown: 1.8, range: 8, speed: 3.2, armor: 0, radius: 0.5, siege: 0.6, splash: 1.7 },
+      giant: { count: 1, every: 2, hp: 942, damage: 191, cooldown: 0.8, range: 1.8, speed: 2.6, armor: 3, radius: 1.4, siege: 1.4 },
     },
   } as Record<Side, Record<UnitRole, UnitStats>>,
 

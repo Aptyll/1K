@@ -3,6 +3,16 @@ import { createGallery } from './gallery';
 import { createLocalSession } from './local-channel';
 import { MatchRunner } from './match-runner';
 import { collectServices, loadModules, loadVisuals } from './registry';
+import { createStats } from './stats';
+
+/**
+ * Address options, for looking at the game and testing it:
+ *
+ *   ?seed=<n>         play the same match again
+ *   ?demo=<seconds>   two bots play, starting this far into the match
+ *   ?stats=1          show the frame rate and loading time
+ *   ?view=gallery     see gallery.ts
+ */
 
 async function start(): Promise<void> {
   const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -14,19 +24,26 @@ async function start(): Promise<void> {
   const services = collectServices(modules.values());
   const renderer = await services.renderer(canvas);
   const lighting = services.lighting();
-  await renderer.load([...visuals.values()]);
+  const all = [...visuals.values()];
 
   if (query.get('view') === 'gallery') {
+    await renderer.load(all);
     const drawGallery = createGallery(visuals, renderer, lighting, query);
     runEveryFrame((time) => drawGallery(time));
     return;
   }
 
+  // Placeholders made of parts need no download, so they are ready at once.
+  await renderer.load(all.filter((visual) => visual.early || 'parts' in visual));
+  void renderer.load(all.filter((visual) => !visual.early && 'model' in visual));
+
   const camera = services.camera(canvas);
   const layers = new Map<string, HTMLElement>();
   const instances: ModuleInstance[] = [];
   const newMatch = (session: MatchSession) => new MatchRunner(session, services.simulation);
-  let match = newMatch(createLocalSession(Number(query.get('seed') ?? Date.now() % 1_000_000)));
+  const demoSeconds = Number(query.get('demo'));
+  let match = newMatch(createLocalSession(Number(query.get('seed') ?? Date.now() % 1_000_000), demoSeconds > 0));
+  match.skip(demoSeconds);
 
   const game: Game = {
     scene: renderer.scene,
@@ -60,11 +77,14 @@ async function start(): Promise<void> {
     if (instance) instances.push(instance);
   }
 
+  const updateStats = query.get('stats') ? createStats(game.overlay('stats')) : undefined;
   runEveryFrame((time, dt) => {
+    const workStarted = performance.now();
     const { units, events } = match.advance(dt);
     const frame = { time, dt, match: match.simulation.state, units, events };
     for (const instance of instances) instance.frame?.(frame);
     renderer.render(camera.update(dt), lighting.update(time));
+    updateStats?.(dt, performance.now() - workStarted, units.length);
   });
 }
 

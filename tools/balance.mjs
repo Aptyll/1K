@@ -71,7 +71,7 @@ if (!isMainThread) {
     console.log(`${a} (row) v ${b}`.padEnd(24) + UNIT_ROLES.map((role) => role.padStart(9)).join(''));
     for (const mine of UNIT_ROLES) {
       const cells = UNIT_ROLES.map((theirs) => {
-        const sum = [900, 1300].reduce((total, gold) => total + duel(a, mine, b, theirs, gold, 1) + duel(a, mine, b, theirs, gold, 3), 0);
+        const sum = [760, 1140].reduce((total, gold) => total + duel(a, mine, b, theirs, gold, 1) + duel(a, mine, b, theirs, gold, 3), 0);
         return String(Math.round(sum * 25)).padStart(9);
       });
       console.log(mine.padEnd(24) + cells.join(''));

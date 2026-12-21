@@ -14,8 +14,7 @@ We are a team making one game, not a pile of tickets.
 - **Check your work in the running game**, next to everyone else's, not only on its own.
 - **Say clearly when something is done**, what is still missing, and who needs to act next, if anyone.
 
-The leads: art is "Direct art into one shared scene", design is "Lead game design and balance", and
-tech is "Set up modular 1K game repo". Noah is the game director.
+Noah is the game director. [AGENTS.md](AGENTS.md) says who leads what, and what "done" means.
 
 ## The rules
 
@@ -126,8 +125,30 @@ The exact values are in [`src/contracts/world.ts`](src/contracts/world.ts).
 - **Textures:** square powers of two, 1024 for a unit and at most 2048, packed inside the `.glb`.
 - **Clips:** `idle`, `move`, `attack`, `death`, `spawn`. Looping clips start and end on the same pose.
 
-**The renderer does not show textures, skeletons or clips yet.** It draws each material's base colour and
-emission in the rest pose. Export them anyway, because the rendering module will pick them up.
+**The renderer does not show skeletons or clips yet.** It draws models in the rest pose. Export them anyway,
+because the rendering module will pick them up. Textures and materials work, and
+[`src/modules/rendering/README.md`](src/modules/rendering/README.md) lists what a material can use.
+
+## Speed budgets
+
+People should be able to click and play at once, on an ordinary laptop.
+
+| What | Budget | Checked |
+| --- | --- | --- |
+| Code, compressed | 0.4 MB | automatically |
+| First load: code, page images and fonts, and early models | 5 MB | automatically |
+| Whole game | 60 MB | automatically |
+| Click to playable, on a 20 Mbit/s connection | 3 seconds | by hand, `?stats=1` |
+| Frame rate at 1080p with 300 units, on integrated graphics | 60 a second | by hand, `?stats=1` |
+| Script time per frame, of which rules at most 2 ms per tick | 6 ms | by hand, `?stats=1` |
+| Memory for the whole tab | 500 MB | by hand, browser task manager |
+
+These are targets that we chose, not measurements. 5 MB takes 2 seconds at 20 Mbit/s, which leaves 1 second
+to start. No cloud session has a graphics card, so frame rate needs a real computer.
+
+**Load late by default.** A model downloads while people play, and shows as a plain stand-in until it arrives.
+Add `early: true` to a visual only if it is on screen in the first seconds: the ground, the bases and
+the first units. A unit's `.glb` should be well under 1 MB, and a building's under 2 MB.
 
 ## Large files
 
@@ -143,7 +164,9 @@ The repository is public. Never commit a key, a password or private information.
 
     npm run dev
     npm run screenshot -- screenshots/scout.png "view=gallery&only=robot-scout"
-    npm run screenshot -- screenshots/match.png "seed=5" 20
+    npm run screenshot -- screenshots/battle.png "seed=5&demo=60&stats=1"
 
-The last number is how many seconds to wait. The screenshot tool works in cloud sessions with no graphics
-card, and fails if the page logs an error. Gallery options: `only`, `heading` (degrees), `distance` (metres).
+`demo=60` shows two bots, one minute into a match. Every pull request gets that picture automatically, with
+its size and speed, in the summary of its "preview" check. 
+A number after the options is how many seconds to wait. The screenshot tool works in cloud sessions with no
+graphics card, and fails if the page logs an error. Without `seed`, the game opens in the lobby. Gallery options: `only`, `heading` (degrees), `distance` (metres).

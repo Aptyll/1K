@@ -127,7 +127,10 @@ export type MatchEvent =
   | { type: 'beat' }
   | { type: 'unit-spawned'; unit: Readonly<UnitState>; buildingId: number }
   | {
-      type: 'unit-attacked'; unitId: number; unitType: string; fromX: number; fromZ: number; toX: number; toZ: number;
+      type: 'unit-attacked'; unitId: number; unitType: string;
+      /** null for a building or a core. */
+      targetId: number | null;
+      fromX: number; fromZ: number; toX: number; toZ: number;
       /** Further enemies an arcing shot jumped to, in order. */
       chain: { x: number; z: number }[];
       /** Radius of the burst, 0 for a single target. */

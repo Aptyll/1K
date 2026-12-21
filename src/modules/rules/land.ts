@@ -1,4 +1,4 @@
-import { LAND, PLOT_COUNT, isHarvesterPlot, plotStrip } from '@contracts';
+import { LAND, PLOT_COUNT, isBridge, isHarvesterPlot, plotStrip } from '@contracts';
 import type { BuildingState, MatchState, PlayerState, PlotPreview, Role, Side } from '@contracts';
 import { TUNING } from './tuning';
 
@@ -42,6 +42,7 @@ export function previewPlot(state: MatchState, player: PlayerState, role: Role, 
   const { side } = player;
   let problem: string | null = null;
   if (!Number.isInteger(plot) || plot < 0 || plot >= PLOT_COUNT) problem = 'Not a plot';
+  else if (isBridge(plotStrip(plot))) problem = 'Nothing can be built on the bridge';
   else if (isHarvesterPlot(plot) !== (role === 'harvester')) problem = isHarvesterPlot(plot) ? 'Harvesters only' : 'Unit buildings only';
   else if (stripOwner(state, plotStrip(plot)) !== side) problem = 'Not your land';
   else if (state.buildings.some((b) => b.plot === plot)) problem = 'Plot is taken';

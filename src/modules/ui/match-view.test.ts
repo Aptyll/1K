@@ -1,0 +1,59 @@
+import type { BaseState, MatchState } from '@contracts';
+import { describe, expect, it } from 'vitest';
+import { MatchView, formatTime } from './match-view';
+
+const setup = {
+  seed: 1,
+  players: [
+    { id: 'a', name: 'Ann', side: 'robots', control: 'human' },
+    { id: 'b', name: 'Ben', side: 'robots', control: 'bot' },
+    { id: 'c', name: 'Cy', side: 'nature', control: 'bot' },
+  ],
+} as const;
+
+const base = (): BaseState => ({ hp: 10, maxHp: 10, shields: 3, safeUntilTick: 0 });
+
+const createMatch = (): MatchState => ({
+  tick: 0,
+  winner: null,
+  beat: { everyTicks: 240, nextTick: 240 },
+  endsAtTick: 14400,
+  land: { border: 7, capture: 0 },
+  cornered: { robots: 1, nature: 1 },
+  bases: { robots: base(), nature: base() },
+  players: setup.players.map(({ id, side }) => ({ id, side, gold: 100, income: 39, surrendered: false })),
+  units: [],
+  buildings: [],
+});
+
+describe('MatchView', () => {
+  it('reads the border, the push on the next strip and the next wave', () => {
+    const match = createMatch();
+    Object.assign(match, { tick: 60, land: { border: 8, capture: -0.5 } });
+    const view = new MatchView({ setup, localPlayerId: 'a' }).read(match, []);
+    expect(view.frontX).toBe(7);
+    expect(view.pushX).toBe(3.5);
+    expect(view.wave).toBeCloseTo(0.25);
+    expect(view.income).toBe(39);
+  });
+
+  it('lists teammates, but not opponents or the local player', () => {
+    const view = new MatchView({ setup, localPlayerId: 'a' }).read(createMatch(), []);
+    expect(view.teammates).toEqual([{ id: 'b', name: 'Ben', gold: 100 }]);
+    expect(view.sides.robots.names).toEqual(['Ann', 'Ben']);
+  });
+
+  it('warns for a few seconds after a hit on the local core only', () => {
+    const view = new MatchView({ setup, localPlayerId: 'a' });
+    const match = createMatch();
+    expect(view.read(match, [{ type: 'base-hit', side: 'nature', damage: 1 }]).coreUnderAttack).toBe(false);
+    expect(view.read(match, [{ type: 'base-hit', side: 'robots', damage: 1 }]).coreUnderAttack).toBe(true);
+    match.tick = 200;
+    expect(view.read(match, []).coreUnderAttack).toBe(false);
+  });
+});
+
+it('formats time', () => {
+  expect(formatTime(522)).toBe('8:42');
+  expect(formatTime(5)).toBe('0:05');
+});
