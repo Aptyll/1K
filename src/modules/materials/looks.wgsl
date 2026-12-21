@@ -34,12 +34,14 @@ fn darkFrame(p: MaterialPoint) -> Look {
   return look;
 }
 
+// Darker and browner than the heart, so the one bright orange on a robot is its light.
 fn copperTrim(p: MaterialPoint) -> Look {
   var look = plain(p);
+  look.albedo = p.baseColor * vec3f(0.62, 0.68, 0.78);
   look.metallic = 0.5;
   look.shade = vec3f(0.95, 0.55, 0.70);
   look.roughness = 0.26;
-  look.mirrorTint = vec3f(1.7);
+  look.mirrorTint = vec3f(1.05, 1.10, 1.20);
   look.rim = 0.7;
   return look;
 }
