@@ -1,5 +1,6 @@
-import { FIELD, plotPosition, sideSign } from '@contracts';
+import { FIELD, buildingPose, sideSign } from '@contracts';
 import type { GameModule, Side, Vec3 } from '@contracts';
+import { FallingBuildings } from './falling';
 import { shieldGlow } from './shield-glow';
 import { ShieldTracker } from './shields';
 import { SUN_HEIGHT, sunPose } from './sun';
@@ -11,12 +12,6 @@ const CORES = {
 } as const satisfies Record<Side, unknown>;
 const SIDES = ['robots', 'nature'] as const;
 const corePosition = (side: Side): Vec3 => [sideSign(side) * FIELD.baseX, 0, 0];
-
-/** Buildings open towards the lane and the camera, turned a little towards the enemy. */
-const buildingHeading = (side: Side): number => -sideSign(side) * 0.35;
-
-/** Kept small enough that a full base never hides the row behind it, or outshines the units. */
-const BUILDING_SCALE = { 1: 0.78, 2: 0.86, 3: 0.94 } as const;
 
 /** Slow pulse while a core cannot be hurt. */
 const safeTint = (time: number): Vec3 => {
@@ -30,9 +25,11 @@ export default {
   id: 'bases',
   start({ scene }) {
     scene.addStatic(SIDES.map((side) => ({ visual: CORES[side].base, position: corePosition(side), heading: CORES[side].heading })));
+    const falling = new FallingBuildings();
     const trackers = { robots: new ShieldTracker(), nature: new ShieldTracker() };
     return {
-      frame({ match, time }) {
+      matchStarted: () => falling.clear(),
+      frame({ match, time, events }) {
         for (const side of SIDES) {
           const { shield, heading } = CORES[side];
           const { shields, safeUntilTick } = match.bases[side];
@@ -46,12 +43,9 @@ export default {
         const [x, , z] = corePosition('robots');
         scene.draw({ visual: 'robot-sun', position: [x, SUN_HEIGHT, z], ...sunPose(time) });
 
-        for (const { type, side, plot, level, shielded } of match.buildings) {
-          const { x, z } = plotPosition(plot);
-          scene.draw({
-            visual: type, position: [x, 0, z], heading: buildingHeading(side), scale: BUILDING_SCALE[level],
-            ...(shielded && { tint: shieldGlow(side, time, plot) }),
-          });
+        for (const building of [...match.buildings, ...falling.update(events, match.buildings, time)]) {
+          const { type, side, plot, shielded } = building;
+          scene.draw({ visual: type, ...buildingPose(building), ...(shielded && { tint: shieldGlow(side, time, plot) }) });
         }
       },
     };

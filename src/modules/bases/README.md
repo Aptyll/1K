@@ -46,7 +46,9 @@ light are painted into the vertex colours until the renderer adds them.
 | `nature-giant-grove` | A den shaped like the giant: a maned arch and two planted paws |
 | `nature-harvester` | Three cups of nectar in a low bed of leaves |
 
-They open towards the lane and the camera, turned 0.35 radians towards the enemy. For now a higher level is only a larger building, and nature's growth does not show.
+`buildingPose()` in the contracts says where one stands, how it turns and how large it is. For now a higher level is only a larger building, and nature's growth does not show.
 
 A building that its core's shield protects (`shielded`) takes on its heart's light every 3.5 seconds (`shield-glow.ts`), so that
 players see why units pass it by. Neighbours take turns.
+
+When a core's blast destroys a building, it stands until the wave reaches it (`falling.ts`).

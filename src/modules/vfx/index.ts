@@ -1,6 +1,6 @@
 import { FIELD, blastDelay, plotPosition, sideSign } from '@contracts';
-import type { BuildingState, DrawItem, GameModule, MatchEvent, Side, UnitState, Vec3 } from '@contracts';
-import { BODY, BUILDING, buildingHeading, CORE_WEAPON, TOWER_WEAPON, WALL, WEAPON } from './heights';
+import type { GameModule, MatchEvent, Side, UnitState, Vec3 } from '@contracts';
+import { BODY, BUILDING, CORE_WEAPON, TOWER_WEAPON, WALL, WEAPON } from './heights';
 import nature from './nature';
 import { add, distance, towards } from './motion';
 import { createPlayer } from './player';
@@ -53,13 +53,6 @@ export function showEvent(player: EffectPlayer, event: MatchEvent, unitOf: (id: 
   }
 }
 
-/** Keeps a building standing until the wave reaches it, the way the bases module draws it. Units are kept by the animation module. */
-function holdBuilding(player: EffectPlayer, { side, plot, type, level }: Readonly<BuildingState>, seconds: number): void {
-  const { x, z } = plotPosition(plot);
-  const item: DrawItem = { visual: type, position: [x, 0, z], heading: buildingHeading(side), scale: 0.8 + level * 0.1 };
-  player.play({ life: seconds, draw: (_, { solid }) => solid(item) }, { priority: 'event' });
-}
-
 /** Shows what happens in a match as short effects. */
 export default {
   id: 'vfx',
@@ -90,7 +83,6 @@ export default {
           if (event.type === 'building-destroyed') {
             const { x, z } = plotPosition(event.building.plot);
             delay = blastDelay(events, event.building.side, x, z);
-            if (delay > 0) holdBuilding(player, event.building, delay);
           }
           if (delay > 0) player.after(delay, show);
           else show();
