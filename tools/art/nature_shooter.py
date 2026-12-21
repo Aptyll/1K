@@ -73,7 +73,7 @@ def build():
     slinger.bone = "spine"
     for s in (-1, 1):
         slinger.leaf([(0.80, 0.20 * s, 1.20), (0.40, 0.44 * s, 1.42), (-0.30, 0.62 * s, 1.40), (-0.96, 0.66 * s, 1.16), (-1.42, 0.52 * s, 0.96)],
-                     0.50, (0.05, 0.75 * s, 1), thickness=0.07, cup=-0.42, rings=11, green=(-0.2, 0.3), tip=0.6)
+                     0.50, (0.05, 0.75 * s, 1), thickness=0.07, cup=-0.42, rings=11, green=(-0.2, 0.3), tip=0.85)
 
     # One leaf on the outside of the arch, which is the side the camera sees.
     path = curve(TAIL, 101)
@@ -84,7 +84,7 @@ def build():
         points.append(path[k] + away * lift)
     middle = path[60] - centre
     slinger.bone = "tail_2"
-    slinger.leaf(points, 0.40, middle / np.linalg.norm(middle), thickness=0.06, cup=-0.5, rings=9)
+    slinger.leaf(points, 0.40, middle / np.linalg.norm(middle), thickness=0.06, cup=-0.5, rings=9, tip=0.88)
 
     # The hand: two leaves that hold the burr from below and behind. The burr stays the biggest
     # and brightest shape, or the tail looks like a second head.
@@ -96,7 +96,7 @@ def build():
     for angle in (1.75, -1.75):
         d = lift * math.cos(angle) + np.array([0, 1, 0]) * math.sin(angle)
         slinger.leaf([grip + d * 0.14, grip + throw * 0.17 + d * 0.48, grip + throw * 0.48 + d * 0.70, grip + throw * 0.82 + d * 0.88],
-                     0.42, d, thickness=0.05, cup=-0.45, rings=8, tip=0.85)
+                     0.42, d, thickness=0.05, cup=-0.45, rings=8, tip=0.95)
     slinger.bone = "burr"
     for d in ((-0.15, 0, 1), (0.85, 0, 0.35), (0.1, 0.95, 0.3), (0.1, -0.95, 0.3)):
         d = np.array(d, float) / np.linalg.norm(d)
