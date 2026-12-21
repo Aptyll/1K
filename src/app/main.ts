@@ -70,8 +70,8 @@ async function start(): Promise<void> {
       const handled = instances.some((instance) => instance.matchLeft?.());
       if (!handled) game.startMatch(createLocalSession(Date.now() % 1_000_000));
     },
-    playAgain() {
-      const rematch = createRematch(instances, match.session, Date.now() % 1_000_000);
+    playAgain(difficulty) {
+      const rematch = createRematch(instances, match.session, Date.now() % 1_000_000, difficulty);
       if (rematch) game.startMatch(rematch);
     },
     overlay(moduleId) {
