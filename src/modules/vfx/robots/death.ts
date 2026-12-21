@@ -1,4 +1,5 @@
-import type { UnitState, Vec3 } from '@contracts';
+import { plotPosition, sideSign } from '@contracts';
+import type { BuildingState, UnitState, Vec3 } from '@contracts';
 import { clamp01, easeOut, mix, span, tossed } from '../motion';
 import type { EffectPlayer } from '../player';
 import { AMBER, AMBER_HOT, sizeOf } from './palette';
@@ -7,7 +8,16 @@ const LIFE = 0.95;
 
 /** The heart flares and goes out, and the shells it held together drop, slide and vanish. */
 export function robotDeath(player: EffectPlayer, unit: Readonly<UnitState>): void {
-  const size = sizeOf(unit);
+  fallApart(player, unit, sizeOf(unit));
+}
+
+/** A building goes the same way, only bigger. */
+export function robotBuildingLost(player: EffectPlayer, { side, plot }: Readonly<BuildingState>): void {
+  fallApart(player, { ...plotPosition(plot), dirX: -sideSign(side), dirZ: 0 }, 2.8, 1.6);
+}
+
+/** `width` is how far from the middle the pieces start, for something wider than a unit. */
+function fallApart(player: EffectPlayer, unit: Pick<UnitState, 'x' | 'z' | 'dirX' | 'dirZ'>, size: number, width = 0.25): void {
   const count = Math.max(3, Math.round(6 * player.detail() * Math.sqrt(size)));
   const turn = player.random(0, Math.PI * 2);
   const pieces = Array.from({ length: count }, (_, i) => {
@@ -15,7 +25,7 @@ export function robotDeath(player: EffectPlayer, unit: Readonly<UnitState>): voi
     const speed = player.random(0.7, 2) * Math.sqrt(size);
     return {
       visual: i % 3 === 2 ? 'fx-robot-strut' : 'fx-robot-panel',
-      from: [unit.x + Math.cos(angle) * 0.25, player.random(0.6, 1.6) * size, unit.z + Math.sin(angle) * 0.25] as Vec3,
+      from: [unit.x + Math.cos(angle) * width, player.random(0.6, 1.6) * size, unit.z + Math.sin(angle) * width] as Vec3,
       // Thrown back the way it came, so the front of the fight stays clear.
       velocity: [Math.cos(angle) * speed - unit.dirX * 0.8, player.random(2, 5.5), Math.sin(angle) * speed - unit.dirZ * 0.8] as Vec3,
       heading: player.random(0, Math.PI * 2),
