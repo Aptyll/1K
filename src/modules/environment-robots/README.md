@@ -1,12 +1,17 @@
-# Robot environment
+# Stone road and bridge
 
 Owner: thread "Build robot-side environment art"
 
-The lane, curbs and yards on every strip that robots hold, out to |z| = `FIELD.halfWidth`. `land.ts` places them and
-rebuilds them when the border moves.
+The road, its curbs and posts, and the bridge, for everything inside |z| = 7. They belong to neither side, so they are placed
+once and stay the same all match. The folder keeps its old name until the meadow and the gorge are in too.
 
-- One model per strip, 7 m long. Strips repeat without a seam, and the road ends square at the border.
-- Plots are left clear for buildings. The two bridge strips have no yard, and the land beside them ends in a retaining wall.
-- Nothing here glows, and nothing is lighter than the curbs. Pearl is for units.
-- `tools/art/robot_ground.py` builds every `.glb`. The colours are at the top of that file.
-- Everything sits 7 cm up until the battlefield's placeholder ground is gone (`LIFT` in `land.ts`).
+- `field-road` is 42 m long and repeats without a seam. Its slabs are large and close in tone, because the road is the
+  calmest thing on screen: units are judged against it.
+- `field-bridge` is the arch, down to y = -8.5, and the parapets on it. Its ends run into the banks, out to |x| = 9.
+- `field-post` is the halfstone, a boundary stone split in two: one half cut square, the other round. It is the one shape to
+  remember from this world. Posts stand in the middle of strips and stay under 1.2 m, so they never hide a unit.
+- `tools/art/stone_road.py` builds all three. The colours are at the top of that file and come from `docs/art/GUIDE.md`.
+
+There are no marks for building plots, because those show only while a player is placing something.
+
+Next: merge together with the gorge (`battlefield`) and the meadow (`environment-nature`).
