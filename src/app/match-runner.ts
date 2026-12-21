@@ -17,6 +17,11 @@ export class MatchRunner {
     this.simulation = createSimulation(session.setup);
   }
 
+  /** Plays ahead without showing it. */
+  skip(seconds: number): void {
+    for (let i = 0; i < seconds * TICKS_PER_SECOND; i++) this.advance(TICK);
+  }
+
   advance(dt: number): { units: UnitView[]; events: MatchEvent[] } {
     const { state } = this.simulation;
     const events: MatchEvent[] = [];
