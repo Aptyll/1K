@@ -6,7 +6,7 @@ export const SECTION_LENGTH = 6 * LAND.stripWidth;
 /** The camera sees past the end of the field, so the road runs on. */
 const REACH = FIELD.halfLength + 20;
 
-const POST_Z = FIELD.laneHalfWidth + 0.7;
+const POST_Z = FIELD.laneHalfWidth + 0.95;
 
 /** The whole road, from past one base to past the other, with the bridge in the middle. */
 export function sharedRoad(): DrawItem[] {

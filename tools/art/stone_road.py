@@ -180,7 +180,7 @@ def bridge(p):
             p.prism(points + outer, y0, y1, POST if i == stones // 2 else CURBS[i % 2], .07, upright=True)
         p.prism(rect(-end, end, side * 7 - .25, side * 7 + .25), -.75, -.3, BRIDGE_DARK, .08)
         for x0, x1 in ((-10.5, -5.3), (-5.3, 0), (0, 5.3), (5.3, 10.5)):  # parapets: a few heavy blocks over the curb
-            p.prism(rect(x0 + .04, x1 - .04, side * CURB - .58, side * CURB + .62), -.5, .8, CURBS[x0 in (-5.3, 5.3)], .14)
+            p.prism(rect(x0 + .04, x1 - .04, *sorted((side * 6.02, side * 7.12))), -.5, .75, CURBS[x0 in (-5.3, 5.3)], .14)
 
 
 PIECES = {"field-road": road, "field-bridge": bridge, "field-post": halfstone}
@@ -200,7 +200,7 @@ def main():
         export(os.path.join(OUT, name, name + ".glb"), kind="prop")
     if len(sys.argv) > 1:
         slot = bpy.data.collections.new("road")
-        posts = [("field-post", side * x, y) for x in (10.5, 24.5) for side in (-1, 1) for y in (-6.7, 6.7)]  # as in road.ts
+        posts = [("field-post", side * x, y) for x in (10.5, 24.5) for side in (-1, 1) for y in (-6.95, 6.95)]  # as in road.ts
         for name, x, y in (("field-road", -SECTION, 0), ("field-road", 0, 0), ("field-bridge", 0, 0), *posts):
             copy = objects[name].copy()
             copy.hide_render = False
