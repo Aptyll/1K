@@ -1,38 +1,53 @@
-import type { GameModule } from '@contracts';
+import type { GameModule, MatchSession } from '@contracts';
 import { DemoPlatform } from './demo-platform';
 import { createScreen } from './screen';
-import { createBackdropSession } from './session';
+import { firstVisit } from './profile';
+import { createBackdropSession, createFirstSession } from './session';
 
-/** Opens the lobby over a match the computer plays against itself, until the player starts one. */
+/**
+ * Drops a newcomer straight into a match, with the lobby one click away. Everyone
+ * else gets the lobby, over a match the computer plays against itself.
+ */
 export default {
   id: 'lobby',
   start(game) {
-    // A seed in the address asks for one particular match, for tests and screenshots.
-    if (new URLSearchParams(location.search).has('seed')) return;
+    // These ask for one particular match, for tests and screenshots.
+    const query = new URLSearchParams(location.search);
+    if (query.has('seed') || query.has('demo')) return;
 
+    // Somebody who followed an invite came to join a friend, so they get the lobby.
+    const newcomer = firstVisit() && !query.has('room');
     let playing = false;
     let resultShown = false;
     let backdropPending = true;
-    const screen = createScreen(game.overlay('lobby'), new DemoPlatform(), {
-      matchStarting(session) {
-        playing = true;
-        resultShown = false;
-        backdropPending = false;
-        screen.showResult(null);
-        screen.setOpen(false);
-        game.startMatch(session);
-      },
+    const platform = new DemoPlatform();
+    const screen = createScreen(game.overlay('lobby'), platform, {
+      matchStarting: play,
       back() {
         playing = false;
         backdropPending = true;
         screen.setOpen(true);
       },
     });
-    screen.setOpen(true);
+    screen.setOpen(!newcomer);
+    let firstMatch = newcomer ? createFirstSession(platform.me) : null;
+
+    function play(session: MatchSession): void {
+      playing = true;
+      resultShown = false;
+      backdropPending = false;
+      screen.showResult(null);
+      screen.setOpen(false);
+      game.startMatch(session);
+    }
 
     return {
       frame({ match }) {
-        if (backdropPending || (!playing && match.winner)) {
+        if (firstMatch) {
+          // Waits for the first frame, when every module is ready for a new match.
+          play(firstMatch);
+          firstMatch = null;
+        } else if (backdropPending || (!playing && match.winner)) {
           backdropPending = false;
           game.startMatch(createBackdropSession());
         } else if (playing && match.winner && !resultShown) {

@@ -210,7 +210,7 @@ export function createScreen(
   const resetQuit = () => {
     window.clearTimeout(quitTimer);
     quitTimer = 0;
-    $('quit').textContent = 'Leave match';
+    $('quit').textContent = 'Lobby';
   };
 
   const actions: Record<string, (value: string) => void> = {
@@ -247,7 +247,7 @@ export function createScreen(
     // Asks once more, because leaving ends the match.
     quit: () => {
       if (quitTimer) return on.back();
-      $('quit').textContent = 'Leave for good?';
+      $('quit').textContent = 'Leave this match?';
       quitTimer = window.setTimeout(resetQuit, 3000);
     },
   };
