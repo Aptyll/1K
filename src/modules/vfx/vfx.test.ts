@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import type { DrawItem, Scene, Sprite, UnitState } from '@contracts';
-import { dieInWave, showEvent } from './index';
+import type { BuildingState, DrawItem, Scene, Sprite, UnitState } from '@contracts';
+import { fallInWave, showEvent } from './index';
 import { tossed } from './motion';
 import { createPlayer } from './player';
 import { waveArrives, waveReach } from './side';
@@ -48,6 +48,7 @@ test.each(['robots', 'nature'] as const)('every %s effect draws only real number
   for (const shieldsLeft of [2, 1, 0]) showEvent(player, { type: 'shield-broken', side, shieldsLeft, blastRadius: 35 }, () => actor, () => 2);
   showEvent(player, { type: 'unit-spawned', unit: actor, buildingId: 1 }, () => actor, () => 2);
   showEvent(player, { type: 'unit-died', unit: actor }, () => actor, () => 2);
+  showEvent(player, { type: 'building-destroyed', building: { type: 'b', side, plot: 3, level: 1 } as BuildingState }, () => actor, () => 2);
   showEvent(player, { type: 'base-hit', side, damage: 5 }, () => actor, () => 2);
   for (let i = 0; i < 180; i++) player.frame(1 / 60, []);
   expect(sprites.length + solids.length).toBeGreaterThan(0);
@@ -70,15 +71,19 @@ test('the blast wave passes a place exactly when it says it will', () => {
 test('attackers stand until the wave reaches them, and the nearest fall first', () => {
   const { scene, solids } = createFakeScene();
   const player = createPlayer(scene);
+  const blasts = new Map([['robots', 35]] as const);
   const standing = () => {
     solids.length = 0;
     player.frame(0.05, []);
-    return ['near', 'far'].filter((type) => solids.some(({ visual }) => visual === type));
+    return ['near', 'far', 'safe', 'grove'].filter((type) => solids.some(({ visual }) => visual === type));
   };
-  dieInWave(player, { ...unit, type: 'near', side: 'nature', x: -48 }, 'robots', 35);
-  dieInWave(player, { ...unit, type: 'far', side: 'nature', x: -20 }, 'robots', 35);
+  const grove = { type: 'grove', side: 'nature', plot: 3, level: 1 } as BuildingState;
+  expect(fallInWave(player, { type: 'unit-died', unit: { ...unit, type: 'near', side: 'nature', x: -48 } }, blasts)).toBe(true);
+  expect(fallInWave(player, { type: 'unit-died', unit: { ...unit, type: 'far', side: 'nature', x: -20 } }, blasts)).toBe(true);
+  expect(fallInWave(player, { type: 'unit-died', unit: { ...unit, type: 'safe', side: 'nature', x: 10 } }, blasts)).toBe(false);
+  expect(fallInWave(player, { type: 'building-destroyed', building: grove }, blasts)).toBe(true);
   const seen = Array.from({ length: 24 }, standing);
-  expect(seen[0]).toEqual(['near', 'far']);
+  expect(seen[0]).toEqual(['near', 'far', 'grove']);
   expect(seen).toContainEqual(['far']);
   expect(seen[23]).toEqual([]);
 });

@@ -1,4 +1,4 @@
-import type { UnitState, Vec3 } from '@contracts';
+import type { BuildingState, UnitState, Vec3 } from '@contracts';
 import { clamp01, easeOut, mix } from './motion';
 import type { EffectPlayer } from './player';
 
@@ -59,12 +59,14 @@ export interface SideEffects {
   /** One of this side's buildings, or its core, shot at an attacker. */
   defended?(player: EffectPlayer, shot: TowerShot): void;
   died(player: EffectPlayer, unit: Readonly<UnitState>): void;
+  /** One of this side's buildings was destroyed, by units or by a core's blast. */
+  buildingLost?(player: EffectPlayer, building: Readonly<BuildingState>): void;
   spawned(player: EffectPlayer, unit: Readonly<UnitState>): void;
   /** A living unit gained `amount` health. Called at most once a second for each unit, with everything since the last call. */
   healed?(player: EffectPlayer, unit: Readonly<UnitState>, amount: number): void;
   /** This side's core lost health while `shields` of its three were up. Called at most four times a second. */
   coreHit?(player: EffectPlayer, core: Core, shields: number): void;
-  /** One of this side's three shields broke, and destroyed every attacker near the core. Those die as the wave reaches them, see `waveArrives`. */
+  /** One of this side's three shields broke, and destroyed every attacker near the core. Those die, and buildings fall, as the wave reaches them, see `waveArrives`. */
   coreBlast?(player: EffectPlayer, core: Core, blast: Blast): void;
   /** Extra effects to look at on the preview stage, by name. See stage.ts. */
   previews?: Record<string, (player: EffectPlayer, at: PreviewSpot) => void>;
