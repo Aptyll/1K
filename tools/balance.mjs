@@ -33,13 +33,13 @@ const merge = (into, from) => {
 };
 merge(TUNING, JSON.parse(overrides));
 
-const { easy, normal, hard } = TUNING.bots;
+const { easy, normal, expert } = TUNING.bots;
 /** Plays without long pauses, so that a match tests the rules and not the player. */
 const steady = TUNING.standIn;
 const rows = [
   ...[1, 2, 3, 4].map((i) => [`steady v steady ${i}`, steady, steady]),
-  ...[1, 2, 3, 4].map((i) => [`hard v hard ${i}`, hard, hard]),
-  ['hard robots v normal', hard, normal], ['normal v hard nature', normal, hard],
+  ...[1, 2, 3, 4].map((i) => [`expert v expert ${i}`, expert, expert]),
+  ['expert robots v normal', expert, normal], ['normal v expert nature', normal, expert],
   ['normal robots v easy', normal, easy], ['easy v normal nature', easy, normal],
 ];
 const variants = {

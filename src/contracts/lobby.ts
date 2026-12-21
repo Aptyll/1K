@@ -53,7 +53,7 @@ export const MODES: Record<Mode, { label: string; perSide: number; note: string 
   coop: { label: 'Co-op', perSide: 2, note: 'You and a friend against the computer' },
 };
 
-export const DIFFICULTIES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+export const DIFFICULTIES: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard', expert: 'Expert' };
 
 const MAX_NAME = 16;
 

@@ -73,7 +73,7 @@ export interface HudView {
   harder: Difficulty | null;
 }
 
-const LEVELS: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+const LEVELS: readonly Difficulty[] = ['easy', 'normal', 'hard', 'expert'];
 
 /** One step above the weakest computer opponent. A level that is not set means normal. */
 function harderThan({ players }: MatchSession['setup'], localPlayerId: string): Difficulty | null {

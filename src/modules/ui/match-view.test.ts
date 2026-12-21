@@ -52,7 +52,8 @@ describe('MatchView', () => {
       new MatchView({ setup: { seed: 1, players: [me, ...others] }, localPlayerId: 'a' }, options).read(createMatch(), []).harder;
     expect(harder(bot('nature', 'easy'))).toBe('normal');
     expect(harder(bot('nature'))).toBe('hard');
-    expect(harder(bot('nature', 'hard'))).toBeNull();
+    expect(harder(bot('nature', 'hard'))).toBe('expert');
+    expect(harder(bot('nature', 'expert'))).toBeNull();
     // A teammate's level does not matter.
     expect(harder(bot('robots', 'easy'), bot('nature', 'hard'), bot('nature', 'normal'))).toBe('hard');
     expect(harder({ ...me, id: 'b' }, bot('nature', 'easy'))).toBeNull();
