@@ -52,7 +52,12 @@ export const HEART_MATERIAL = 'heart-glow';
 /** Matches `Material` in frame.wgsl. */
 export const FLOATS_PER_MATERIAL = 20;
 
-export function encodeMaterials(materials: readonly Material[], heart: Mesh['heart'], lookOf: (name: string) => number = () => 0): Float32Array<ArrayBuffer> {
+export function encodeMaterials(
+  materials: readonly Material[],
+  heart: Mesh['heart'],
+  heartJoint = 0,
+  lookOf: (name: string) => number = () => 0,
+): Float32Array<ArrayBuffer> {
   const data = new Float32Array(materials.length * FLOATS_PER_MATERIAL);
   const whole = new Uint32Array(data.buffer);
   materials.forEach((material, i) => {
@@ -61,6 +66,7 @@ export function encodeMaterials(materials: readonly Material[], heart: Mesh['hea
     data.set([...color, ...emission, metallic, roughness, textures.normal ? bumpiness : 0, textures.occlusion ? occlusion : 0], i * FLOATS_PER_MATERIAL);
     data[i * FLOATS_PER_MATERIAL + 11] = blending === 'cutout' ? cutoff : 0;
     whole[i * FLOATS_PER_MATERIAL + 12] = lookOf(material.name);
+    whole[i * FLOATS_PER_MATERIAL + 13] = heartJoint;
     data.set(heart, i * FLOATS_PER_MATERIAL + 16);
   });
   return data;
