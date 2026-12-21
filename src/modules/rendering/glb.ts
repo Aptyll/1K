@@ -2,10 +2,11 @@ import { openGlb } from './gltf';
 import type { GltfMaterial, GltfTextureInfo, OpenedGlb } from './gltf';
 import { DEFAULT_MATERIAL, TEXTURE_SLOTS } from './material';
 import type { Material, TextureSlot, TextureUse } from './material';
-import { fromTranslationRotationScale, identity, multiply } from './matrix';
+import { identity, multiply } from './matrix';
 import type { Mat4 } from './matrix';
-import { MeshBuilder } from './mesh';
+import { MeshBuilder, positionOf } from './mesh';
 import type { Model } from './mesh';
+import { RigBuilder, localMatrix } from './skeleton/rig';
 
 const TRIANGLES = 4;
 const BLENDING = { OPAQUE: 'opaque', MASK: 'cutout', BLEND: 'blended' } as const;
@@ -78,7 +79,7 @@ function readMaterial(glb: OpenedGlb, source: GltfMaterial): Material {
   };
 }
 
-/** Reads a .glb as one still model in its rest pose. Skins and animation clips are skipped. */
+/** Reads a .glb as one model, with its skeleton and clips if it has them. */
 export function modelFromGlb(data: ArrayBuffer): Model {
   const glb = openGlb(data);
   const { gltf, read } = glb;
@@ -87,12 +88,10 @@ export function modelFromGlb(data: ArrayBuffer): Model {
   materials.push(DEFAULT_MATERIAL);
 
   const builder = new MeshBuilder(materials);
+  const rig = RigBuilder.for(glb);
   function visit(nodeIndex: number, parent: Mat4): void {
     const node = gltf.nodes![nodeIndex]!;
-    const local = node.matrix
-      ? new Float32Array(node.matrix)
-      : fromTranslationRotationScale(node.translation ?? [0, 0, 0], node.rotation ?? [0, 0, 0, 1], node.scale ?? [1, 1, 1]);
-    const world = multiply(parent, local);
+    const world = multiply(parent, localMatrix(node));
     for (const primitive of node.mesh === undefined ? [] : gltf.meshes![node.mesh]!.primitives) {
       if ((primitive.mode ?? TRIANGLES) !== TRIANGLES) continue;
       const { POSITION, NORMAL, COLOR_0 } = primitive.attributes;
@@ -114,8 +113,16 @@ export function modelFromGlb(data: ArrayBuffer): Model {
           colors: COLOR_0 === undefined ? undefined : read(COLOR_0),
           material,
         },
-        world,
+        // The bones place a skinned mesh. Its own node does not.
+        node.skin === undefined ? world : identity(),
       );
+      if (!rig) continue;
+      if (node.skin === undefined) rig.addRigid(nodeIndex, positions.length / 3);
+      else {
+        const { JOINTS_0, WEIGHTS_0 } = primitive.attributes;
+        if (JOINTS_0 === undefined || WEIGHTS_0 === undefined) throw new Error('its skin has no weights');
+        rig.addSkinned(node.skin, read(JOINTS_0), read(WEIGHTS_0));
+      }
     }
     for (const child of node.children ?? []) visit(child, world);
   }
@@ -127,5 +134,7 @@ export function modelFromGlb(data: ArrayBuffer): Model {
     if (bufferView === undefined) throw new Error(`image ${i} is not packed inside the .glb`);
     return { bytes: glb.bytes(bufferView), type: mimeType };
   });
-  return { mesh, materials, images };
+  const skeleton = rig?.build(mesh.origins, (vertex) => positionOf(mesh, vertex));
+  // Copies are culled by their radius, and a clip may reach further than the rest pose.
+  return { mesh: skeleton ? { ...mesh, radius: Math.max(mesh.radius, skeleton.reach) } : mesh, materials, images, skeleton };
 }
