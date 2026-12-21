@@ -1,8 +1,9 @@
 import { FIELD, plotPosition, sideSign } from '@contracts';
 import type { Controls, MatchState, Side } from '@contracts';
 import { cameraCorners } from './camera-corners';
-import { fromHtml, part } from './dom';
+import { fromHtml, part, setText } from './dom';
 import type { HudView } from './match-view';
+import { Pings } from './pings';
 
 const SIDES = ['robots', 'nature'] as const;
 const LAND: Record<Side, string> = { robots: '#4a515d', nature: '#2c4a35' };
@@ -10,19 +11,35 @@ const ROAD: Record<Side, string> = { robots: '#697180', nature: '#426a4a' };
 const MARK: Record<Side, string> = { robots: '#fff3dc', nature: '#74e08c' };
 const FRONT: Record<Side, string> = { robots: '#f0762f', nature: '#ff6db6' };
 const OUTLINE = '#12161c';
+const PING = '#ff6a55';
 
 /**
  * Bottom left: the whole field from above. Robots are squares and nature is
  * round, so the sides differ by more than colour. Left click or drag moves the
- * camera, and other clicks go to the selection, as on the field.
+ * camera, and other clicks go to the selection, as on the field. A ring closes
+ * in on each alert, and a tip above the map names the key that jumps to it.
  */
-export function createMinimap(controls: Controls): { element: HTMLElement; update(match: Readonly<MatchState>, view: HudView): void } {
+export function createMinimap(controls: Controls): {
+  element: HTMLElement;
+  update(match: Readonly<MatchState>, view: HudView, dt: number): void;
+  /** Forgets the alerts of the last match. */
+  reset(): void;
+} {
   const element = fromHtml(
-    '<section class="minimap plate" aria-label="Minimap"><canvas data-part="map"></canvas></section>',
+    `<div class="map">
+      <p class="tip" data-part="tip" role="status" hidden>Under attack. Press <kbd data-part="key"></kbd> to look</p>
+      <section class="minimap plate" aria-label="Minimap" data-part="plate"><canvas data-part="map"></canvas></section>
+    </div>`,
   );
-  element.style.setProperty('--aspect', String(FIELD.halfLength / FIELD.halfWidth));
+  const tip = part(element, 'tip');
+  const key = part(element, 'key');
+  part(element, 'plate').style.setProperty('--aspect', String(FIELD.halfLength / FIELD.halfWidth));
   const canvas = part<HTMLCanvasElement>(element, 'map');
   const context = canvas.getContext('2d')!;
+  const seen = () => cameraCorners(controls.view, innerWidth / innerHeight);
+  const pings = new Pings();
+  controls.onAlert((at) => pings.add(at, seen()));
+  controls.on('camera-alert', () => pings.keyUsed());
   let drawn = '';
   let width = 0;
   let height = 0;
@@ -74,9 +91,14 @@ export function createMinimap(controls: Controls): { element: HTMLElement; updat
 
   return {
     element,
-    update(match, { frontX, pushX, stripEdges }) {
+    reset: () => pings.reset(),
+    update(match, { frontX, pushX, stripEdges }, dt) {
+      const { ping, showsTip } = pings.read(dt);
+      const alertKey = controls.keysOf('camera-alert')[0];
+      tip.hidden = !showsTip || !alertKey;
+      if (alertKey) setText(key, controls.keyLabel(alertKey));
       const { eye, target, fovY } = controls.view;
-      const state = [match.tick, width, height, ...eye, ...target, fovY].join();
+      const state = [match.tick, width, height, ...eye, ...target, fovY, ping?.closed].join();
       if (state === drawn || !width) return;
       drawn = state;
       if (canvas.width !== width || canvas.height !== height) {
@@ -109,13 +131,23 @@ export function createMinimap(controls: Controls): { element: HTMLElement; updat
         marks(side, 2, match.units.filter((unit) => unit.side === side), 0.4);
       }
       context.beginPath();
-      for (const { x, z } of cameraCorners(controls.view, innerWidth / innerHeight)) context.lineTo(x, z);
+      for (const { x, z } of seen()) context.lineTo(x, z);
       context.closePath();
       context.lineWidth = 1.8;
       context.strokeStyle = OUTLINE;
       context.stroke();
       context.lineWidth = 0.8;
       context.strokeStyle = '#fff';
+      context.stroke();
+      if (!ping) return;
+      const still = document.documentElement.hasAttribute('data-reduce-motion');
+      context.beginPath();
+      context.arc(ping.x, ping.z, still ? 7 : 14 - 10 * ping.closed, 0, Math.PI * 2);
+      context.lineWidth = 3;
+      context.strokeStyle = OUTLINE;
+      context.stroke();
+      context.lineWidth = 1.6;
+      context.strokeStyle = PING;
       context.stroke();
     },
   };

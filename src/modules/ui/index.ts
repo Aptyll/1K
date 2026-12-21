@@ -43,12 +43,13 @@ export default {
         matchView = newMatchView();
         fights = new Fights();
         scoreboard.reset();
+        minimap.reset();
       },
       frame({ match, events, dt }) {
         const view = matchView.read(match, events);
         layer.dataset.side = view.localSide;
         scoreboard.update(view, dt);
-        minimap.update(match, view);
+        minimap.update(match, view, dt);
         fightMarker.update(view.winner ? [] : fights.read(match, events, view.localSide), view.frontX);
         for (const panel of panels) panel.update(view);
       },
