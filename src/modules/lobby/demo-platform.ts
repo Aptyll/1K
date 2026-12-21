@@ -1,8 +1,9 @@
-import type { Person, Platform, PlatformListener, ChatLine } from './platform';
-import { cleanName, loadName, saveName } from './profile';
-import * as rules from './rules';
-import type { Access, Lobby, Mode, Result } from './rules';
+import { lobbyRules as rules } from '@contracts';
+import type { ChatLine, Person, Platform, PlatformListener } from './platform';
+import { loadName, saveName } from './profile';
 import { createOfflineSession, newSeed } from './session';
+
+type Lobby = rules.Lobby;
 
 interface Character {
   id: string;
@@ -58,7 +59,7 @@ export class DemoPlatform implements Platform {
   recent = (): Person[] => this.list((c) => c.met !== undefined);
 
   rename(text: string): void {
-    const name = cleanName(text);
+    const name = rules.cleanName(text);
     if (name) {
       this.me.name = name;
       saveName(name);
@@ -120,11 +121,11 @@ export class DemoPlatform implements Platform {
     this.apply(rules.move(this.lobby, this.me.id, seat));
   }
 
-  setMode(mode: Mode): void {
+  setMode(mode: rules.Mode): void {
     if (this.apply(rules.setMode(this.lobby, this.me.id, mode))) this.guests().forEach((id) => this.readySoon(id));
   }
 
-  setAccess(access: Access): void {
+  setAccess(access: rules.Access): void {
     this.apply(rules.setAccess(this.lobby, this.me.id, access));
   }
 
@@ -211,7 +212,7 @@ export class DemoPlatform implements Platform {
     this.set(lobby);
   }
 
-  private apply(result: Result): boolean {
+  private apply(result: rules.Result): boolean {
     if ('error' in result) {
       this.notice(result.error);
       return false;
