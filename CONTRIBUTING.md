@@ -118,10 +118,12 @@ The exact values are in [`src/contracts/world.ts`](src/contracts/world.ts).
 ## Models and textures
 
 - **Format:** `.glb`, with normals, and without Draco compression.
-- **Export:** `blender -b model.blend -P tools/art/export_glb.py -- src/modules/<module>/content/<id>/<id>.glb`.
-  A Python script that builds a model can import `export` from that file.
+- **Export:** `python tools/art/export_glb.py model.blend src/modules/<module>/content/<id>/<id>.glb --kind unit`.
+  It simplifies, bakes, adds distance versions, checks the result and writes `visual.ts`. A Python script that builds a
+  model can import `export` from that file. See [`tools/art/README.md`](tools/art/README.md).
 - **Triangles:** at most about 3,000 for a runner, 5,000 for a shooter, 8,000 for a tank and 15,000 for a giant or a
-  building. A match may show 300 units. These are starting guesses, not measurements.
+  building. A match may show 300 units. These are starting guesses, not measurements. `npm run check` fails a model
+  at 1.5 times its limit, which it takes from the height. All limits are in `tools/art/limits.json`.
 - **Textures:** square powers of two, 1024 for a unit and at most 2048, packed inside the `.glb`.
 - **Clips:** `idle`, `move`, `attack`, `hit`, `death`, `spawn`. Looping clips start and end on the same pose.
   They stay in place, because the game moves the unit. Clips use bones, with at most 4 per vertex, not shape keys.
