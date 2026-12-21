@@ -221,13 +221,13 @@ def bank():
     v, fa, c = sculpt(f, (-3.2, -6.0, -12.0), (4.0, 6.0, 1.1), .1, paint, ao=(.12, .35, .8, 1.6)); M = Mesh(); M.add(v, fa, c, "stone"); M.open = True; return M
 
 # ---------------- plants of the shared world: a few thick cushions of leaves, each with one scalloped outline ----------------
-def cushion(c, R, H, tilt=(0, 0), n=7, turn=0., cut=.30):
+def cushion(c, R, H, tilt=(0, 0), n=7, turn=0., cut=.30, fold=1.):
     """A thick pad of leaves: domed on top, flat below, with n broad scallops round the rim that fade towards the middle."""
     c = np.asarray(c, float); up = unit([tilt[0], tilt[1], 1.]); e = unit(np.cross([0, 1., 0], up)); g = np.cross(up, e)
     def local(p): q = p - c; x, y, z = q @ e, q @ g, q @ up; return np.hypot(x, y) / R, np.arctan2(y, x) + turn, z / H
     def d(p):
-        r, a, z = local(p); a = a + .30 * np.sin(2 * a + turn) + .16 * np.sin(3 * a + 2 * turn); q = .5 * n * a; lobe = np.abs(np.cos(q)) ** .6 - .62 + .75 * (1 - np.abs(np.sin(q))) ** 1.6; s = (1 + .24 * lobe * smooth(.30, 1., r)) * (1 + .10 * np.sin(a + turn))
-        z = z + .34 * r ** 2.2 + .10 * (1 - np.abs(np.cos(q)) ** .5) * smooth(.3, .9, r)
+        r, a, z = local(p); a = a + .30 * np.sin(2 * a + turn) + .16 * np.sin(3 * a + 2 * turn); q = .5 * n * a; lobe = np.abs(np.cos(q)) ** .6 - .62 + .75 * (1 - np.abs(np.sin(q))) ** 1.6; s = (1 + .24 * fold * lobe * smooth(.30, 1., r)) * (1 + .10 * np.sin(a + turn))
+        z = z + .34 * r ** 2.2 + .10 * fold * (1 - np.abs(np.cos(q)) ** .5) * smooth(.3, .9, r)
         return smax((np.sqrt((r / s) ** 2 + z ** 2 + 1e-6) - 1) * min(R, H) * .8, (-z - cut) * H, .10 * R)
     d.local = local; d.n = n; return d
 
@@ -246,12 +246,12 @@ def crown(M, pads, tones, step, extra=None, budget_mat="foliage"):
     v, fa, c = sculpt(f, lo, hi, step, paint, ao=(.1, .25, .55, 1.0)); M.add(v, fa, c, budget_mat)
 
 def tree(H=5.4, seed=0, step=.055):
-    """Forked trunk under four stacked cushions that lean the way the wind blows."""
+    """Forked trunk under three big stacked cushions that lean the way the wind blows."""
     r = np.random.default_rng(seed); k = H / 5.4; M = Mesh(); j = lambda a: r.uniform(-a, a)
-    spec = [((-.75, .10, 3.05), 1.35, .82, (-.24, -.14), 6), ((.95, -.15, 3.35), 1.25, .78, (.30, -.16), 5), ((.05, .55, 4.05), 1.35, .85, (.0, .10), 6), ((.25, -.10, 4.75), .95, .72, (.14, -.12), 5)]
+    spec = [((-.62, .05, 3.0), 1.55, .95, (-.20, -.14), 4), ((.92, .10, 3.55), 1.45, .92, (.24, -.14), 4), ((.02, .15, 4.45), 1.30, .95, (.04, -.12), 4)]
     pads = []; tops = []
     for (x, y, z), R, h, t, n in spec:
-        c = np.array([x + j(.15), y + j(.12), z + j(.10)]) * k; tops.append(c); pads.append((c, R * k, cushion(c, R * k, h * k, t, n, r.uniform(0, 6.28))))
+        c = np.array([x + j(.15), y + j(.12), z + j(.10)]) * k; tops.append(c); pads.append((c, R * k, cushion(c, R * k, h * k, t, n, r.uniform(0, 6.28), fold=.8)))
     P = lambda *q: relax(resample(np.array(q) * k, 60), 25); L = [Limb(P((.10, 0, -.2), (.16, .02, 1.0), (-.02, .02, 2.0), (.05, .1, 3.2), (.1, .1, 4.4)), np.linspace(.34, .13, 60) * k + .20 * k * np.exp(-np.linspace(0, 1, 60) * 9), dress=flute(5, .22, 5))]
     for i in (0, 1): e = tops[i] / k; L.append(Limb(P((.02, .02, 1.75), (e[0] * .55, e[1] * .5, 2.35), (e[0], e[1], e[2])), np.linspace(.20, .10, 60) * k, dress=flute(4, .2, 4)))
     for i in range(4): a = i * 1.57 + .5 + j(.3); L.append(Limb(P((.1, 0, .45), (.1 + .45 * math.cos(a), .45 * math.sin(a), .12), (.1 + .85 * math.cos(a), .85 * math.sin(a), -.10)), np.linspace(.20, .07, 60) * k, ref=(0, 0, 1)))
