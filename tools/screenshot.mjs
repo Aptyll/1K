@@ -25,16 +25,15 @@ async function serve() {
   return devServer.listen();
 }
 const server = await serve();
-// All of these are needed for a WebGPU canvas to show up in a picture without a GPU.
+// All of these are needed for a WebGPU canvas to show up in a picture without a GPU. With
+// --use-angle=vulkan the browser on GitHub's machines loses its graphics process and shows a blank field.
 const browser = await chromium.launch({
-  // The full browser, because Playwright's smaller headless one cannot load textures.
-  channel: 'chromium',
   args: [
     '--enable-unsafe-webgpu',
     '--use-webgpu-adapter=swiftshader',
     '--enable-features=Vulkan',
     '--use-vulkan=swiftshader',
-    '--use-angle=vulkan',
+    '--use-angle=swiftshader',
     '--disable-vulkan-surface',
   ],
 });
@@ -45,7 +44,11 @@ try {
     failed = true;
     console.error(text);
   };
-  page.on('console', (message) => message.type() === 'error' && report(message.text()));
+  page.on('console', (message) => {
+    // The browser only warns when it loses the graphics process, but the picture is blank from then on.
+    const lostGraphics = message.text().includes('Instance reference no longer exists');
+    if (message.type() === 'error' || lostGraphics) report(message.text());
+  });
   page.on('pageerror', (error) => report(error.message));
   await page.goto(`${server.resolvedUrls.local[0]}?${query}`);
   await page.waitForTimeout(Number(seconds) * 1000);

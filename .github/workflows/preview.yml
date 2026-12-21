@@ -22,7 +22,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       # Not in package.json, because cloud sessions already have it.
-      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps --no-shell chromium
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps --only-shell chromium
       - name: Picture of a match, and the size budgets
         shell: bash
         run: |
