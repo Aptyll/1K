@@ -1,0 +1,10 @@
+{
+  "name": "game-1k",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomObject" }] },
+  // The free plan only allows rooms that store their state in SQLite.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject"] }],
+  // Web pages that may connect, separated by commas. Add the real address before going live.
+  "vars": { "ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173" }
+}

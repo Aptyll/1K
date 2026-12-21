@@ -1,3 +1,4 @@
+import type { MaterialLibrary } from '@contracts';
 import { openGlb } from './gltf';
 import type { GltfMaterial, GltfTextureInfo, OpenedGlb } from './gltf';
 import { DEFAULT_MATERIAL, TEXTURE_SLOTS } from './material';
@@ -5,12 +6,17 @@ import type { Material, TextureSlot, TextureUse } from './material';
 import { identity, multiply } from './matrix';
 import type { Mat4 } from './matrix';
 import { MeshBuilder, positionOf } from './mesh';
-import type { Model } from './mesh';
+import type { Mesh, Model } from './mesh';
 import { RigBuilder, localMatrix } from './skeleton/rig';
 
 const TRIANGLES = 4;
+/** An empty of this name says where another model's heart is. Its scale is the heart's radius in metres. */
+const HEART_MARKER = 'heart-marker';
 const BLENDING = { OPAQUE: 'opaque', MASK: 'cutout', BLEND: 'blended' } as const;
 const WRAPPING: Record<number, GPUAddressMode> = { 33071: 'clamp-to-edge', 33648: 'mirror-repeat' };
+
+type Looks = Pick<MaterialLibrary, 'indexOf' | 'isTransparent'>;
+const STANDARD_ONLY: Looks = { indexOf: () => 0, isTransparent: () => false };
 
 type UvTransform = NonNullable<NonNullable<GltfTextureInfo['extensions']>['KHR_texture_transform']>;
 
@@ -47,7 +53,7 @@ function transformUvs(uvs: ArrayLike<number>, { offset = [0, 0], rotation = 0, s
   return out;
 }
 
-function readMaterial(glb: OpenedGlb, source: GltfMaterial): Material {
+function readMaterial(glb: OpenedGlb, source: GltfMaterial, looks: Looks): Material {
   const { gltf } = glb;
   const pbr = source.pbrMetallicRoughness ?? {};
   const [r = 1, g = 1, b = 1, a = 1] = pbr.baseColorFactor ?? [];
@@ -64,8 +70,11 @@ function readMaterial(glb: OpenedGlb, source: GltfMaterial): Material {
     const sampler = texture.sampler === undefined ? undefined : gltf.samplers![texture.sampler];
     textures[slot] = { image, wrapU: WRAPPING[sampler?.wrapS ?? 0] ?? 'repeat', wrapV: WRAPPING[sampler?.wrapT ?? 0] ?? 'repeat' };
   }
+  const name = source.name ?? '';
+  const look = looks.indexOf(name);
   return {
-    name: source.name ?? '',
+    name,
+    look,
     color: [r, g, b, a],
     emission: [glow[0] * strength, glow[1] * strength, glow[2] * strength],
     metallic: pbr.metallicFactor ?? 1,
@@ -73,22 +82,26 @@ function readMaterial(glb: OpenedGlb, source: GltfMaterial): Material {
     bumpiness: source.normalTexture?.scale ?? 1,
     occlusion: source.occlusionTexture?.strength ?? 1,
     cutoff: source.alphaCutoff ?? 0.5,
-    blending: BLENDING[source.alphaMode ?? 'OPAQUE'],
+    blending: looks.isTransparent(look) ? 'blended' : BLENDING[source.alphaMode ?? 'OPAQUE'],
     doubleSided: source.doubleSided ?? false,
     textures,
   };
 }
 
-/** Reads a .glb as one model, with its skeleton and clips if it has them. */
-export function modelFromGlb(data: ArrayBuffer): Model {
+/**
+ * Reads a .glb as one model, with its skeleton and clips if it has them.
+ * See-through looks are blended, whatever the file says.
+ */
+export function modelFromGlb(data: ArrayBuffer, looks: Looks = STANDARD_ONLY): Model {
   const glb = openGlb(data);
   const { gltf, read } = glb;
-  const materials = (gltf.materials ?? []).map((material) => readMaterial(glb, material));
+  const materials = (gltf.materials ?? []).map((material) => readMaterial(glb, material, looks));
   // Surfaces without a material use this last one.
   materials.push(DEFAULT_MATERIAL);
 
   const builder = new MeshBuilder(materials);
   const rig = RigBuilder.for(glb);
+  let marked: Mesh['heart'] | undefined;
   let levelLimits: number[] | undefined;
   /** `level` is set inside one version of the model, and `holder` is then the node whose movement it follows. */
   function visit(nodeIndex: number, parent: Mat4, level?: number, holder?: number): void {
@@ -104,6 +117,10 @@ export function modelFromGlb(data: ArrayBuffer): Model {
       return;
     }
     const world = multiply(parent, localMatrix(node));
+    // Lets a separate part, such as a removable shield, be lit by a heart that another model draws.
+    if (node.name === HEART_MARKER) {
+      marked = [world[12]!, world[13]!, world[14]!, Math.hypot(world[0]!, world[1]!, world[2]!)];
+    }
     for (const primitive of node.mesh === undefined ? [] : gltf.meshes![node.mesh]!.primitives) {
       if ((primitive.mode ?? TRIANGLES) !== TRIANGLES) continue;
       const { POSITION, NORMAL, COLOR_0 } = primitive.attributes;
@@ -141,7 +158,8 @@ export function modelFromGlb(data: ArrayBuffer): Model {
   }
   for (const root of gltf.scenes?.[gltf.scene ?? 0]?.nodes ?? []) visit(root, identity());
 
-  const mesh = builder.build();
+  const built = builder.build();
+  const mesh = built.heart[3] || !marked ? built : { ...built, heart: marked };
   if (!mesh.indices.length) throw new Error('it contains no triangles');
   const images = (gltf.images ?? []).map(({ bufferView, mimeType = 'image/png' }, i) => {
     if (bufferView === undefined) throw new Error(`image ${i} is not packed inside the .glb`);

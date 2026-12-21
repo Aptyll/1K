@@ -1,5 +1,6 @@
 import type { Controls } from './controls';
 import type { MatchSetup, Simulation } from './match';
+import type { MaterialLibrary } from './materials';
 import type { SettingsStore } from './settings';
 import type { Sprite } from './sprites';
 import type { ClipName, DrawItem, VisualDef } from './visuals';
@@ -92,7 +93,8 @@ export interface Audio {
 export interface ServiceFactories {
   settings(): SettingsStore;
   controls(canvas: HTMLCanvasElement, needs: { settings: SettingsStore }): Controls;
-  renderer(canvas: HTMLCanvasElement, needs: { settings: SettingsStore }): Promise<Renderer>;
+  materials(): MaterialLibrary;
+  renderer(canvas: HTMLCanvasElement, needs: { materials: MaterialLibrary; settings: SettingsStore }): Promise<Renderer>;
   camera(canvas: HTMLCanvasElement, needs: { controls: Controls; settings: SettingsStore }): CameraRig;
   lighting(): LightingRig;
   audio(): Audio;

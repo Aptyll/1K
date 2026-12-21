@@ -12,7 +12,7 @@ export type BattleSound =
   | `${Side}-${Fighter}-attack`
   | `${Side}-${'death' | 'giant-death' | 'place' | 'upgrade' | 'collapse' | 'building-shot'}`
   | 'burst' | 'building-hit' | 'sell'
-  | 'core-hit' | 'core-shot' | 'core-alarm'
+  | 'core-hit' | 'core-shot' | 'core-alarm' | 'attack-alert'
   | 'shield-won' | 'shield-lost' | 'strip-won' | 'strip-lost'
   | 'wave' | 'income' | 'victory' | 'defeat' | 'draw';
 export type SoundId = BattleSound | InterfaceSound;
@@ -266,6 +266,8 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     ...key, level: -4, gap: 6, ducks: false,
     make: () => [...horn(A4, 0, 0.1), ...horn(F4, 0.24, 0.16), ...horn(A4, 0.62, 0.1, 0.8), ...horn(F4, 0.86, 0.16, 0.8)],
   },
+  /** A fight out of view. Lighter than the core's alarm, and from the side where it happens. */
+  'attack-alert': { ...event, priority: PRIORITY.own, level: -7, gap: 5, most: 1, takes: 1, make: () => [...bell(F4, 0, 0.25), ...bell(D4, 0.14, 0.4)] },
   'shield-won': {
     ...key, level: 0,
     make: (r) => [

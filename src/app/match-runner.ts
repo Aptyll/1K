@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND } from '@contracts';
-import type { MatchEvent, MatchSession, Simulation, UnitView } from '@contracts';
+import type { Command, MatchEvent, MatchSession, Simulation, UnitView } from '@contracts';
 
 const TICK = 1 / TICKS_PER_SECOND;
 /** After a stall, catch up by at most this many ticks per frame. */
@@ -9,6 +9,7 @@ const BEHIND_TICKS = 10;
 const CAUGHT_UP_TICKS = 2;
 /** How long catching up may hold up one frame, so that the page keeps responding. */
 const CATCH_UP_MS = 8;
+const TICKS_PER_REPORT = 5 * TICKS_PER_SECOND;
 
 /** Steps a simulation at its fixed rate and smooths unit positions between ticks. */
 export class MatchRunner {
@@ -43,7 +44,7 @@ export class MatchRunner {
         break;
       }
       this.previous = new Map(state.units.map((unit) => [unit.id, { x: unit.x, z: unit.z }]));
-      events.push(...this.simulation.step(commands));
+      events.push(...this.step(commands));
       this.pendingTime -= TICK;
     }
     events.push(...this.catchUp());
@@ -54,6 +55,15 @@ export class MatchRunner {
     });
     return { units, events };
   }
+
+  private step(commands: readonly Command[]): MatchEvent[] {
+    const events = this.simulation.step(commands);
+    const { tick } = this.simulation.state;
+    const channel = this.session.commands;
+    if (channel.report && tick % TICKS_PER_REPORT === 0) channel.report(tick, this.simulation.checksum());
+    return events;
+  }
+
   /** Nobody sees these ticks, so of their events only the end of the match counts. */
   private catchUp(): MatchEvent[] {
     const { commands } = this.session;
@@ -64,7 +74,7 @@ export class MatchRunner {
     do {
       const next = commands.poll(state.tick);
       if (!next) break;
-      events.push(...this.simulation.step(next).filter(({ type }) => type === 'match-won'));
+      events.push(...this.step(next).filter(({ type }) => type === 'match-won'));
     } while (commands.ready!(state.tick) > CAUGHT_UP_TICKS && this.clock() < stopAt);
     this.previous.clear();
     return events;
