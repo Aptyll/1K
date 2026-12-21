@@ -3,7 +3,8 @@ import type { BuildingState, Role, UnitState, Vec3 } from '@contracts';
 import { mix } from '../motion';
 import type { EffectPlayer, Paint } from '../player';
 import type { Attack, Core, SideEffects, TowerShot } from '../side';
-import { blast, bud, burst, dart, fall, flightTime, heal, lob, nick, shieldHit, sweep, wilt } from './effects';
+import { createPlaces } from './places';
+import { blast, bud, burst, dart, fall, flightTime, heal, lob, nick, scatter, shieldHit, sweep, wilt } from './effects';
 
 /** Beyond this much crowding, landing marks are left out: a floor full of rings says nothing. */
 const ROOM_FOR_MARKS = 0.8;
@@ -43,13 +44,21 @@ function sweepAt(player: EffectPlayer, { from, to }: Attack, range: number): voi
   player.play(sweep([from[0], SWEEP_HEIGHT, from[2]], heading, reach, seedFrom(player), player.detail()), { priority: 'event' });
 }
 
+/** Pods that land together share one ring and one burst. */
+const takeMark = createPlaces(1.5, 0.4);
+const takeBurst = createPlaces(1.5, 0.4);
+
 /** Throws a pod from `from`, `size` wide, that bursts over `radius` metres. */
 function throwPod(player: EffectPlayer, from: Vec3, to: Vec3, size: number, radius: number): void {
   const range = Math.max(0.1, Math.hypot(to[0] - from[0], to[2] - from[2]));
   const landing: Vec3 = [to[0], 0, to[2]];
   const detail = player.detail();
-  player.play(lob(from, landing, size, radius, seedFrom(player), detail, detail > ROOM_FOR_MARKS));
-  player.after(flightTime(range), () => player.play(burst(landing, size, radius, seedFrom(player), detail)));
+  const marked = detail > ROOM_FOR_MARKS && takeMark(player, landing);
+  player.play(lob(from, landing, size, radius, seedFrom(player), detail, marked));
+  player.after(flightTime(range), () => {
+    const seed = seedFrom(player);
+    player.play(takeBurst(player, landing) ? burst(landing, size, radius, seed, detail) : scatter(landing, size, radius, seed));
+  });
 }
 
 function shoot(player: EffectPlayer, { from, to, splash }: Attack, range: number): void {

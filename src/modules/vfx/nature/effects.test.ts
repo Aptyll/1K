@@ -1,7 +1,7 @@
 import type { DrawItem, Sprite } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import type { Effect } from '../player';
-import { blast, bud, burst, dart, fall, heal, lob, nick, shieldHit, sweep, wilt } from './effects';
+import { blast, bud, burst, dart, fall, heal, lob, nick, scatter, shieldHit, sweep, wilt } from './effects';
 
 const make = (detail: number): Record<string, Effect> => ({
   nick: nick([0, 1, 0], 1, 7),
@@ -11,6 +11,7 @@ const make = (detail: number): Record<string, Effect> => ({
   dart: dart([0, 3, 0], [6, 1, 2]),
   lob: lob([6, 1, 2], [-3, 0, -1], 1, 1.6, 7, detail, true),
   burst: burst([0, 0, 0], 1, 1.6, 7, detail),
+  scatter: scatter([0, 0, 0], 1, 1.6, 7),
   heal: heal(() => [0, 0, 0], 1, 7, detail),
   bud: bud([0, 0, 0], 1, 7, detail),
   wilt: wilt({ visual: 'nature-grove' }, [0, 0, 0], 7, detail),

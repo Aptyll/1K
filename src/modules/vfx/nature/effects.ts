@@ -272,15 +272,24 @@ export function burst(at: Vec3, size: number, radius: number, seed: number, deta
           scale: up * size * pickBetween(seed, i + 60, 0.75, 1.05),
         });
       }
-      const petals = some(7, detail);
-      for (let i = 0; i < petals; i++) {
-        const angle = spin + (i / petals) * TAU + 0.3;
-        const speed = pickBetween(seed, i + 80, 4, 6) * radius;
-        const velocity: Vec3 = [Math.sin(angle) * speed, pickBetween(seed, i + 100, 4, 7), Math.cos(angle) * speed];
-        fling(paint, 'fx-nature-petal', [at[0], 0.3, at[2]], age, 0.6, 0.75 * size, velocity, 12, seed + i * 13);
-      }
+      petalsFrom(paint, at, age, some(7, detail), size, radius, seed);
     },
   };
+}
+
+function petalsFrom(paint: Paint, at: Vec3, age: number, count: number, size: number, radius: number, seed: number): void {
+  const spin = pick(seed, 0) * TAU + 0.3;
+  for (let i = 0; i < count; i++) {
+    const angle = spin + (i / count) * TAU;
+    const speed = pickBetween(seed, i + 80, 4, 6) * radius;
+    const velocity: Vec3 = [Math.sin(angle) * speed, pickBetween(seed, i + 100, 4, 7), Math.cos(angle) * speed];
+    fling(paint, 'fx-nature-petal', [at[0], 0.3, at[2]], age, 0.6, 0.75 * size, velocity, 12, seed + i * 13);
+  }
+}
+
+/** A pod that lands where one has just burst only adds a few petals. */
+export function scatter(at: Vec3, size: number, radius: number, seed: number): Effect {
+  return { life: 0.6, draw: (age, paint) => petalsFrom(paint, at, age, 3, size, radius, seed) };
 }
 
 /**
