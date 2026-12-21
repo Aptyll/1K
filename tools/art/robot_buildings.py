@@ -133,13 +133,9 @@ def runner_foundry():
     # level 2: a second, wider crescent
     two = Piece(f"{b.name}-2")
     crescent(two, 2.42, .42, .6, 100, pearl, "pearl", move(0, -.1, 1.0) @ turn(16, "X"))
-    # level 3: one more rail on each side, with its dart
+    # level 3: a third, wider still
     three = Piece(f"{b.name}-3")
-    for s in (-1, 1):
-        at = move(s * 2.2, -1.95, .12) @ turn(-s * 6, "Z") @ turn(12, "X") @ FRONT
-        armor(three, [Vector((.1, 0, .06)), Vector((-1.0, 0, .1)), Vector((-2.0, 0, .06))], [.3, .36, .3], .3, dark, "graphite", at=at)
-        armor(three, [Vector((0, 0, .22)), Vector((-1.0, 0, .26)), Vector((-1.9, 0, .22))], [.13, .13, .13], .08, lit, "glow-violet", fold=.05, at=at)
-        armor(three, [Vector((-.55, 0, .3)), Vector((-1.0, 0, .5)), Vector((-1.7, 0, .56))], [.05, .34, .26], .24, lambda t: pearl(.5 + .5 * t), "pearl", at=at)
+    crescent(three, 3.0, .4, .5, 86, pearl, "pearl", move(0, .1, .85) @ turn(14, "X"))
     return b, two, three
 
 
@@ -223,12 +219,12 @@ def harvester():
     orb(b, Vector((0, 0, .8)), .4, (-.2, -.62, .74))
     # harvesters stand between the camera and the fight, so even at level 3 (drawn at 1.1) they stay under 1.2 m
     b.meshes = [([Vector((p.x, p.y, p.z * .9)) for p in v], *rest) for v, *rest in b.meshes]
-    # three more mirrors for each level, set outside the ring
+    # two more mirrors for each level, set outside the ring to the left and right, so that they stay off the road
     more = []
     for level in (2, 3):
         extra = Piece(f"{b.name}-{level}")
-        for i in range(3):
-            middle = TAU * (i + (.25 if level == 2 else .75)) / 3
+        for i in range(2):
+            middle = math.pi * i - .35 + math.radians(27 if level == 2 else -27)  # the game turns the building by .35
             a0, a1 = middle - .36, middle + .36
             extra.revolve([(2.02, .5), (2.08, .62), (2.6, .86), (2.66, .76), (2.6, .66), (2.1, .42)], "#5A5490", "graphite", a0, a1, 3, chamfer=.03)
             extra.revolve([(2.54, .78), (2.6, .98), (2.76, .98), (2.82, .78), (2.7, .6)], "#D9601F", "paint", a0 - .02, a1 + .02, 3, chamfer=.05)
