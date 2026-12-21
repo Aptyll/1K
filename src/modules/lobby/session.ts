@@ -1,4 +1,4 @@
-import type { Command, CommandChannel, MatchSession, MatchSetup } from '@contracts';
+import type { Command, CommandChannel, Difficulty, MatchSession, MatchSetup } from '@contracts';
 
 /** Applies the local player's commands on the next tick, with no network. */
 export function createLocalChannel(): CommandChannel {
@@ -12,9 +12,14 @@ export function createLocalChannel(): CommandChannel {
 
 export const newSeed = (): number => Math.floor(Math.random() * 2 ** 32);
 
-/** A match on this machine only: the computer plays everyone but the local player. */
-export function createOfflineSession(setup: MatchSetup, localPlayerId: string): MatchSession {
-  const players = setup.players.map((p) => ({ ...p, control: p.id === localPlayerId ? 'human' : 'bot' }) as const);
+/**
+ * A match on this machine only: the computer plays everyone but the local player.
+ * `difficulty` is for those who have none of their own, which are made-up friends.
+ */
+export function createOfflineSession(setup: MatchSetup, localPlayerId: string, difficulty?: Difficulty): MatchSession {
+  const players = setup.players.map(
+    (p) => ({ ...p, control: p.id === localPlayerId ? 'human' : 'bot', difficulty: p.difficulty ?? difficulty }) as const,
+  );
   return { setup: { ...setup, players }, localPlayerId, commands: createLocalChannel() };
 }
 

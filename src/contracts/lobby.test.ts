@@ -74,8 +74,8 @@ test('start waits for everyone but the host, then the computer fills in', () => 
       players: [
         { id: 'a', name: 'A', side: 'robots', control: 'human' },
         { id: 'b', name: 'B', side: 'robots', control: 'human' },
-        { id: 'computer-2', name: 'Computer', side: 'nature', control: 'bot' },
-        { id: 'computer-3', name: 'Computer', side: 'nature', control: 'bot' },
+        { id: 'computer-2', name: 'Computer', side: 'nature', control: 'bot', difficulty: 'normal' },
+        { id: 'computer-3', name: 'Computer', side: 'nature', control: 'bot', difficulty: 'normal' },
       ],
     },
   });
@@ -95,4 +95,17 @@ test('moving to a taken seat is refused, and moving clears ready', () => {
   const moved = ok(rules.move(lobby, 'b', 2));
   expect(moved.seats[1]!.player).toBeNull();
   expect(moved.seats[2]!.player).toEqual({ id: 'b', name: 'B', ready: false });
+});
+
+test('only the host sets how hard the computer plays, and people replace it', () => {
+  const lobby = ok(rules.setDifficulty(add(fresh(), 'b'), 'a', 3, 'hard'));
+  expect(errorOf(rules.setDifficulty(lobby, 'b', 2, 'easy'))).toMatch(/host/);
+  const started = rules.start(rules.setReady(lobby, 'b', true), 'a', 1);
+  if ('error' in started) throw new Error(started.error);
+  expect(started.setup.players.map((p) => p.difficulty)).toEqual([undefined, undefined, 'normal', 'hard']);
+});
+
+test('a new mode keeps how hard each side was', () => {
+  const lobby = ok(rules.setDifficulty(fresh('duel'), 'a', 1, 'hard'));
+  expect(ok(rules.setMode(lobby, 'a', 'team')).seats.map((s) => s.difficulty)).toEqual(['normal', 'normal', 'hard', 'hard']);
 });
