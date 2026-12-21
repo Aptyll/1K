@@ -1,5 +1,5 @@
 import { LAND, TICKS_PER_SECOND, borderX } from '@contracts';
-import type { BuildOption, MatchEvent, MatchSession, MatchState, PlayerState, Side } from '@contracts';
+import type { BuildOption, Difficulty, MatchEvent, MatchSession, MatchState, PlayerState, Side } from '@contracts';
 
 /** How long after a hit the core still counts as under attack, in seconds. */
 const ALERT_TIME = 4;
@@ -69,6 +69,19 @@ export interface HudView {
   coreUnderAttack: boolean;
   notice: Notice | null;
   winner: Side | 'draw' | null;
+  /** The next harder computer, to offer after a win. Null if there is none, or if other people play too. */
+  harder: Difficulty | null;
+}
+
+const LEVELS: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+
+/** One step above the weakest computer opponent. A level that is not set means normal. */
+function harderThan({ players }: MatchSession['setup'], localPlayerId: string): Difficulty | null {
+  const side = players.find(({ id }) => id === localPlayerId)?.side;
+  if (players.filter(({ control }) => control === 'human').length !== 1) return null;
+  const enemies = players.filter((player) => player.side !== side);
+  const weakest = Math.min(...enemies.map(({ difficulty = 'normal' }) => LEVELS.indexOf(difficulty)));
+  return LEVELS[weakest + 1] ?? null;
 }
 
 const STRIP_EDGES = Array.from({ length: LAND.strips + 1 }, (_, i) => borderX(i));
@@ -79,6 +92,7 @@ export class MatchView {
   private readonly nameOf = new Map<string, string>();
   private readonly localPlayerId: string;
   private readonly wantsHints: boolean;
+  private readonly harder: Difficulty | null;
   /** The price of the dearest building. With less gold than this, the player may be saving up. */
   private readonly dearest: number;
   private lastHit = -Infinity;
@@ -93,6 +107,7 @@ export class MatchView {
     buildOptions: readonly Pick<BuildOption, 'cost'>[],
   ) {
     this.localPlayerId = localPlayerId;
+    this.harder = harderThan(setup, localPlayerId);
     this.dearest = Math.max(...buildOptions.map(({ cost }) => cost));
     this.wantsHints = setup.players.some(({ id, control }) => id === localPlayerId && control === 'human');
     for (const { id, name, side } of setup.players) {
@@ -143,6 +158,7 @@ export class MatchView {
       coreUnderAttack,
       notice: this.notice(match, localSide, coreUnderAttack, local?.gold ?? 0),
       winner: match.winner,
+      harder: this.harder,
     };
   }
 
