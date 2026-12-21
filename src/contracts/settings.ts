@@ -34,6 +34,8 @@ export interface Settings {
     /** Bars always show for the selection, and while the health bar key is held. */
     healthBars: 'selected' | 'damaged' | 'always';
     orderMarkers: boolean;
+    /** A ring in the side's own shape under every unit. */
+    sideRings: boolean;
     matchClock: boolean;
   };
   interface: {

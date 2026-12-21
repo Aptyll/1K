@@ -5,7 +5,7 @@ import type { Target } from './picking';
 import { Selection, choose } from './selection';
 
 const target = (id: number, x: number, z: number, more: Partial<Target> = {}): Target => ({
-  id, type: 'robot-scout', kind: 'unit', own: true, friendly: true, x, z, radius: 0.8, height: 2, health: 1, ...more,
+  id, type: 'robot-scout', kind: 'unit', side: 'robots', own: true, friendly: true, x, z, radius: 0.8, height: 2, health: 1, ...more,
 });
 const view: CameraView = { eye: [5, 40, 36], target: [5, 0, 0], fovY: 0.35 };
 const projection = new Projection(view, 1600, 900);

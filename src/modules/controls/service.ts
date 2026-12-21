@@ -3,6 +3,7 @@ import type {
   ActionId, CameraInput, CameraView, Command, ControlFeedback, Controls, Frame, Game, PointerMode, SettingsStore, Vec3,
 } from '@contracts';
 import { ACTIONS, buildingActions } from './actions';
+import { attackedAt } from './alerts';
 import { Bindings } from './bindings';
 import { cursorFor } from './cursors';
 import { Input } from './input';
@@ -14,6 +15,10 @@ import { Selection, choose } from './selection';
 import { BASE_RADIUS, Targets, basePosition } from './targets';
 
 const DOUBLE_MS = 350;
+/** Radius as a share of what it goes around, so that it sits outside the side ring. */
+const SELECTION_RING = 1.35;
+/** Upper face of every ring, just above the field's tiles. */
+const RING_TOP = 0.1;
 const MARKER_SECONDS = 0.45;
 const ALERTS_KEPT = 8;
 const ALERT_EVERY_SECONDS = 10;
@@ -42,6 +47,7 @@ export class ControlsService implements Controls {
   private targets: Targets | null = null;
   private draw: ReturnType<typeof createOverlay> | null = null;
 
+  private readonly alertListeners = new Set<(at: Point) => void>();
   private alerts: Point[] = [];
   private nextAlert = 0;
   private lastAlertAt = -Infinity;
@@ -148,6 +154,12 @@ export class ControlsService implements Controls {
   alert(x: number, z: number): void {
     this.alerts = [{ x, z }, ...this.alerts].slice(0, ALERTS_KEPT);
     this.nextAlert = 0;
+    for (const listener of this.alertListeners) listener({ x, z });
+  }
+
+  onAlert(listener: (at: Point) => void): () => void {
+    this.alertListeners.add(listener);
+    return () => void this.alertListeners.delete(listener);
   }
 
   takeCameraInput(): CameraInput {
@@ -443,7 +455,7 @@ export class ControlsService implements Controls {
 
   start(game: Game): void {
     this.game = game;
-    this.targets = new Targets(game.visuals);
+    this.targets = new Targets();
     this.draw = createOverlay(game.overlay('controls'));
     this.matchStarted();
   }
@@ -461,15 +473,20 @@ export class ControlsService implements Controls {
 
   frame({ time, dt, match, units, events }: Frame): void {
     const player = this.player();
+    // Before the update, while a unit that just died is still known.
+    for (const event of events) {
+      if (time - this.lastAlertAt < ALERT_EVERY_SECONDS) break;
+      const at = player && attackedAt(event, player, (id) => this.targets!.byId.get(id)?.own === true, this.projection());
+      if (!at) continue;
+      this.lastAlertAt = time;
+      this.alert(at.x, at.z);
+    }
     this.targets!.update(match, units, player);
     this.chosen.keepOnly((id) => this.targets!.byId.has(id));
     if (match.winner) this.stopTargeting();
 
-    for (const event of events) {
-      if (event.type !== 'base-hit' || event.side !== player?.side || time - this.lastAlertAt < ALERT_EVERY_SECONDS) continue;
-      this.lastAlertAt = time;
-      const { x, z } = basePosition(event.side);
-      this.alert(x, z);
+    for (const { x, z, radius, kind, side } of this.all()) {
+      if (kind === 'unit' && this.settings.current.gameplay.sideRings) this.ring(`controls-side-${side}`, x, z, radius);
     }
     this.drawSelection(dt);
 
@@ -498,16 +515,20 @@ export class ControlsService implements Controls {
     this.showCursor();
   }
 
+  /** The rings are made for a radius of 1 m. Lifting them as they shrink keeps their top at the same height. */
+  private ring(visual: string, x: number, z: number, radius: number, tint?: Vec3): void {
+    this.game!.scene.draw({ visual, position: [x, RING_TOP * (1 - radius), z], scale: radius, tint });
+  }
+
   private drawSelection(dt: number): void {
-    const { scene } = this.game!;
     const [own, enemy] = [this.colors.own.linear, this.colors.enemy.linear];
     for (const { x, z, radius, friendly } of this.selected()) {
-      scene.draw({ visual: 'controls-ring', position: [x, 0, z], scale: radius * 1.15, tint: friendly ? own : enemy });
+      this.ring('controls-ring', x, z, radius * SELECTION_RING, friendly ? own : enemy);
     }
     for (const marker of this.markers) {
       marker.age += dt;
       const left = 1 - marker.age / MARKER_SECONDS;
-      if (left > 0) scene.draw({ visual: 'controls-ring', position: [marker.x, 0, marker.z], scale: 1.4 * left, tint: marker.hostile ? enemy : own });
+      if (left > 0) this.ring('controls-ring', marker.x, marker.z, 1.4 * left, marker.hostile ? enemy : own);
     }
     this.markers = this.markers.filter(({ age }) => age < MARKER_SECONDS);
   }
