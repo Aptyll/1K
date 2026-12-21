@@ -3,9 +3,9 @@ import { mix, snapIn, span, easeIn } from '../motion';
 
 /** Colours and timing that only nature uses. */
 
-/** Linear RGB. The art guide allows nature one glow colour, blossom pink. */
-export const PINK: Vec3 = [2.4, 0.16, 0.85];
-export const BLUSH: Vec3 = [3.2, 1.5, 2.1];
+/** Linear RGB. The art guide allows nature one glow colour, blossom pink. Tone mapping pales anything much above 1. */
+export const PINK: Vec3 = [0.95, 0.06, 0.4];
+export const BLUSH: Vec3 = [1.2, 0.5, 0.82];
 /** Painted, not lit: healing and birth are never confused with harm. */
 export const LIME: Vec3 = [0.72, 0.85, 0.2];
 export const SHADE: Vec3 = [0.012, 0.018, 0.012];

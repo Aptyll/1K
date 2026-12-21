@@ -1,9 +1,9 @@
 import { headingOf } from '@contracts';
 import type { UnitState, Vec3 } from '@contracts';
-import type { EffectPlayer, Paint } from '../player';
-import type { Attack, SideEffects } from '../side';
 import { mix } from '../motion';
-import { blast, bud, burst, fall, flightTime, heal, lob, nick, sweep } from './effects';
+import type { EffectPlayer, Paint } from '../player';
+import type { Attack, Core, SideEffects } from '../side';
+import { blast, bud, burst, fall, flightTime, heal, lob, nick, shieldHit, sweep } from './effects';
 
 /** Beyond this many metres an attack is thrown instead of struck. */
 const REACH = 3.5;
@@ -17,12 +17,19 @@ const SWEEPERS: ReadonlySet<string> = new Set(['nature-giant']);
 /** Metres. */
 const SWEEP_REACH = 4.2;
 const SWEEP_HEIGHT = 1.1;
-/** Metres. Agreed with the robots' blast. */
-const BLAST_RADIUS = 14;
+/** Height in metres of the heart of nature's core. A guess until its model is in the game. */
+const HEART = 1.8;
 
 /** Bulk next to a runner. A stand-in, until visuals say how big they are. */
 const sizeOf = ({ maxHp }: Readonly<UnitState>): number => Math.min(2, Math.max(0.9, Math.sqrt(maxHp / 85)));
 const seedFrom = (player: EffectPlayer): number => Math.floor(player.random(0, 1e9));
+
+const heartOf = ({ x, z }: Core): Vec3 => [x, HEART, z];
+/** The way from the core to the shield that just broke: enemy side first, then the back, then the far side. */
+const shieldAngle = (towardsEnemy: 1 | -1, shieldsLeft: number): number => {
+  if (shieldsLeft === 1) return -Math.PI / 2;
+  return (shieldsLeft === 2) === (towardsEnemy === 1) ? 0 : Math.PI;
+};
 
 function strike(player: EffectPlayer, { from, to }: Attack, range: number): void {
   // On the near face of the target and towards the camera, where it can be seen.
@@ -56,7 +63,7 @@ function mend(player: EffectPlayer, unit: Readonly<UnitState>): void {
 export default {
   attacked(player, attack) {
     const range = Math.hypot(attack.to[0] - attack.from[0], attack.to[2] - attack.from[2]);
-    if (SWEEPERS.has(attack.attackerType)) sweepAcross(player, attack);
+    if (SWEEPERS.has(attack.attacker.type)) sweepAcross(player, attack);
     else if (range > REACH) throwPod(player, attack, range);
     else strike(player, attack, range);
   },
@@ -67,10 +74,14 @@ export default {
     player.play(fall([unit.x, 0, unit.z], sizeOf(unit), seedFrom(player), player.detail()), { priority: 'event' });
   },
   healed: mend,
+  coreHit(player, core) {
+    player.play(shieldHit(heartOf(core), core.towardsEnemy));
+  },
+  coreBlast(player, core, { radius, shieldsLeft }) {
+    player.play(blast(heartOf(core), shieldAngle(core.towardsEnemy, shieldsLeft), radius, seedFrom(player), player.detail()), { priority: 'event' });
+  },
   previews: {
     heal: (player, { unit }) => mend(player, unit),
-    sweep: (player, { unit, enemy }) => sweepAcross(player, { attackerId: unit.id, attackerType: unit.type, from: [unit.x, 1, unit.z], to: [enemy.x, 1, enemy.z] }),
-    // The rules have no core shields yet, so this is the only place to see one break.
-    blast: (player, { unit }) => player.play(blast([unit.x, 0, unit.z], BLAST_RADIUS, seedFrom(player), player.detail()), { priority: 'event' }),
+    sweep: (player, { unit, enemy }) => sweepAcross(player, { attacker: unit, from: [unit.x, 1, unit.z], to: [enemy.x, 1, enemy.z] }),
   },
 } satisfies SideEffects;

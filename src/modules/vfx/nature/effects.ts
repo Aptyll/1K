@@ -12,7 +12,8 @@ import { BLUSH, LIME, PINK, SHADE, TAU, easeInOut, lifeSize, pick, pickBetween }
  *   lob                   a pod in the air, and its shadow on the way to where it lands
  *   heal                  upright yellow-green seedlings: something got better
  *   bud                   a green bud opens: something arrived
- *   fall                  slow leaves and one pale flower: something is gone
+ *   fall                  wilted leaves and one pale flower: something is gone
+ *   shieldHit             pink petals close over a core's shield
  *
  * Pink glow is kept for harm. Pieces stay low or at the edge of a unit, so the
  * unit itself is always visible. `size` is 1 for a runner and about 2 for a tank,
@@ -89,56 +90,84 @@ export function sweep(at: Vec3, heading: number, reach: number, seed: number, de
   };
 }
 
-/** Both sides' core blasts gather, spread and end together. */
-const GATHERED = 0.25;
-const SPREAD = 0.9;
+/** Both sides' core blasts gather and spread on the same beat, so that neither feels stronger. */
+const GATHER = 0.25;
+const WAVE = 0.75;
 
-/** The core's shield breaks: petals are drawn in, then a standing wave of them rolls out to `radius`. */
-export function blast(at: Vec3, radius: number, seed: number, detail: number): Effect {
+/** A core's shield breaks: petals are drawn in, then a standing wave of them rolls out. `broken` is the ground angle of the lost shield. */
+export function blast(at: Vec3, broken: number, radius: number, seed: number, detail: number): Effect {
   const spin = pick(seed, 0) * TAU;
   return {
-    life: 1,
+    life: GATHER + WAVE,
     draw(age, paint) {
-      const drawnIn = span(age, 0, GATHERED);
+      const drawnIn = span(age, 0, GATHER);
       if (drawnIn < 1) {
-        const glow = mix(0.5, 3.4, easeIn(drawnIn));
-        paint.sprite({ shape: 'glow', position: [at[0], 1.4, at[2]], size: [glow, glow], color: BLUSH, rim: PINK, opacity: 0.8 * drawnIn, glow: 0.5, lift: 3 });
-        for (let i = 0; i < 10; i++) {
-          const angle = spin + (i / 10) * TAU + drawnIn * 1.6;
-          const away = mix(4, 0.3, easeIn(drawnIn));
+        const glow = mix(1, 6, easeIn(drawnIn));
+        paint.sprite({ shape: 'glow', position: at, size: [glow, glow], color: BLUSH, rim: PINK, opacity: 0.9 * drawnIn, glow: 0.5, lift: 3 });
+        for (let i = 0; i < 14; i++) {
+          const angle = spin + (i / 14) * TAU + drawnIn * 1.6;
+          const away = mix(6, 0.4, easeIn(drawnIn));
           paint.solid({
             visual: 'fx-nature-petal',
-            position: [at[0] + Math.sin(angle) * away, 1.2, at[2] + Math.cos(angle) * away],
+            position: [at[0] + Math.sin(angle) * away, at[1] + pickBetween(seed, i + 20, -0.9, 1.4) * (1 - drawnIn), at[2] + Math.cos(angle) * away],
             heading: angle + Math.PI,
             pitch: 1,
-            scale: 1.6 * Math.min(1, drawnIn * 5),
+            scale: 2 * Math.min(1, drawnIn * 5),
           });
         }
         return;
       }
-      const t = span(age, GATHERED, SPREAD);
-      const front = mix(1, radius, easeOut(t));
-      const left = 1 - easeIn(span(age, 0.6, 1));
+      const since = age - GATHER;
+      const front = mix(2, radius, easeOut(since / WAVE));
+      const left = 1 - easeIn(since / WAVE);
+      const flash = 1 - span(since, 0, 0.22);
+      if (flash > 0) paint.sprite({ shape: 'glow', position: at, size: [12, 12], color: BLUSH, rim: PINK, opacity: 0.8 * flash, glow: 0.5, lift: 4 });
       // A bright crest, and a wash behind it that fades in steps.
-      for (const [line, opacity] of [[Math.min(front, 2.6), 0.1], [Math.min(front, 1.8), 0.1], [Math.min(front, 1), 0.12], [0.22, 0.9]] as const) {
+      for (const [line, opacity] of [[Math.min(front * 0.3, 3), 0.12], [Math.min(front * 0.15, 1.5), 0.16], [0.3, 0.9]] as const) {
         paint.sprite({
           shape: 'ring', position: [at[0], 0.08, at[2]], size: [front * 2, front * 2], facing: 'ground',
-          color: opacity < 0.5 ? PINK : BLUSH, rim: PINK, opacity: opacity * left, glow: 0.3, line: line * left, lift: 0.5,
+          color: opacity < 0.5 ? PINK : BLUSH, rim: PINK, opacity: opacity * left, glow: 0.3, line, lift: 0.5,
         });
       }
-      const petals = Math.round(56 * Math.max(0.6, detail));
+      const petals = Math.round(80 * Math.max(0.6, detail));
       for (let i = 0; i < petals; i++) {
-        const angle = spin + ((i + pickBetween(seed, i + 1, -0.25, 0.25)) / petals) * TAU;
-        const away = front * (i % 2 ? 0.97 : 0.86) - pick(seed, i + 60) * 0.4;
-        const height = 0.45 + Math.abs(Math.sin(age * 9 + i * 1.9)) * 0.6;
+        const angle = spin + ((i + pickBetween(seed, i + 40, -0.25, 0.25)) / petals) * TAU;
+        const away = front * (i % 2 ? 0.98 : 0.88) - pick(seed, i + 140) * 0.5;
+        const bob = Math.sin(age * 9 + i * 1.9);
         paint.solid({
           visual: 'fx-nature-petal',
-          position: [at[0] + Math.sin(angle) * away, height * left, at[2] + Math.cos(angle) * away],
+          position: [at[0] + Math.sin(angle) * away, (0.5 + Math.abs(bob) * 0.7) * left, at[2] + Math.cos(angle) * away],
           heading: angle,
           // Standing up and leaning the way the wave rolls.
-          pitch: 0.5 + Math.sin(age * 9 + i * 1.9) * 0.35,
-          roll: pickBetween(seed, i + 120, -0.4, 0.4),
-          scale: pickBetween(seed, i + 180, 2.3, 3.4) * (i % 2 ? 1 : 0.7) * Math.min(1, 0.4 + t * 3) * left,
+          pitch: 0.5 + bob * 0.35,
+          roll: pickBetween(seed, i + 240, -0.4, 0.4),
+          // They swell as they spread, so the wave stays whole.
+          scale: pickBetween(seed, i + 340, 0.8, 1.2) * mix(2, 4.5, span(front, 2, 16)) * (i % 2 ? 1 : 0.7) * left,
+        });
+      }
+      // What is left of the shield flies off on its own side.
+      for (let i = 0; i < 6; i++) {
+        const angle = broken + pickBetween(seed, i + 440, -0.9, 0.9);
+        const speed = pickBetween(seed, i + 450, 6, 13);
+        fling(paint, 'fx-nature-sepal', [at[0] + Math.cos(angle), at[1], at[2] + Math.sin(angle)], since, WAVE, 1,
+          [Math.cos(angle) * speed, pickBetween(seed, i + 460, 4, 9), Math.sin(angle) * speed], 14, seed + i * 19);
+      }
+    },
+  };
+}
+
+/** The core is struck: petals close for a moment over the shield on the enemy side. */
+export function shieldHit(at: Vec3, towardsEnemy: 1 | -1): Effect {
+  const life = 0.3;
+  return {
+    life,
+    draw(age, { sprite }) {
+      const left = 1 - age / life;
+      for (const turn of [-0.5, 0, 0.5]) {
+        const out = [Math.cos(turn) * towardsEnemy, Math.sin(turn)] as const;
+        sprite({
+          shape: 'leaf', position: [at[0] + out[0] * 1.5, at[1], at[2] + out[1] * 1.5], size: [2, 0.8],
+          facing: { right: [0, 1, 0], up: [-out[1], 0, out[0]] }, color: PINK, rim: BLUSH, opacity: 0.8 * left, glow: 0.4, lift: 0.4,
         });
       }
     },
@@ -325,7 +354,7 @@ export function bud(at: Vec3, size: number, seed: number, detail: number): Effec
   };
 }
 
-/** The unit comes apart into leaves that drift down, and one flower grows where it stood. */
+/** The unit comes apart into wilted leaves that drift down, and one flower grows where it stood. */
 export function fall(at: Vec3, size: number, seed: number, detail: number): Effect {
   return {
     life: 1.3,
@@ -342,7 +371,7 @@ export function fall(at: Vec3, size: number, seed: number, detail: number): Effe
         const sway = Math.sin(age * 7 + i * 1.7) * 0.14 * size * t;
         const y = mix(size * 0.6, top, easeOut(clamp01(age / 0.25))) * (1 - easeInOut(span(age, 0.2, life)));
         paint.solid({
-          visual: 'fx-nature-leaf',
+          visual: 'fx-nature-husk',
           position: [at[0] + Math.sin(angle) * away + sway, y + 0.06, at[2] + Math.cos(angle) * away],
           heading: angle + age * pickBetween(seed, i + 80, -3, 3),
           pitch: 1.2 + Math.sin(age * 7 + i * 1.7) * 0.6,

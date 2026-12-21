@@ -23,9 +23,10 @@ COLORS = {
     "deep": ("#2C7A4B", 0),
     "lime": ("#CBE06A", 0.15),
     "plum": ("#5E3350", 0),
-    "pink": ("#FF4FA8", 0.55),
-    "hot": ("#FF4FA8", 1.6),
-    "blush": ("#FFC9E2", 0.75),
+    "pink": ("#FF4FA8", 0.12),
+    "hot": ("#FF4FA8", 0.4),
+    "blush": ("#FFC9E2", 0.25),
+    "dry": ("#A08468", 0),
     "pale": ("#F6D3E1", 0),
 }
 
@@ -238,6 +239,11 @@ def leaf():
     return centered(blade(0.5, 0.26, lambda u, inner: "lime" if u > 0.66 else "jade", cup=0.1, curl=0.8, crease=0.45, thick=0.045, peak=0.4, tip=1.3))
 
 
+def husk():
+    """A leaf that has wilted. Dying must not look like healing."""
+    return centered(blade(0.5, 0.24, lambda u, inner: "dry" if u > 0.5 else "plum", cup=0.5, curl=1.5, crease=0.5, thick=0.045, peak=0.4, tip=1.3))
+
+
 def thorn():
     """Stands on the ground and hooks towards +Z."""
     u = np.linspace(0, 1, 11)
@@ -268,14 +274,14 @@ def slash():
     rings = []
     for a, b in zip(angles, body):
         out = np.array([np.sin(a), 0, np.cos(a)])
-        wide, tall = 0.145 * b + 0.004, 0.06 * b + 0.003
-        rings.append([out * (1 - 0.2 * b + wide * np.cos(t)) + np.array([0, tall * np.sin(t), 0]) for t in np.arange(10) / 10 * 2 * np.pi])
-    model = loft(rings, lambda along, side: "blush" if side < 0.2 or side > 0.8 else "hot")
-    spike = blade(0.3, 0.17, lambda u, inner: "blush", cup=0, thick=0.07, peak=0.25, steps=6, across=4, tip=1.4)
+        wide, tall = 0.06 * b + 0.004, 0.045 * b + 0.003
+        rings.append([out * (1 - 0.08 * b + wide * np.cos(t)) + np.array([0, tall * np.sin(t), 0]) for t in np.arange(10) / 10 * 2 * np.pi])
+    model = loft(rings, lambda along, side: "blush" if side < 0.15 or side > 0.85 else "hot")
+    spike = blade(0.2, 0.1, lambda u, inner: "hot", cup=0, thick=0.07, peak=0.25, steps=6, across=4, tip=1.4)
     for i in (9, 12, 15, 18, 20):
         a, b = np.degrees(angles[i]), body[i]
         out = np.array([np.sin(angles[i]), 0, np.cos(angles[i])])
-        model.add(spike, turn(y=a - 38) @ turn(x=90) * (0.55 + 0.5 * b), out * (1 - 0.2 * b + 0.1 * b))
+        model.add(spike, turn(y=a - 38) @ turn(x=90) * (0.55 + 0.5 * b), out * (1 - 0.05 * b))
     return model
 
 
@@ -368,7 +374,7 @@ def pair():
     return centered(model)
 
 
-MODELS = [petal, leaf, thorn, pod, slash, flash, ring, sprout, sepal, bloom, fiddlehead, pair]
+MODELS = [petal, leaf, husk, thorn, pod, slash, flash, ring, sprout, sepal, bloom, fiddlehead, pair]
 
 if __name__ == "__main__":
     chosen = sys.argv[1:]
