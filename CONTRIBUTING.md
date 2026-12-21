@@ -126,8 +126,9 @@ The exact values are in [`src/contracts/world.ts`](src/contracts/world.ts).
 - **Textures:** square powers of two, 1024 for a unit and at most 2048, packed inside the `.glb`.
 - **Clips:** `idle`, `move`, `attack`, `death`, `spawn`. Looping clips start and end on the same pose.
 
-**The renderer does not show textures, skeletons or clips yet.** It draws each material's base colour and
-emission in the rest pose. Export them anyway, because the rendering module will pick them up.
+**The renderer does not show skeletons or clips yet.** It draws models in the rest pose. Export them anyway,
+because the rendering module will pick them up. Textures and materials work, and
+[`src/modules/rendering/README.md`](src/modules/rendering/README.md) lists what a material can use.
 
 ## Speed budgets
 

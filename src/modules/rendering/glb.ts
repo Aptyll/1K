@@ -1,67 +1,92 @@
-import type { Vec3 } from '@contracts';
+import { openGlb } from './gltf';
+import type { GltfMaterial, GltfTextureInfo, OpenedGlb } from './gltf';
+import { DEFAULT_MATERIAL, TEXTURE_SLOTS } from './material';
+import type { Material, TextureSlot, TextureUse } from './material';
 import { fromTranslationRotationScale, identity, multiply } from './matrix';
 import type { Mat4 } from './matrix';
 import { MeshBuilder } from './mesh';
-import type { Mesh } from './mesh';
+import type { Model } from './mesh';
 
-/**
- * Reads a .glb as one still mesh with flat material colours. Textures, skins
- * and animation clips are skipped for now, so the model shows in its rest pose.
- */
-interface Gltf {
-  extensionsRequired?: string[];
-  scene?: number;
-  scenes?: { nodes?: number[] }[];
-  nodes?: { mesh?: number; children?: number[]; matrix?: number[]; translation?: Vec3; rotation?: number[]; scale?: Vec3 }[];
-  meshes?: { primitives: { attributes: Record<string, number>; indices?: number; material?: number; mode?: number }[] }[];
-  materials?: {
-    pbrMetallicRoughness?: { baseColorFactor?: number[] };
-    emissiveFactor?: Vec3;
-    extensions?: { KHR_materials_emissive_strength?: { emissiveStrength?: number } };
-  }[];
-  accessors?: { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string; sparse?: unknown }[];
-  bufferViews?: { byteOffset?: number; byteLength: number; byteStride?: number }[];
+const TRIANGLES = 4;
+const BLENDING = { OPAQUE: 'opaque', MASK: 'cutout', BLEND: 'blended' } as const;
+const WRAPPING: Record<number, GPUAddressMode> = { 33071: 'clamp-to-edge', 33648: 'mirror-repeat' };
+
+type UvTransform = NonNullable<NonNullable<GltfTextureInfo['extensions']>['KHR_texture_transform']>;
+
+const textureInfos = (material: GltfMaterial | undefined): Partial<Record<TextureSlot, GltfTextureInfo>> => ({
+  color: material?.pbrMetallicRoughness?.baseColorTexture,
+  surface: material?.pbrMetallicRoughness?.metallicRoughnessTexture,
+  normal: material?.normalTexture,
+  emission: material?.emissiveTexture,
+  occlusion: material?.occlusionTexture,
+});
+
+/** The one UV map and transform that all textures of a material use. */
+function uvSource(material: GltfMaterial | undefined): { attribute: string; transform?: UvTransform } {
+  const sources = Object.values(textureInfos(material)).flatMap((info) => {
+    if (!info) return [];
+    const { texCoord, offset = [0, 0], rotation = 0, scale = [1, 1] } = info.extensions?.KHR_texture_transform ?? {};
+    return [{ attribute: `TEXCOORD_${texCoord ?? info.texCoord ?? 0}`, transform: { offset, rotation, scale } as UvTransform }];
+  });
+  const [first = { attribute: 'TEXCOORD_0' }, ...others] = sources;
+  if (others.some((other) => JSON.stringify(other) !== JSON.stringify(first))) {
+    throw new Error(`the textures of "${material?.name}" must all use the same UV map and mapping`);
+  }
+  return first;
 }
 
-/** Required extensions that can be ignored without reading the mesh wrongly. */
-const HARMLESS_EXTENSIONS = new Set(['KHR_materials_emissive_strength', 'KHR_texture_transform']);
-const COMPONENTS: Record<string, number> = { SCALAR: 1, VEC3: 3 };
-const TRIANGLES = 4;
-
-export function meshFromGlb(data: ArrayBuffer): Mesh {
-  const file = new DataView(data);
-  if (data.byteLength < 20 || file.getUint32(0, true) !== 0x46546c67) throw new Error('not a .glb file');
-  const jsonLength = file.getUint32(12, true);
-  const gltf: Gltf = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, jsonLength)));
-  const binaryStart = 20 + jsonLength + 8;
-
-  const unsupported = (gltf.extensionsRequired ?? []).filter((name) => !HARMLESS_EXTENSIONS.has(name));
-  if (unsupported.length) throw new Error(`export it without ${unsupported.join(', ')}`);
-
-  function read(index: number): Float32Array | Uint32Array {
-    const accessor = gltf.accessors![index]!;
-    if (accessor.bufferView === undefined || accessor.sparse) throw new Error('sparse data is not supported');
-    const view = gltf.bufferViews![accessor.bufferView]!;
-    const readers: Record<number, [number, (offset: number) => number]> = {
-      5121: [1, (offset) => file.getUint8(offset)],
-      5123: [2, (offset) => file.getUint16(offset, true)],
-      5125: [4, (offset) => file.getUint32(offset, true)],
-      5126: [4, (offset) => file.getFloat32(offset, true)],
-    };
-    const reader = readers[accessor.componentType];
-    const width = COMPONENTS[accessor.type];
-    if (!reader || !width) throw new Error(`unsupported vertex data (${accessor.type} ${accessor.componentType})`);
-    const [bytes, readValue] = reader;
-    const stride = view.byteStride ?? bytes * width;
-    const start = binaryStart + (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-    const out = accessor.componentType === 5126 ? new Float32Array(accessor.count * width) : new Uint32Array(accessor.count * width);
-    for (let i = 0; i < accessor.count; i++) {
-      for (let c = 0; c < width; c++) out[i * width + c] = readValue(start + i * stride + c * bytes);
-    }
-    return out;
+function transformUvs(uvs: ArrayLike<number>, { offset = [0, 0], rotation = 0, scale = [1, 1] }: UvTransform): Float32Array {
+  const [cos, sin] = [Math.cos(rotation), Math.sin(rotation)];
+  const out = new Float32Array(uvs.length);
+  for (let i = 0; i < uvs.length; i += 2) {
+    const [u, v] = [uvs[i]! * scale[0], uvs[i + 1]! * scale[1]];
+    out[i] = cos * u + sin * v + offset[0];
+    out[i + 1] = -sin * u + cos * v + offset[1];
   }
+  return out;
+}
 
-  const builder = new MeshBuilder();
+function readMaterial(glb: OpenedGlb, source: GltfMaterial): Material {
+  const { gltf } = glb;
+  const pbr = source.pbrMetallicRoughness ?? {};
+  const [r = 1, g = 1, b = 1, a = 1] = pbr.baseColorFactor ?? [];
+  const glow = source.emissiveFactor ?? [0, 0, 0];
+  const strength = source.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
+  const textures: Partial<Record<TextureSlot, TextureUse>> = {};
+  const infos = textureInfos(source);
+  for (const slot of TEXTURE_SLOTS) {
+    const info = infos[slot];
+    if (!info) continue;
+    const texture = gltf.textures![info.index]!;
+    const image = texture.extensions?.EXT_texture_webp?.source ?? texture.source;
+    if (image === undefined) throw new Error(`"${source.name}" has a texture without an image`);
+    const sampler = texture.sampler === undefined ? undefined : gltf.samplers![texture.sampler];
+    textures[slot] = { image, wrapU: WRAPPING[sampler?.wrapS ?? 0] ?? 'repeat', wrapV: WRAPPING[sampler?.wrapT ?? 0] ?? 'repeat' };
+  }
+  return {
+    name: source.name ?? '',
+    color: [r, g, b, a],
+    emission: [glow[0] * strength, glow[1] * strength, glow[2] * strength],
+    metallic: pbr.metallicFactor ?? 1,
+    roughness: pbr.roughnessFactor ?? 1,
+    bumpiness: source.normalTexture?.scale ?? 1,
+    occlusion: source.occlusionTexture?.strength ?? 1,
+    cutoff: source.alphaCutoff ?? 0.5,
+    blending: BLENDING[source.alphaMode ?? 'OPAQUE'],
+    doubleSided: source.doubleSided ?? false,
+    textures,
+  };
+}
+
+/** Reads a .glb as one still model in its rest pose. Skins and animation clips are skipped. */
+export function modelFromGlb(data: ArrayBuffer): Model {
+  const glb = openGlb(data);
+  const { gltf, read } = glb;
+  const materials = (gltf.materials ?? []).map((material) => readMaterial(glb, material));
+  // Surfaces without a material use this last one.
+  materials.push(DEFAULT_MATERIAL);
+
+  const builder = new MeshBuilder(materials);
   function visit(nodeIndex: number, parent: Mat4): void {
     const node = gltf.nodes![nodeIndex]!;
     const local = node.matrix
@@ -70,15 +95,27 @@ export function meshFromGlb(data: ArrayBuffer): Mesh {
     const world = multiply(parent, local);
     for (const primitive of node.mesh === undefined ? [] : gltf.meshes![node.mesh]!.primitives) {
       if ((primitive.mode ?? TRIANGLES) !== TRIANGLES) continue;
-      const { POSITION, NORMAL } = primitive.attributes;
+      const { POSITION, NORMAL, COLOR_0 } = primitive.attributes;
       if (POSITION === undefined || NORMAL === undefined) throw new Error('export it with normals');
+      const material = primitive.material ?? materials.length - 1;
+      const { attribute, transform } = uvSource(gltf.materials?.[material]);
+      const uvAccessor = primitive.attributes[attribute];
+      if (uvAccessor === undefined && Object.keys(materials[material]!.textures).length) {
+        throw new Error(`"${materials[material]!.name}" has textures, but a mesh that uses it has no UV map`);
+      }
+      const uvs = uvAccessor === undefined ? undefined : read(uvAccessor);
       const positions = read(POSITION);
-      const indices = primitive.indices === undefined ? Uint32Array.from({ length: positions.length / 3 }, (_, i) => i) : read(primitive.indices);
-      const material = primitive.material === undefined ? undefined : gltf.materials![primitive.material];
-      const [r = 1, g = 1, b = 1] = material?.pbrMetallicRoughness?.baseColorFactor ?? [];
-      const strength = material?.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
-      const emission = material?.emissiveFactor ?? [0, 0, 0];
-      builder.add(positions, read(NORMAL), indices, world, [r, g, b], [emission[0] * strength, emission[1] * strength, emission[2] * strength]);
+      builder.add(
+        {
+          positions,
+          normals: read(NORMAL),
+          indices: primitive.indices === undefined ? Uint32Array.from({ length: positions.length / 3 }, (_, i) => i) : read(primitive.indices),
+          uvs: uvs && transform ? transformUvs(uvs, transform) : uvs,
+          colors: COLOR_0 === undefined ? undefined : read(COLOR_0),
+          material,
+        },
+        world,
+      );
     }
     for (const child of node.children ?? []) visit(child, world);
   }
@@ -86,5 +123,9 @@ export function meshFromGlb(data: ArrayBuffer): Mesh {
 
   const mesh = builder.build();
   if (!mesh.indices.length) throw new Error('it contains no triangles');
-  return mesh;
+  const images = (gltf.images ?? []).map(({ bufferView, mimeType = 'image/png' }, i) => {
+    if (bufferView === undefined) throw new Error(`image ${i} is not packed inside the .glb`);
+    return { bytes: glb.bytes(bufferView), type: mimeType };
+  });
+  return { mesh, materials, images };
 }
