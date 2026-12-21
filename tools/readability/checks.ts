@@ -357,10 +357,11 @@ export function fullPlots(options: readonly BuildOption[]): BuildingState[] {
       const option = suited[i % Math.max(1, suited.length)];
       if (!option) return [];
       const { building: type, role } = option;
-      return [{
+      const building: Partial<BuildingState> = {
         id: 1000 + plot, type, role, side, ownerId: side, plot, hp: 100, maxHp: 100, level: 1,
         rally: null, links: [], growth: 0, strength: 1, upgradeCost: null, sellValue: 0,
-      } as BuildingState];
+      };
+      return [building as BuildingState];
     });
   });
 }

@@ -72,15 +72,15 @@ export class Stage {
     };
     const simulation = services.simulation(setup);
     let stage: Stage;
-    // Asserted, here and for units and buildings, so that a new field in a contract does not break this tool.
-    const game = {
+    // Partial, here and for units and buildings, so that a new field in a contract does not break this tool.
+    const parts: Partial<Game> = {
       scene: {
-        draw: (item: DrawItem) => void stage.drawn.push(item),
-        addStatic(items: readonly DrawItem[]) {
+        draw: (item) => void stage.drawn.push(item),
+        addStatic(items) {
           stage.statics.add(items);
           return () => void stage.statics.delete(items);
         },
-        clipLength: (...clip: Parameters<Renderer['scene']['clipLength']>) => renderer.scene.clipLength(...clip),
+        clipLength: (...clip) => renderer.scene.clipLength(...clip),
       },
       visuals,
       settings,
@@ -91,8 +91,10 @@ export class Stage {
       send() {},
       startMatch() {},
       leaveMatch() {},
+      playAgain() {},
       overlay: () => document.createElement('div'),
-    } as Game;
+    };
+    const game = parts as Game;
     stage = new Stage(canvas, renderer, view, services.lighting().update(1), game);
     for (const module of modules) {
       if (NOT_ON_THE_BATTLEFIELD.includes(module.id) || (only && !only.includes(module.id))) continue;
@@ -134,10 +136,11 @@ export class Stage {
     const states = units.map(({ visual, side, x, z, turned = 0 }, index): UnitState => {
       const angle = (turned * Math.PI) / 180;
       const ahead = side === 'robots' ? 1 : -1;
-      return {
+      const state: Partial<UnitState> = {
         id: index + 1, type: visual, role: roles.get(visual) ?? 'runner', side, ownerId: side, x, z,
         dirX: Math.cos(angle) * ahead, dirZ: Math.sin(angle), hp: 100, maxHp: 100, action: 'move', order: 'march', goal: null,
-      } as UnitState;
+      };
+      return state as UnitState;
     });
     const frame: Frame = {
       time: 1,

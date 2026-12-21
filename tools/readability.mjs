@@ -34,7 +34,7 @@ await server.listen();
 const browser = await chromium.launch({
   args: [
     '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan',
-    '--use-vulkan=swiftshader', '--use-angle=vulkan', '--disable-vulkan-surface',
+    '--use-vulkan=swiftshader', '--use-angle=swiftshader', '--disable-vulkan-surface',
   ],
 });
 /** The examples share the processor's cores. */
