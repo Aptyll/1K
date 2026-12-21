@@ -292,7 +292,7 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
     previewBuild(playerId, type, plot) {
       const player = state.players.find(({ id }) => id === playerId);
       const option = buildOptions.find((o) => o.building === type && o.side === player?.side);
-      if (!player || !option) return { problem: 'Not available', fits: false, linksTo: [], pay: 0 };
+      if (!player || !option) return { problem: 'Not available', fits: false, linksTo: [], strength: 1, pay: 0 };
       return previewPlot(state, player, option.role, plot);
     },
     step(commands) {

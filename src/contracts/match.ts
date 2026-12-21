@@ -175,6 +175,8 @@ export interface PlotPreview {
   /** The plot suits it. False for a taken plot or the wrong land, but not for a lack of gold. */
   fits: boolean;
   linksTo: number[];
+  /** The strength it would start with, as a multiplier. Its new links also strengthen the neighbours. */
+  strength: number;
   /** Harvesters only: gold per beat. */
   pay: number;
 }

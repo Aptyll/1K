@@ -73,6 +73,7 @@ test('robot neighbours of a different kind link, and nature grows', () => {
   const simulation = createSimulation(quiet);
   run(simulation, 1, [build(0, 'runner'), build(1), build(24, 'tank', 'b')]);
   const [runner, , grove] = simulation.state.buildings;
+  expect(simulation.previewBuild('a', 'robot-shooter-foundry', 3)).toMatchObject({ linksTo: [runner!.id], strength: 1 + TUNING.linkBonus });
   expect(runner!.links).toHaveLength(1);
   expect(runner!.strength).toBeCloseTo(1 + TUNING.linkBonus);
   // Keep the units at home, so that the grove survives.

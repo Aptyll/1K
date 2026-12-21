@@ -46,7 +46,7 @@ export const TUNING = {
 
   captureSeconds: 3,
   /** Extra damage a side deals for each strip it has lost. */
-  corneredPerStrip: 0.1,
+  corneredPerStrip: 0.14,
   /** How near an enemy unit or building must be for a unit to turn towards it. */
   sight: 9,
   buildingSight: 6,
@@ -63,13 +63,13 @@ export const TUNING = {
   /** Extra building health for each level above 1. */
   levelHealth: 0.5,
   /** Robots: bonus for each neighbour of a different kind. */
-  linkBonus: 0.08,
+  linkBonus: 0.06,
   /** Nature: beats survived to reach each stage, and the bonus per stage. */
-  growthBeats: [4, 10],
-  growthBonus: 0.15,
+  growthBeats: [3, 8],
+  growthBonus: 0.2,
 
   /** Unit buildings shoot at attackers. Damage is per level. */
-  turret: { damage: 18, cooldown: 1, range: 12 },
+  turret: { damage: 28, cooldown: 1, range: 12 },
 
   core: {
     shields: 3,
