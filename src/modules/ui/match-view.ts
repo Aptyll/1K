@@ -1,8 +1,14 @@
 import { LAND, TICKS_PER_SECOND, borderX } from '@contracts';
-import type { MatchEvent, MatchSession, MatchState, PlayerState, Side } from '@contracts';
+import type { BuildOption, MatchEvent, MatchSession, MatchState, PlayerState, Side } from '@contracts';
 
 /** How long after a hit the core still counts as under attack, in seconds. */
 const ALERT_TIME = 4;
+/** A damage bonus below this is left out, because the border moves back and forth all the time. */
+const CORNERED_FROM = 1.2;
+/** How long the damage bonus is explained when it first appears, in seconds. */
+const EXPLAIN_TIME = 7;
+/** Waves without building before the player gets a hint. */
+const IDLE_WAVES = 2;
 
 export interface Teammate {
   id: string;
@@ -17,8 +23,14 @@ export interface SideView {
   maxHp: number;
   /** Shields left on the core, or null if the rules have none. */
   shields: number | null;
-  /** Damage multiplier of a side that is pushed back. 1 is no bonus. */
+  /** Damage multiplier of a side that is pushed far back, or else 1. */
   cornered: number;
+}
+
+/** One line under the scoreboard. */
+export interface Notice {
+  kind: 'danger' | 'hint';
+  text: string;
 }
 
 /**
@@ -46,6 +58,7 @@ export interface HudView {
   incomePer: 'second' | 'wave';
   teammates: Teammate[];
   coreUnderAttack: boolean;
+  notice: Notice | null;
   winner: Side | 'draw' | null;
 }
 
@@ -56,10 +69,20 @@ export class MatchView {
   private readonly names: Record<Side, string[]> = { robots: [], nature: [] };
   private readonly nameOf = new Map<string, string>();
   private readonly localPlayerId: string;
+  private readonly wantsHints: boolean;
+  /** The price of the dearest building. With less gold than this, the player may be saving up. */
+  private readonly dearest: number;
   private lastHit = -Infinity;
+  private lastBuilt: number | null = null;
+  private readonly corneredSince: Partial<Record<Side, number>> = {};
 
-  constructor({ setup, localPlayerId }: Pick<MatchSession, 'setup' | 'localPlayerId'>) {
+  constructor(
+    { setup, localPlayerId }: Pick<MatchSession, 'setup' | 'localPlayerId'>,
+    buildOptions: readonly Pick<BuildOption, 'cost'>[],
+  ) {
     this.localPlayerId = localPlayerId;
+    this.dearest = Math.max(...buildOptions.map(({ cost }) => cost));
+    this.wantsHints = setup.players.some(({ id, control }) => id === localPlayerId && control === 'human');
     for (const { id, name, side } of setup.players) {
       this.names[side].push(name);
       this.nameOf.set(id, name);
@@ -69,7 +92,16 @@ export class MatchView {
   read(match: Readonly<MatchState>, events: readonly MatchEvent[]): HudView {
     const local = match.players.find(({ id }) => id === this.localPlayerId);
     const localSide = local?.side ?? 'robots';
-    if (events.some((event) => event.type === 'base-hit' && event.side === localSide)) this.lastHit = match.tick;
+    for (const event of events) {
+      if (event.type === 'base-hit' && event.side === localSide) this.lastHit = match.tick;
+      const built = event.type === 'building-placed' || event.type === 'building-upgraded';
+      if (built && event.building.ownerId === this.localPlayerId) this.lastBuilt = match.tick;
+    }
+    const cornered = (side: Side): number => (match.cornered[side] >= CORNERED_FROM ? match.cornered[side] : 1);
+    for (const side of ['robots', 'nature'] as const) {
+      if (cornered(side) > 1) this.corneredSince[side] ??= match.tick;
+    }
+    const coreUnderAttack = !match.winner && match.tick - this.lastHit < ALERT_TIME * TICKS_PER_SECOND;
     const isTeammate = ({ id, side }: PlayerState) => side === localSide && id !== this.localPlayerId;
     const played = Math.floor(match.tick / TICKS_PER_SECOND);
     const { land, beat } = match;
@@ -77,7 +109,7 @@ export class MatchView {
     const sideView = (side: Side): SideView => ({
       names: this.names[side],
       ...match.bases[side],
-      cornered: match.cornered[side],
+      cornered: cornered(side),
     });
     return {
       localSide,
@@ -95,9 +127,26 @@ export class MatchView {
       teammates: match.players
         .filter(isTeammate)
         .map(({ id, gold }) => ({ id, name: this.nameOf.get(id) ?? id, gold: Math.floor(gold) })),
-      coreUnderAttack: !match.winner && match.tick - this.lastHit < ALERT_TIME * TICKS_PER_SECOND,
+      coreUnderAttack,
+      notice: coreUnderAttack ? { kind: 'danger', text: 'Your core is under attack' } : this.hint(match, localSide, local?.gold ?? 0),
       winner: match.winner,
     };
+  }
+
+  private hint({ tick, winner, beat }: Readonly<MatchState>, localSide: Side, gold: number): Notice | null {
+    if (winner || !this.wantsHints) return null;
+    const idleWaves = (tick - (this.lastBuilt ?? 0)) / beat.everyTicks;
+    if (this.lastBuilt === null && idleWaves >= 0.5) {
+      return { kind: 'hint', text: 'Choose a building below to start your army' };
+    }
+    const explains = (side: Side) => tick - (this.corneredSince[side] ?? -Infinity) < EXPLAIN_TIME * TICKS_PER_SECOND;
+    const enemySide = localSide === 'robots' ? 'nature' : 'robots';
+    if (explains(localSide)) return { kind: 'hint', text: 'You are cornered, so your units hit harder' };
+    if (explains(enemySide)) return { kind: 'hint', text: 'The enemy is cornered, so their units hit harder' };
+    if (idleWaves >= IDLE_WAVES && gold >= this.dearest) {
+      return { kind: 'hint', text: `You have ${Math.floor(gold)} gold to spend. Build or upgrade` };
+    }
+    return null;
   }
 }
 

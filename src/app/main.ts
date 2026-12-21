@@ -3,6 +3,7 @@ import { createGallery } from './gallery';
 import { createLocalSession } from './local-channel';
 import { MatchRunner } from './match-runner';
 import { collectServices, loadModules, loadVisuals } from './registry';
+import { createRematch } from './rematch';
 import { createStats } from './stats';
 
 /**
@@ -67,6 +68,10 @@ async function start(): Promise<void> {
     leaveMatch() {
       const handled = instances.some((instance) => instance.matchLeft?.());
       if (!handled) game.startMatch(createLocalSession(Date.now() % 1_000_000));
+    },
+    playAgain() {
+      const rematch = createRematch(instances, match.session, Date.now() % 1_000_000);
+      if (rematch) game.startMatch(rematch);
     },
     overlay(moduleId) {
       let layer = layers.get(moduleId);

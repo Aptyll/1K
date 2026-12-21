@@ -175,7 +175,7 @@
   /* The page pins every canvas to the window, so undo that here. */
   & .minimap canvas { position: static; pointer-events: auto; display: block; width: calc(340 * var(--hud-u)); aspect-ratio: var(--aspect); }
 
-  & .alert {
+  & .notice {
     position: absolute;
     top: calc(92 * var(--hud-u));
     left: 50%;
@@ -183,10 +183,10 @@
     padding: calc(8 * var(--hud-u)) calc(16 * var(--hud-u));
     transform: translateX(-50%);
     background: var(--hud-plate);
-    color: var(--hud-danger);
     font-size: calc(20 * var(--hud-u));
   }
-  & .alert:empty { visibility: hidden; }
+  & .notice[data-kind='danger'] { color: var(--hud-danger); }
+  & .notice:empty { visibility: hidden; }
 
   & .result {
     position: absolute;
@@ -202,6 +202,21 @@
   & .result .sigil { width: calc(56 * var(--hud-u)); height: calc(56 * var(--hud-u)); }
   & .result h1 { margin: 0; font-size: calc(72 * var(--hud-u)); font-weight: 600; }
   & .result p { margin: 0; color: var(--hud-muted); font-size: calc(22 * var(--hud-u)); }
+  & .result div { display: flex; gap: calc(12 * var(--hud-u)); margin-top: calc(14 * var(--hud-u)); }
+  & .result button {
+    pointer-events: auto;
+    padding: calc(13 * var(--hud-u)) calc(26 * var(--hud-u));
+    border: 0;
+    border-radius: calc(6 * var(--hud-u));
+    background: #ffd9a0;
+    color: #1b1f27;
+    font: inherit;
+    font-size: calc(21 * var(--hud-u));
+    cursor: pointer;
+  }
+  & .result .plain { background: rgb(255 255 255 / 0.14); color: var(--hud-text); }
+  & .result button:hover { filter: brightness(1.15); }
+  & .result button:focus-visible { outline: 2px solid var(--hud-text); outline-offset: 2px; }
 
   & .build-placeholder { position: absolute; bottom: 20px; width: 100%; display: flex; gap: 8px; justify-content: center; }
   & .build-placeholder button { pointer-events: auto; padding: 10px 18px; font-size: 16px; }
@@ -209,7 +224,7 @@
   /* In a narrow window the side panels move below the scoreboard. */
   @media (max-width: 1180px) {
     & .wallet, & .team { top: calc(88 * var(--hud-u)); }
-    & .alert { top: calc(140 * var(--hud-u)); }
+    & .notice { top: calc(140 * var(--hud-u)); }
   }
 
   &[data-hide-clock] time { visibility: hidden; }
