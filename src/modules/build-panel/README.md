@@ -6,7 +6,7 @@ Where players buy, place, upgrade and sell buildings, and see what they have sel
 
 | Where | What |
 | --- | --- |
-| Bottom centre | One card per building: price, key and a tooltip. A hint shows until the first building stands. |
+| Bottom centre | One card per building: price, key and a tooltip. Hints on placing and orders show until the player owns three buildings. |
 | Bottom right | The selection, with its orders or its upgrade and sell buttons |
 | On the field | While placing: free plots, what each one gives, and why a plot is refused. For a selected building: its links and gathering point. |
 

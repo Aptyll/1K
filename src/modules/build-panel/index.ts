@@ -5,6 +5,9 @@ import { createPlacement } from './placement';
 import { createSelectionCard } from './selection-card';
 import { Catalog, describeSelection } from './view';
 
+/** Width of the minimap, the bar and the selection side by side, in widths of the bar. */
+const ROW_WIDTH = 2.46;
+
 /** The hints stop once the player owns this many buildings. */
 const BUILDINGS_TO_LEARN = 3;
 
@@ -18,6 +21,10 @@ export default {
     const selection = createSelectionCard(game);
     const placement = createPlacement(game);
     layer.append(placement.element, bar.element, selection.element);
+    // The size of the bar follows both the window and the player's interface size.
+    const fit = new ResizeObserver(() => layer.classList.toggle('stacked', layer.clientWidth < bar.element.offsetWidth * ROW_WIDTH));
+    fit.observe(layer);
+    fit.observe(bar.element);
 
     let overPanel = false;
     for (const panel of [bar.element, selection.element]) {
@@ -42,13 +49,13 @@ export default {
     }
     matchStarted();
 
-    /** Teaches a newcomer their first moves, and then stays quiet. */
+    /** Teaches a newcomer how to place and give orders, and then stays quiet. The HUD tells them to build at all. */
     function hint(built: number): string {
       if (built >= BUILDINGS_TO_LEARN) return '';
       if (controls.mode.type === 'place') return 'Left click a marked plot to build. Right click cancels';
       if (controls.mode.type !== 'select') return 'Left click where to go. Right click cancels';
       if (controls.buildMenuOpen) return 'Press the letter of a building';
-      return built ? '' : 'Pick a building, then a plot on your land. It sends units every wave';
+      return '';
     }
 
     return {
