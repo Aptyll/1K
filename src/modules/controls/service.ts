@@ -102,6 +102,15 @@ export class ControlsService implements Controls {
     this.chosen.set(ids);
   }
 
+  get placementSlot(): number | null {
+    const { ground } = this.pointer;
+    return this.mode.type === 'place' && ground ? this.freeSlotNear(ground) : null;
+  }
+
+  trigger(action: ActionId): void {
+    this.run(action);
+  }
+
   on(action: ActionId, handler: () => void): () => void {
     const handlers = this.handlers.get(action) ?? new Set();
     this.handlers.set(action, handlers.add(handler));
@@ -481,8 +490,7 @@ export class ControlsService implements Controls {
 
   private drawPlacement(building: string, side: Side): void {
     const { scene } = this.game!;
-    const { ground } = this.pointer;
-    const chosen = ground && this.freeSlotNear(ground);
+    const chosen = this.placementSlot;
     const own = this.colors.own.linear;
     const faint = own.map((value) => value * 0.35) as unknown as Vec3;
     for (const slot of this.freeSlots(side)) {

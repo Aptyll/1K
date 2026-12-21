@@ -63,12 +63,17 @@ export interface Controls {
   /** True after the build key, while each building's own key works. */
   readonly buildMenuOpen: boolean;
 
+  /** While placing a building: the free slot that a click would use, or null. */
+  readonly placementSlot: number | null;
+
   /** Ids of the selected units and buildings. Ids are unique across both. */
   readonly selection: readonly number[];
   /** Type of the highlighted part of a mixed selection. */
   readonly subgroup: string | null;
   select(ids: readonly number[]): void;
 
+  /** Does what the action's key does, for a button on the screen. */
+  trigger(action: ActionId): void;
   /** Runs when the action's key goes down. */
   on(action: ActionId, handler: () => void): () => void;
   isHeld(action: ActionId): boolean;
