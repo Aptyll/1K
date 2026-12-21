@@ -68,6 +68,13 @@ describe('a selected building', () => {
   });
 });
 
+it('says next to the health whether a selected building can be destroyed', () => {
+  const [safe, forward] = [building('tank', { shielded: true }), building('tank')];
+  const match = matchWith(0, [safe, forward]);
+  expect(select(match, [safe.id]).safety).toBe('Protected by the core');
+  expect(select(match, [forward.id]).safety).toBe('Can be destroyed');
+});
+
 describe('selected units', () => {
   it('names what one beats and falls to, and its order', () => {
     const tank = unit('tank', { order: 'hold' });
@@ -88,13 +95,19 @@ describe('a plot under the pointer', () => {
 
   it('says why it is refused, before mentioning gold', () => {
     const note = describePlot(option('robots', 'shooter'), preview({ fits: false, problem: 'Plot is taken' }), context(0));
-    expect(note).toEqual({ text: 'Plot is taken', tone: 'bad' });
+    expect(note).toEqual({ text: 'Plot is taken', tone: 'bad', safety: null });
   });
 
   it('says what it would give', () => {
-    expect(describePlot(option('robots', 'harvester'), preview({ pay: 11 }), context(100))?.text).toBe('+11 gold every wave, paid back in 6 waves');
-    expect(describePlot(option('robots', 'shooter'), preview({ linksTo: [tank.id], strength: 1.06 }), context(100))?.text)
+    expect(describePlot(option('robots', 'harvester'), preview({ pay: 11 }), context(100)).text).toBe('+11 gold every wave, paid back in 6 waves');
+    expect(describePlot(option('robots', 'shooter'), preview({ linksTo: [tank.id], strength: 1.06 }), context(100)).text)
       .toBe('Links with tank: +6% health and damage');
-    expect(describePlot(option('robots', 'shooter'), preview(), context(100))).toBeNull();
+    expect(describePlot(option('robots', 'shooter'), preview(), context(100)).text).toBeNull();
+  });
+
+  it('says whether the enemy could destroy a building there, even without the gold for it', () => {
+    const safety = (shielded: boolean, gold: number) => describePlot(option('robots', 'shooter'), preview({ shielded }), context(gold)).safety?.text;
+    expect(safety(true, 100)).toBe('Protected by the core');
+    expect(safety(false, 0)).toBe('Can be destroyed');
   });
 });
