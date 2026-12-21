@@ -41,7 +41,7 @@
   & .plate { --cut: calc(14 * var(--hud-u)); background: var(--hud-plate); }
 
   /* Buying */
-  /* Centred, but never under the selection in a window that is narrow for its height. */
+  /* Centred, but never under the selection when there is little room. */
   & .bar { position: absolute; bottom: 0; left: min(50vw, calc(100vw - 887 * var(--hud-u))); transform: translateX(-50%); }
   & .cards {
     position: relative;
@@ -165,9 +165,7 @@
   & .note[data-tone='good'] { color: #a9f0b8; }
   & .note[data-tone='bad'] { color: var(--hud-danger); }
 
-  /* Too narrow for everything side by side. */
-  @media (max-width: 1240px) {
-    & .bar { left: calc(683 * var(--hud-u)); }
-    & .selection { bottom: calc(132 * var(--hud-u)); }
-  }
+  /* Too narrow, or too large an interface size, for everything side by side. */
+  &.stacked .bar { left: calc(683 * var(--hud-u)); }
+  &.stacked .selection { bottom: calc(132 * var(--hud-u)); }
 }

@@ -44,7 +44,9 @@ Smooth, confident shapes with a soft sheen, large calm surfaces and a little lig
 | Light, 5% | Amber heart `#FFA12B`, violet working light `#8A78F0` | Blossom pink `#FF4FA8` |
 | Ground | Pale concrete, cool slate road `#4B535E` | Rock and moss, mossy road `#454F42` |
 
-For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. Violet against pink must never carry meaning on its own.
+For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. These rings are thin and quiet. The selection ring sits outside them, solid and brighter, with a thin dark edge on both sides so it shows on jade ground. Selection and health bars stay green for yours and red for the enemy, as strategy players expect. The controls module draws both rings. Violet against pink must never carry meaning on its own.
+
+Deep plum is almost as dark as the mossy road, so the shared `bark` look lightens surfaces that face up. Keep the material at `#4A2A3C` and do not paint a lighter top. Scenery wood that should stay back can start darker. Model a few long grooves on big trunks and leave small parts such as horns plain.
 
 Nature is never mostly white or cream, because the robots are. Nature never glows violet. Nobody glows cyan.
 
@@ -53,7 +55,10 @@ Nature is never mostly white or cream, because the robots are. Nature never glow
 People click and play at once, on an ordinary laptop, with up to 300 units on screen.
 
 - Get quality from shape, shared materials and light, not from textures or triangle counts.
-- Use a few flat materials with a base color, roughness and glow. The game shows those today. Blender-only shader tricks do not survive export.
+- Use the shared materials: name the Blender material after a look, such as `pearl-shell` or `leaf`, and the game does the rest. `tools/art/materials.py` makes them and `src/modules/materials/README.md` lists them (both arrive with pull request 28). Blender-only shader tricks do not survive export.
+- Judge color and light in the game. Blender only shows a preview.
+- Do not paint shadow, edge light or glow into vertex colors, because the looks add them.
+- `heart-glow` is for the one heart only. Use `lamp-glow` for any other light.
 - Color changes within a part go in vertex colors where the renderer supports them, not in a texture.
 - Triangles, at most: runner 3,000, shooter 5,000, tank 8,000, giant or building 15,000. The tech lead owns the size and speed budgets in `CONTRIBUTING.md`, and those win.
 - Dense sculpts are fine as sources. The game version is what counts as done.
@@ -62,7 +67,7 @@ People click and play at once, on an ordinary laptop, with up to 300 units on sc
 
 - Units cross the screen **sideways**, seen from above. A flat shield, face or chest emblem that points forward becomes a sliver. Put the signature on the **top and flank**.
 - The top of each unit needs its own readable shape and its lightest color. All-dark legs vanish on the road.
-- A tank is about 150 pixels tall on a 1080p screen, and a runner about 75. Anything thinner than 0.08 m disappears.
+- A tank is about 125 pixels tall on a 1080p screen at the default zoom, and a runner about 62. Anything thinner than 0.1 m disappears.
 - Big, medium and small shapes at about 70 / 25 / 5. Leave at least half of each unit calm, with one focal point.
 - The road is the calmest thing on screen: low contrast, low saturation, no glow.
 
@@ -75,7 +80,7 @@ Exact values are in `src/contracts/world.ts`, which wins.
 - **Heights:** runner 1.35 m, shooter 2.1, tank 2.7, giant 5.4. Long creatures stay under 4.2 m. Buildings: 5 m tall at most, 5.5 x 4 m on the ground.
 - **Camera side of the lane:** nothing taller than 1.2 m, harvesters included, or it hides the fight.
 - **Facing:** model facing -Y in Blender, origin on the ground between the feet.
-- **Camera:** 48 degrees down, long lens, 40 m of lane across. **Light:** one sun from the camera's upper left, soft cool rim, Khronos PBR Neutral color.
+- **Camera:** 48 degrees down, long lens, 48 m of lane across by default. Players can zoom in to 24 m. **Light:** one sun from the camera's upper left, soft cool rim, Khronos PBR Neutral color.
 
 ## Who makes what
 
@@ -83,10 +88,10 @@ One owner per piece. Owners ask each other for help, hand work over freely, and 
 
 | Slot | Owner | Piece |
 |---|---|---|
-| `robot-tank` | Model a polished robot character | The guardian, on the rig that is already animated |
+| `robot-tank` | Model a polished robot character | The gate bearer, in pearl with the violet gate |
 | `robot-runner`, `robot-shooter`, then `robot-giant` | Design robot units, luminous arcane style (**robot look lead**) | Glint, Longlight, Meridian |
 | `nature-tank`, `nature-runner`, then `nature-shooter` | Design plant units, sleek modern style (**nature look lead**) | The living ram, the blade runner |
-| `nature-giant` | Model a polished nature character | Hollowmane |
+| `nature-giant` | Model the nature giant character | Hollowmane |
 | `landmark-robot`, `landmark-nature`, then unit buildings | Design faction bases and buildings | The cores, each with three shields that break one at a time |
 | `lane-robot`, `lane-nature` | The two environment threads | Road and yards on their half |
 | `frontline`, `backdrop` | Design battlefield concept art | The border, strip ownership, the gorge and layout |

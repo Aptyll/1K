@@ -81,6 +81,7 @@ const ORDER_TEXT: Record<UnitState['order'], string> = {
   move: 'Moving',
   guard: 'Standing guard',
   hold: 'Holding position',
+  focus: 'Attacking one enemy',
 };
 
 const UNIT_ACTIONS: readonly Action[] = [

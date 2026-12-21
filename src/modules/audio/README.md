@@ -33,8 +33,9 @@ that ever changes, write each file's source and licence here.
 
 - **Buttons and sliders** in any overlay already click by themselves.
 - For anything else on the interface, call `game.audio.play('ui-refused')`. The names are in `src/contracts/services.ts`.
+- **Selecting, ordering and refused orders** come from `controls.onFeedback`.
 - **Battles** need no call. A new match event gets its sound in `battle.ts`. Please ask here.
 - Browsers allow sound only after a click or key press, so nothing plays before that.
 - The browser stops the match in a hidden tab, and the music stops with it.
 
-Next: sounds for selecting, ordering and refused orders, once controls reports them.
+Next: adjust the sounds to what people hear when they play.
