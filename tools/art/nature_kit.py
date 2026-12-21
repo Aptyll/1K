@@ -1,8 +1,8 @@
 """Shapes, colours and shading that every nature unit shares.
 
-Import this from the script that builds a unit, such as `nature_ram.py`:
+Import this from the script that builds a unit, such as `nature_tank.py`:
 
-    unit = Creature('nature-ram')
+    unit = Creature('nature-tank')
     unit.leaf([(0, 0, 1), (1, 0, 1.4), (2, 0, 1)], width=0.4, up=(0, 0, 1))
     unit.body([limb([(0, 0, 0), (0, 0, 1)], [0.2, 0.1])], triangles=800)
     unit.finish()
@@ -25,9 +25,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from export_glb import export  # noqa: E402
 
 # Linear colours. The art guide lists them as sRGB.
-DEEP_JADE = (0.016, 0.170, 0.058)
-JADE = (0.062, 0.420, 0.135)
-TIP = (0.597, 0.745, 0.144)
+DEEP_JADE = (0.009, 0.150, 0.075)
+JADE = (0.036, 0.434, 0.195)
+TIP = (0.723, 0.863, 0.352)
 PLUM = (0.085, 0.030, 0.056)
 BLOSSOM = (1.0, 0.078, 0.392)
 
@@ -84,6 +84,14 @@ def petal(t):
 def scythe(t):
     """Outline of a blade: widest near a third of its length, then a long taper."""
     return (0.45 + 0.55 * math.sin(min(1, t / 0.36) * math.pi / 2)) * (1 - t**2.2) ** 0.9
+
+
+def turned(pivot, yaw=0.0, nod=0.0, scale=1.0, shift=(0, 0, 0)):
+    """Moves a head on its neck: turns it sideways, nods it down and resizes it, in radians and shares."""
+    pivot, shift = np.array(pivot, float), np.array(shift, float)
+    c, s, cn, sn = math.cos(yaw), math.sin(yaw), math.cos(nod), math.sin(nod)
+    turn = scale * np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]) @ np.array([[cn, 0, sn], [0, 1, 0], [-sn, 0, cn]])
+    return lambda p: pivot + shift + turn @ (np.array(p, float) - pivot)
 
 
 class Mesh:
@@ -175,7 +183,7 @@ class Creature:
             material.use_nodes = True
         nodes, links = surface.node_tree.nodes, surface.node_tree.links
         shader = nodes["Principled BSDF"]
-        shader.inputs["Roughness"].default_value = 0.42
+        shader.inputs["Roughness"].default_value = 0.6
         colour = nodes.new("ShaderNodeVertexColor")
         colour.layer_name = "Color"
         links.new(colour.outputs["Color"], shader.inputs["Base Color"])
@@ -242,6 +250,17 @@ class Creature:
         vertices, faces = tube([back, middle, front], [size * 0.25, size, 0.004], 5, 6)
         self._add(vertices, faces, [BLOSSOM] * len(vertices), [LIGHT] * len(faces))
 
+    def bulb(self, centre, radius, rings=7, sides=10):
+        """A round lit seed."""
+        angles = np.linspace(0.12, math.pi - 0.12, rings)
+        vertices = [
+            np.array(centre) + radius * np.array([math.sin(a) * math.cos(b), math.sin(a) * math.sin(b), -math.cos(a)])
+            for a in angles
+            for b in np.linspace(0, 2 * math.pi, sides, endpoint=False)
+        ]
+        _, faces = tube([(0, 0, 0), (0, 0, 1)], [1, 1], rings, sides)
+        self._add(vertices, faces, [BLOSSOM] * len(vertices), [LIGHT] * len(faces))
+
     def body(self, shapes, triangles, voxel, colour=PLUM):
         """Fuses limbs into one skin, then keeps its smooth shading on far fewer triangles."""
         dense = Mesh()
@@ -283,7 +302,7 @@ class Creature:
         """Joins everything, sets the size and facing, and bakes soft shadows into the colours."""
         leaves = self.skin.to_object("leaves", (self.surface, self.light))
         with bpy.context.temp_override(object=leaves, active_object=leaves, selected_objects=[leaves], selected_editable_objects=[leaves]):
-            bpy.ops.object.shade_smooth_by_angle(angle=math.radians(38))
+            bpy.ops.object.shade_smooth_by_angle(angle=math.radians(48))
         parts = [leaves, *self.parts]
         with bpy.context.temp_override(object=leaves, active_object=leaves, selected_objects=parts, selected_editable_objects=parts):
             bpy.ops.object.join()

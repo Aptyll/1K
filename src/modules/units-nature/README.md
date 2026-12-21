@@ -4,11 +4,12 @@ Owner: thread "Design plant units, sleek modern style" (nature look lead). Giant
 
 How nature units look. One folder per unit in `content/`, with ids that start with `nature-`.
 
-| Id | Role | Built by |
-| --- | --- | --- |
-| `nature-sickleleaf` | Runner, 1.35 m | `tools/art/nature_sickleleaf.py` |
-| `nature-ram` | Tank, 2.7 m | `tools/art/nature_ram.py` |
-| `nature-sprout` | Placeholder id in the rules, shown as the sickleleaf | |
+| Id | Name | Job | Built by |
+| --- | --- | --- | --- |
+| `nature-runner` | Sickleleaf | Fast melee, 1.35 m | `tools/art/nature_runner.py` |
+| `nature-shooter` | Burrsling | Lobs a burr that hits an area, 2.1 m | `tools/art/nature_shooter.py` |
+| `nature-tank` | Living ram | Shoves the front line, 2.7 m | `tools/art/nature_tank.py` |
+| `nature-giant` | | Stand-in shapes for now | |
 
 ## Making another nature unit
 
@@ -18,6 +19,7 @@ in the vertex colours, and `nature-light` for blossom pink. There are no texture
 
 - Leaves carry the shape. Each is thick, with a bevelled edge, and overlaps the next.
 - Plum limbs are twisted strands fused into one skin, so they look grown.
+- Push the pose and one oversized shape: the ram's horns, the sickleleaf's blades, the burrsling's burr.
 - Light only what matters: eyes, and the edge that does the unit's job.
 
-Next: the shooter, then skeletons with the animation threads.
+Next: skeletons and clips, with the animation threads.

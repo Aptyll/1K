@@ -1,0 +1,95 @@
+"""Builds the burrsling, nature's shooter.
+
+    python tools/art/nature_shooter.py [shared-scene.blend]
+
+A low animal braced on four legs. Its tail arches over its back and holds a glowing
+burr in an open hand of leaves, ready to be thrown over the front line.
+"""
+
+import math
+import sys
+
+import numpy as np
+
+from nature_kit import TIP, Creature, curve, limb, tube
+
+GLB = "src/modules/units-nature/content/nature-shooter/nature-shooter.glb"
+
+TAIL = [(-0.7, 0, 0.86), (-1.25, 0, 1.12), (-1.48, 0, 1.68), (-1.18, 0, 2.18), (-0.72, 0, 2.30)]
+TAIL_RADII = [0.36, 0.30, 0.23, 0.18, 0.19]
+BURR = np.array([-0.30, 0, 2.50])
+
+
+def legs():
+    """Side, and points from hip to ankle. The front pair reaches forward to brace for the throw."""
+    out = []
+    for s in (-1, 1):
+        step = 0.08 * s
+        out.append((s, [(0.40, 0.26 * s, 0.86), (0.62 + step, 0.68 * s, 0.84), (0.70 + step, 0.88 * s, 0.42), (0.82 + step, 0.92 * s, 0.13)]))
+        out.append((s, [(-0.55, 0.26 * s, 0.80), (-0.66 - step, 0.68 * s, 0.78), (-0.92 - step, 0.86 * s, 0.40), (-0.86 - step, 0.90 * s, 0.13)]))
+    return out
+
+
+def build():
+    slinger = Creature("nature-shooter")
+    shapes = limb([(-0.85, 0, 0.8), (-0.3, 0, 0.9), (0.35, 0, 0.92), (0.8, 0, 0.88)], [0.30, 0.42, 0.41, 0.22], strands=7, twist=0.4, flat=0.85)
+    shapes += limb(TAIL, TAIL_RADII, strands=5, twist=1.2)
+    shapes.append(tube([(0.7, 0, 0.9), (1.02, 0, 0.92), (1.3, 0, 0.78), (1.5, 0, 0.6)], [0.24, 0.27, 0.18, 0.05], 14, 14, 0.8))
+    for s, path in legs():
+        shapes += limb(path, [0.20, 0.20, 0.14, 0.12], strands=5)
+        foot = np.array(path[-1])
+        for ahead, out in ((0.30, -0.18), (0.38, 0.04 * s), (0.28, 0.22), (-0.2, 0)):
+            shapes.append(tube([foot, foot + (ahead / 2, out / 2, 0.0), foot + (ahead, out, -0.12)], [0.10, 0.09, 0.012], 10, 10))
+    slinger.body(shapes, triangles=1800, voxel=0.026)
+
+    # Back: two rows of broad leaves, split along the spine so the tail rises between them.
+    for x, radius, width in ((-0.28, 0.50, 0.40), (0.26, 0.54, 0.44)):
+        for angle in (-1.0, 1.0, 0):
+            out = np.array([0, math.sin(angle), math.cos(angle)])
+            reach = lambda along, r: np.array([along, 0, 0.80]) + out * [0, 1.15 * r, r]
+            flare = 0.12 if angle else 0.0
+            slinger.leaf([reach(x + 0.34, radius * 0.72), reach(x + 0.12, radius * 1.0), reach(x - 0.34, radius * 1.12), reach(x - 0.72, radius * 1.10 + flare)],
+                         width, out + [0.1, 0, 0], thickness=0.05, cup=-0.34, rings=8, green=(0.2, 0.55))
+
+    # Tail: overlapping leaves on the outside of the arch, which is the side the camera sees.
+    path = curve(TAIL, 101)
+    centre = np.array([-0.62, 0, 1.55])
+    for start, end, width in ((66, 99, 0.24), (36, 78, 0.29), (4, 48, 0.33)):
+        points, away = [], None
+        for lift, k in zip((0.05, 0.20, 0.27, 0.34), np.linspace(start, end, 4).astype(int)):
+            away = (path[k] - centre) / np.linalg.norm(path[k] - centre)
+            points.append(path[k] + away * lift)
+        middle = path[(start + end) // 2] - centre
+        slinger.leaf(points, width, middle / np.linalg.norm(middle), thickness=0.045, cup=-0.5, rings=8)
+
+    # The hand: four short leaves that hold the burr from below and behind. The burr stays the biggest
+    # and brightest shape, or the tail looks like a second head.
+    slinger.bulb(BURR, 0.40, sides=12)
+    grip, throw = np.array([-0.74, 0, 2.28]), np.array([0.94, 0, 0.34])
+    lift = np.array([-0.34, 0, 0.94])
+    for angle in (1.15, -1.15, 2.35, -2.35):
+        d = lift * math.cos(angle) + np.array([0, 1, 0]) * math.sin(angle)
+        slinger.leaf([grip + d * 0.10, grip + throw * 0.12 + d * 0.33, grip + throw * 0.34 + d * 0.48, grip + throw * 0.58 + d * 0.60],
+                     0.21, d, thickness=0.045, cup=-0.35, rings=8)
+    for d in ((-0.1, 0, 1), (0.7, 0.45, 0.5), (0.7, -0.45, 0.5), (0, 0.9, 0.4), (0, -0.9, 0.4), (1, 0, -0.1)):
+        d = np.array(d, float) / np.linalg.norm(d)
+        slinger.horn([BURR + d * 0.34, BURR + d * 0.48, BURR + d * 0.64], [0.12, 0.075, 0.004], rings=3, sides=5, start=TIP)
+
+    for s, path in legs():
+        _, knee, shin, ankle = [np.array(p) for p in path]
+        slinger.leaf([knee + (0.0, -0.06 * s, 0.24), knee + (0.10, 0.17 * s, 0.10), shin + (0.13, 0.16 * s, 0.02), ankle + (0.13, 0.12 * s, 0.05)],
+                     0.20, (0.4, s, 0.3), thickness=0.045, cup=-0.42, rings=7)
+
+    # Head: the hood is the lightest leaf, as on the ram and the sickleleaf.
+    slinger.leaf([(0.66, 0, 1.18), (0.98, 0, 1.24), (1.32, 0, 1.06), (1.60, 0, 0.66)], 0.27, (0, 0, 1), thickness=0.06, cup=-0.42, rings=8,
+                 green=(0, 0.1), tip=0.2)
+    for s in (-1, 1):
+        slinger.leaf([(0.80, 0.18 * s, 1.10), (1.04, 0.31 * s, 1.08), (1.26, 0.25 * s, 0.94), (1.44, 0.12 * s, 0.76)], 0.12, (0.2, 0.7 * s, 1),
+                     thickness=0.04, cup=-0.4, rings=6)
+        slinger.eye((1.04, 0.26 * s, 0.92), (1.32, 0.17 * s, 0.78), 0.07, (0, s, 0.3))
+    slinger.finish(height=2.1)
+    return slinger
+
+
+if __name__ == "__main__":
+    build().save(GLB, *([sys.argv[1], "nature-shooter"] if len(sys.argv) > 1 else []))

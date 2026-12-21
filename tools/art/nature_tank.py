@@ -1,9 +1,9 @@
 """Builds the living ram, nature's tank.
 
-    python tools/art/nature_ram.py [shared-scene.blend]
+    python tools/art/nature_tank.py [shared-scene.blend]
 
-A low, heavy animal of twisted plum wood under overlapping leaves. Its horns and
-neck shield point where it charges, and its back reads as a row of leaves from above.
+A stubborn animal of twisted plum wood under overlapping leaves, caught just before it
+charges: head down, shoulders high, hips small. Its curled horns are its biggest shape.
 """
 
 import math
@@ -11,35 +11,27 @@ import sys
 
 import numpy as np
 
-from nature_kit import Creature, limb, tube
+from nature_kit import Creature, limb, tube, turned
 
-GLB = "src/modules/units-nature/content/nature-ram/nature-ram.glb"
-
-
-def turned(pivot, yaw, tilt):
-    """Turns the head on its neck, so the animal is not perfectly symmetrical."""
-    c, s = math.cos(yaw), math.sin(yaw)
-    ct, st = math.cos(tilt), math.sin(tilt)
-    turn = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, ct, -st], [0, st, ct]])
-    return lambda p: pivot + turn @ (p - pivot)
+GLB = "src/modules/units-nature/content/nature-tank/nature-tank.glb"
 
 
 def legs():
     """Points from hip to ankle. The feet are staggered, as if in mid-step."""
     out = []
     for s in (-1, 1):
-        step = 0.12 * s
+        step = 0.20 * s
         out.append((s, 0.20, 0.27, [0.31, 0.33, 0.23, 0.20], [(0.58, 0.42 * s, 1.20), (0.64 + step, 0.84 * s, 0.98), (0.52 + step, 0.92 * s, 0.50), (0.60 + step, 0.93 * s, 0.21)]))
-        out.append((s, 0.15, 0.21, [0.27, 0.27, 0.17, 0.15], [(-0.72, 0.30 * s, 1.02), (-0.62 - step, 0.66 * s, 0.80), (-0.82 - step, 0.72 * s, 0.42), (-0.74 - step, 0.74 * s, 0.17)]))
+        out.append((s, 0.14, 0.18, [0.22, 0.23, 0.15, 0.13], [(-0.72, 0.24 * s, 0.84), (-0.52 - step, 0.54 * s, 0.72), (-0.78 - step, 0.62 * s, 0.38), (-0.66 - step, 0.64 * s, 0.15)]))
     return out
 
 
 def build():
-    ram = Creature("nature-ram")
-    head = turned(np.array([1.0, 0, 1.0]), 0.24, 0.10)
+    ram = Creature("nature-tank")
+    head = turned((1.0, 0, 1.0), yaw=0.22, nod=0.16, scale=1.34, shift=(0.02, 0, -0.12))
 
-    shapes = limb([(-1.18, 0, 0.98), (-0.7, 0, 1.08), (0, 0, 1.24), (0.55, 0, 1.27), (0.95, 0, 1.08), (1.2, 0, 0.95)],
-                  [0.28, 0.46, 0.56, 0.57, 0.38, 0.24], strands=9, twist=0.35, flat=0.9)
+    shapes = limb([(-1.1, 0, 0.78), (-0.7, 0, 0.88), (0, 0, 1.12), (0.55, 0, 1.30), (0.95, 0, 1.08), (1.2, 0, 0.90)],
+                  [0.20, 0.34, 0.50, 0.62, 0.42, 0.28], strands=9, twist=0.35, flat=0.9)
     skull = tube([(1.0, 0, 1.0), (1.32, 0, 0.98), (1.6, 0, 0.80), (1.78, 0, 0.62)], [0.25, 0.29, 0.19, 0.07], 14, 14, 0.8)
     shapes.append(([head(np.array(v)) for v in skull[0]], skull[1]))
     for s, foot, _, radii, path in legs():
@@ -55,10 +47,10 @@ def build():
     ram.body(shapes, triangles=3700, voxel=0.028)
 
     # Back: three rows, each one broad leaf along the spine and one down each flank.
-    for row, (x, radius, length, width) in enumerate([(-0.60, 0.64, 1.02, 0.50), (-0.10, 0.75, 1.12, 0.60), (0.42, 0.78, 1.16, 0.62)]):
+    for row, (x, middle, radius, length, width) in enumerate([(-0.58, 0.80, 0.50, 0.92, 0.42), (-0.10, 0.94, 0.66, 1.06, 0.54), (0.42, 1.08, 0.80, 1.16, 0.64)]):
         for angle in (-1.02, 1.02, 0):
             out = np.array([0, math.sin(angle), math.cos(angle)])
-            reach = lambda along, r: np.array([along, 0, 1.03]) + out * [0, 1.12 * r, r]
+            reach = lambda along, r: np.array([along, 0, middle + 0.18 * (along - x)]) + out * [0, 1.12 * r, r]
             curl = 0.30 if (row, angle) == (1, 1.02) else 0.03
             ram.leaf([reach(x + 0.32, radius * 0.74), reach(x + 0.1, radius * 0.98), reach(x - length * 0.42, radius * 1.09),
                       reach(x - length * 0.86, radius * 1.10 + curl)],
@@ -80,11 +72,11 @@ def build():
 
     ram.move = head
     for s in (-1, 1):
-        ram.horn([(1.24, 0.18 * s, 0.88), (1.50, 0.50 * s, 0.68), (1.86, 0.64 * s, 0.76), (2.08, 0.46 * s, 1.2)], [0.16, 0.15, 0.10, 0.006])
-        ram.leaf([(1.08, 0.16 * s, 1.24), (1.34, 0.26 * s, 1.2), (1.56, 0.21 * s, 1.06), (1.78, 0.08 * s, 0.82)], 0.13,
-                 (0.2, 0.6 * s, 1), thickness=0.04, cup=-0.4, rings=7)
-        ram.eye((1.34, 0.262 * s, 1.0), (1.60, 0.20 * s, 0.86), 0.075, (0, s, 0.3))
-    ram.leaf([(1.12, 0, 1.26), (1.44, 0, 1.22), (1.73, 0, 1.04), (1.92, 0, 0.68)], 0.19, (0, 0, 1), thickness=0.06, cup=-0.45,
+        # Horns curl out, down and forward again, so they are big from above and from the side.
+        ram.horn([(1.22, 0.16 * s, 1.14), (1.10, 0.60 * s, 1.30), (1.02, 0.88 * s, 1.04), (1.20, 0.96 * s, 0.72), (1.52, 0.88 * s, 0.70), (1.76, 0.70 * s, 0.98)],
+                 [0.17, 0.21, 0.19, 0.15, 0.09, 0.006], rings=13, sides=8, change=(0.0, 0.3))
+        ram.eye((1.32, 0.265 * s, 1.03), (1.62, 0.19 * s, 0.86), 0.075, (0, s, 0.3))
+    ram.leaf([(1.12, 0, 1.26), (1.42, 0, 1.22), (1.67, 0, 1.04), (1.84, 0, 0.68)], 0.235, (0, 0, 1), thickness=0.06, cup=-0.45,
              green=(0, 0.1), tip=0.2)
     ram.move = lambda p: p
     for s in (-1, 1):
