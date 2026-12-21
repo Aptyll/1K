@@ -1,28 +1,62 @@
-import { FIELD } from '@contracts';
-import type { CameraRig, Controls, GameModule } from '@contracts';
+import { FIELD, sideSign } from '@contracts';
+import type { CameraInput, CameraRig, Frame, Game, GameModule, ServiceFactories } from '@contracts';
+import { Rig } from './rig';
+import { Shake } from './shake';
 
-/** Looking down at 48 degrees. */
-const PITCH = (48 * Math.PI) / 180;
-const FOV = 0.35;
-const DEFAULT_DISTANCE = 64;
+/** Opens with your base at one side and your half of the lane ahead of it. */
+const OPENING_X = 38;
+const BASE_HIT = 0.35;
 
-/** Placeholder: a fixed angle that slides along the lane and zooms, as the player asks through controls. */
-function createCamera(canvas: HTMLCanvasElement, { controls }: { controls: Controls }): CameraRig {
-  let x = 0;
-  let distance = DEFAULT_DISTANCE;
+const rig = new Rig();
+const shake = new Shake();
+/** Nobody here plays this match, as behind the lobby, and nobody has moved the camera since it began. */
+let watching = false;
 
+const isAsking = (input: CameraInput): boolean =>
+  Boolean(input.scrollX || input.scrollZ || input.dragX || input.dragY || input.zoom || input.rotate || input.reset || input.lookAt);
+
+function createCamera(canvas: HTMLCanvasElement, { controls, settings }: Parameters<ServiceFactories['camera']>[1]): CameraRig {
   return {
     update(dt) {
+      // After a pause, as when the tab was hidden, carry on instead of leaping.
+      const step = Math.min(dt, 0.1);
       const input = controls.takeCameraInput();
-      if (input.reset) distance = DEFAULT_DISTANCE;
-      if (input.lookAt) x = input.lookAt.x;
-      distance = Math.min(110, Math.max(24, distance * 1.1 ** input.zoom));
-      const metresPerPixel = (2 * distance * Math.tan(FOV / 2)) / canvas.clientHeight;
-      x += input.scrollX * distance * 0.7 * dt - input.dragX * metresPerPixel;
-      x = Math.min(FIELD.halfLength, Math.max(-FIELD.halfLength, x));
-      return { eye: [x, distance * Math.sin(PITCH), distance * Math.cos(PITCH)], target: [x, 0, 0], fovY: FOV };
+      if (isAsking(input)) watching = false;
+      const view = rig.update(step, input, { width: canvas.clientWidth, height: canvas.clientHeight });
+      return settings.current.interface.reduceMotion ? view : shake.apply(view, step);
     },
   };
 }
 
-export default { id: 'camera', services: { camera: createCamera } } satisfies GameModule;
+/** Between the leading units of each side. */
+function frontOf({ units }: Frame): number {
+  const robots = units.filter(({ state }) => state.side === 'robots').map(({ x }) => x);
+  const nature = units.filter(({ state }) => state.side === 'nature').map(({ x }) => x);
+  return (Math.max(-FIELD.baseX, ...robots) + Math.min(FIELD.baseX, ...nature)) / 2;
+}
+
+function start(game: Game) {
+  let opening = true;
+  return {
+    matchStarted() {
+      opening = true;
+    },
+    frame(frame: Frame) {
+      if (opening) {
+        opening = false;
+        const { setup, localPlayerId } = game.session;
+        const player = setup.players.find(({ id }) => id === localPlayerId);
+        watching = player?.control !== 'human';
+        rig.open(player && !watching ? sideSign(player.side) * OPENING_X : frontOf(frame));
+      }
+      if (watching) rig.drift(frontOf(frame), frame.dt);
+
+      for (const event of frame.events) {
+        if (event.type === 'match-won') shake.hit(1);
+        else if (event.type === 'base-hit' && rig.sees(sideSign(event.side) * FIELD.baseX)) shake.hit(BASE_HIT);
+      }
+    },
+  };
+}
+
+export default { id: 'camera', services: { camera: createCamera }, start } satisfies GameModule;
