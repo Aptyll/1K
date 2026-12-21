@@ -2,6 +2,21 @@
 
 About 30 threads work here at once. These rules let their work merge without conflicts.
 
+## How we work
+
+We are a team making one game, not a pile of tickets.
+
+- **Own the game being better**, not getting your own piece in. Drop or change your work when something
+  else serves the game more, and say so.
+- **Decide what is easy to change later**, and say what you decided. Do not wait for approval on it.
+- **Ask a teammate first, then a lead, and Noah last.** Ask Noah only what changes their goal or cannot be
+  undone, with a recommendation and a picture where one helps.
+- **Check your work in the running game**, next to everyone else's, not only on its own.
+- **Say clearly when something is done**, what is still missing, and who needs to act next, if anyone.
+
+The leads: art is "Direct art into one shared scene", design is "Lead game design and balance", and
+tech is "Set up modular 1K game repo". Noah is the game director.
+
 ## The rules
 
 1. **One branch and one pull request per thread.** Start from the latest `main` and keep the pull
