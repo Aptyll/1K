@@ -12,11 +12,7 @@ export function natureLand(border: number): DrawItem[] {
   const items: DrawItem[] = [];
   for (let strip = border; strip < LAND.strips; strip++) {
     const centre = stripCentreX(strip);
-    if (isBridge(strip)) {
-      items.push({ visual: 'nature-bridge', position: [centre, LIFT, 0] });
-      continue;
-    }
-    items.push({ visual: strip % 2 ? 'nature-strip-b' : 'nature-strip', position: [centre, LIFT, 0] });
+    if (isBridge(strip)) continue;
     const turn = strip % plants.strips.length;
     const placed = [...plants.strips[turn]!] as Placed[];
     // Moss sweeps lie across the joint with the strip before, so they need that one to be nature's valley floor too.
