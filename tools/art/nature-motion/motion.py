@@ -163,7 +163,7 @@ def _frame(along, side):
     return Matrix((y.cross(z), y, z)).transposed()
 
 
-def solve_leg(pose, leg, ball, heel_up, foot_yaw, splay, report):
+def solve_leg(pose, leg, ball, heel_up, foot_yaw, splay, knee_up, report):
     upper, lower, foot = pose.skeleton.legs[leg]
     front = leg.startswith("front")
     head, tail = pose.skeleton.head, pose.skeleton.tail
@@ -183,7 +183,7 @@ def solve_leg(pose, leg, ball, heel_up, foot_yaw, splay, report):
     body = pose.turned[pose.skeleton.parents[upper]]
     # Elbows point back and knees point forward, until a collapsing body pushes them out to the side.
     out = 1 if leg.endswith("L") else -1
-    bend = body @ Vector((out * (0.18 + splay), (1 if front else -1) * (1 - 0.8 * splay), 0.8 * splay))
+    bend = body @ Vector((out * (0.18 + splay), (1 if front else -1) * (1 - 0.8 * splay), 0.8 * splay)) + Vector((0, 0, knee_up))
     axis = reach.normalized()
     bend = (bend - axis * bend.dot(axis)).normalized()
     along = (a * a - b * b + d * d) / (2 * d)
@@ -212,6 +212,10 @@ class Clip:
 
     def splay(self, t):
         """How far the knees are pushed out to the side, from 0 to 1."""
+        return 0
+
+    def knee_up(self, t):
+        """How strongly the knees point at the sky, so that a body rolling over them does not push them into the ground."""
         return 0
 
     def wilt(self, t):
@@ -563,6 +567,32 @@ class Death(Clip):
         return tuple(f(t) for f in self.feet[leg])
 
 
+class Topple(Death):
+    """For the giant: the chest drops between front feet that slide apart, then the hips roll over and the weight settles to one side."""
+
+    def __init__(self):
+        super().__init__()
+        c, fall = curve, self.body
+        sink = c((0.70, 0), (0.94, -0.17), (1.02, -0.12), (1.14, -0.17), (1.9, -0.18))
+        lean = c((0.62, 0), (0.96, 18), (1.04, 14), (1.18, 18), (1.9, 19))
+        level = c((0.70, 0), (0.98, -7), (1.9, -8))  # keeps the chest where it landed while the hips sink on
+
+        def body(t):
+            pose = fall(t)
+            x, y, z = pose["shift"]
+            pitch, yaw, roll = pose["hips"]
+            return pose | {"shift": (x + 0.006 * lean(t), y, z + sink(t)), "hips": (pitch + level(t), yaw, roll + lean(t))}
+
+        self.body = body
+        self.knee_up = c((0.6, 0), (0.95, 0.8), (1.25, 1.2))
+        self.feet = self.feet | {
+            "front_L": (c((0.36, 0), (0.66, 0.46), (0.95, 0.58)), c((0.36, 0), (0.62, -0.30), (0.95, -0.46)), c((0.34, 0), (0.46, 0.08), (0.60, 0.02), (0.9, 0.02)), c((0.30, 0), (0.50, 30), (0.70, 4), (1.0, 0)), c((0.4, 0), (0.95, 34))),
+            "front_R": (c((0.40, 0), (0.70, -0.42), (0.95, -0.52)), c((0.40, 0), (0.66, -0.16), (0.98, -0.26)), c((0.38, 0), (0.50, 0.08), (0.64, 0.02), (0.9, 0.03)), c((0.34, 0), (0.54, 34), (0.74, 10), (1.0, 6)), c((0.4, 0), (0.95, -38))),
+            "back_L": (c((0.58, 0), (0.94, 0.75)), c((0.62, 0), (0.94, -0.30), (1.1, -0.34)), c((0.62, 0), (0.76, 0.05), (0.94, 0.02)), c((0.55, 0), (0.72, 24), (0.95, 0)), c((0.62, 0), (0.94, 48))),
+            "back_R": (c((0.66, 0), (0.97, -0.40), (1.1, -0.44)), c((0.66, 0), (0.97, 0.30), (1.1, 0.34)), c((0.66, 0), (0.80, 0.06), (0.97, 0.03)), c((0.55, 0), (0.74, 26), (0.98, 10)), c((0.66, 0), (0.97, -50))),
+        }
+
+
 CLIPS = {}
 
 
@@ -592,7 +622,7 @@ def _body_pose(skeleton, clip, t, report):
             pose.at[bone] = pose.at[bone] + Vector(values["shift"])
     for leg in skeleton.legs:
         x, y, z, heel_up, yaw = clip.foot(leg, t)
-        solve_leg(pose, leg, skeleton.ball[leg] + Vector((x, y, z)), heel_up, yaw, clip.splay(t), report)
+        solve_leg(pose, leg, skeleton.ball[leg] + Vector((x, y, z)), heel_up, yaw, clip.splay(t), clip.knee_up(t), report)
     return pose, values
 
 
