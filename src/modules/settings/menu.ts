@@ -6,9 +6,14 @@ import { SECTIONS } from './sections';
 
 type Leaving = 'surrender' | 'leave';
 
-const QUESTIONS: Record<Leaving, { title: string; text: string; yes: string }> = {
-  surrender: { title: 'Surrender this match?', text: 'The other side wins right away.', yes: 'Surrender' },
-  leave: { title: 'Leave this match?', text: 'You go back to the lobby, and cannot return to this match.', yes: 'Leave match' },
+const QUESTIONS: Record<Leaving, { title: string; text(hasTeam: boolean): string; yes: string }> = {
+  surrender: {
+    title: 'Surrender this match?',
+    text: (hasTeam) =>
+      hasTeam ? 'You stop playing. The other side wins once your whole team has surrendered.' : 'The other side wins right away.',
+    yes: 'Surrender',
+  },
+  leave: { title: 'Leave this match?', text: () => 'You go back to the lobby, and cannot return to this match.', yes: 'Leave match' },
 };
 
 interface Page {
@@ -31,7 +36,15 @@ export function createMenu(game: Game, layer: HTMLElement): Menu {
     const { setup, localPlayerId } = game.session;
     return setup.players.some(({ id, control }) => id === localPlayerId && control === 'human');
   };
-  const canSurrender = (): boolean => isPlaying() && !game.simulation.state.winner;
+  const canSurrender = (): boolean => {
+    const { winner, players } = game.simulation.state;
+    return isPlaying() && !winner && !players.find(({ id }) => id === game.session.localPlayerId)?.surrendered;
+  };
+  const hasTeam = (): boolean => {
+    const { players } = game.session.setup;
+    const side = players.find(({ id }) => id === game.session.localPlayerId)?.side;
+    return players.filter((player) => player.side === side).length > 1;
+  };
 
   const keys = createKeysPage(controls, settings);
   const pages: Page[] = SECTIONS.map(({ id, name, icon: picture, rows }) => {
@@ -118,7 +131,7 @@ export function createMenu(game: Game, layer: HTMLElement): Menu {
     };
     const stay = el('button', { type: 'button', className: 'quiet' }, 'Keep playing');
     stay.onclick = close;
-    body.replaceChildren(el('div', { className: 'question' }, el('p', {}, text), el('div', {}, confirm, stay)));
+    body.replaceChildren(el('div', { className: 'question' }, el('p', {}, text(hasTeam())), el('div', {}, confirm, stay)));
     stay.focus();
   }
 
