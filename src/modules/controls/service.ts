@@ -1,6 +1,6 @@
 import { PLOT_COUNT, headingOf, plotPosition, sideSign } from '@contracts';
 import type {
-  ActionId, CameraInput, CameraView, Command, Controls, Frame, Game, PointerMode, SettingsStore, Side, Vec3,
+  ActionId, CameraInput, CameraView, Command, ControlFeedback, Controls, Frame, Game, PointerMode, SettingsStore, Side, Vec3,
 } from '@contracts';
 import { ACTIONS, buildingActions } from './actions';
 import { Bindings } from './bindings';
@@ -36,6 +36,7 @@ export class ControlsService implements Controls {
   private readonly input: Input;
   private readonly chosen = new Selection();
   private readonly handlers = new Map<ActionId, Set<() => void>>();
+  private readonly feedbackListeners = new Set<(feedback: ControlFeedback) => void>();
   private readonly cancelHandlers: (() => boolean)[] = [];
   private game: Game | null = null;
   private targets: Targets | null = null;
@@ -71,6 +72,7 @@ export class ControlsService implements Controls {
         const inside = choose(this.projection().inBox(this.all(), box)).map(({ id }) => id);
         if (event.shiftKey) this.chosen.add(inside);
         else if (inside.length) this.chosen.set(inside);
+        if (inside.length) this.say('select');
       },
       rightClick: (x, y, event) => this.rightClick(x, y, event),
     });
@@ -119,6 +121,15 @@ export class ControlsService implements Controls {
 
   isHeld(action: ActionId): boolean {
     return this.input.isHeld(action);
+  }
+
+  onFeedback(listener: (feedback: ControlFeedback) => void): () => void {
+    this.feedbackListeners.add(listener);
+    return () => void this.feedbackListeners.delete(listener);
+  }
+
+  private say(feedback: ControlFeedback): void {
+    for (const listener of this.feedbackListeners) listener(feedback);
   }
 
   isUsed(action: ActionId): boolean {
@@ -285,6 +296,7 @@ export class ControlsService implements Controls {
     if (event.shiftKey && !mixable) return;
     if (event.shiftKey) this.chosen.toggle(ids);
     else this.chosen.set(ids);
+    this.say('select');
   }
 
   /** The left click that finishes an order or places a building. */
@@ -292,9 +304,12 @@ export class ControlsService implements Controls {
     const { mode } = this;
     if (mode.type === 'place') {
       const player = this.player();
-      const plot = this.freePlotNear(ground, mode.building);
-      if (!player || plot === null) return;
-      this.send({ type: 'build', building: mode.building, plot });
+      if (!player) return;
+      const { building } = mode;
+      const plot = this.freePlotNear(ground, building);
+      if (plot === null || this.game!.simulation.previewBuild(player.id, building, plot).problem) return this.say('refused');
+      this.send({ type: 'build', building, plot });
+      this.say('place');
     } else if (mode.type !== 'select') {
       this.order(mode.type === 'move' ? 'move' : 'attack', ground);
     }
@@ -329,6 +344,7 @@ export class ControlsService implements Controls {
     const clear = target !== null && buildings.includes(target.id);
     this.send({ type: 'rally', buildingIds: buildings, point: clear ? null : { x: ground.x, z: ground.z } });
     this.mark(clear ? target : ground, false);
+    this.say('order');
   }
 
   place(building: string): void {
@@ -361,6 +377,7 @@ export class ControlsService implements Controls {
   private order(order: 'move' | 'attack' | 'hold' | 'stop', at?: Point): void {
     const unitIds = this.ownUnits().map(({ id }) => id);
     if (!unitIds.length) return;
+    this.say(order === 'attack' ? 'attack' : 'order');
     if (!at) return this.send({ type: 'order', unitIds, order });
     const enemyBase = basePosition(this.player()!.side === 'robots' ? 'nature' : 'robots');
     const onBase = order === 'attack' && Math.hypot(at.x - enemyBase.x, at.z - enemyBase.z) < BASE_RADIUS;
