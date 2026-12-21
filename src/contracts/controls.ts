@@ -99,6 +99,8 @@ export interface Controls {
   lookAt(x: number, z: number): void;
   /** Something the player may want to jump to with the alert key. */
   alert(x: number, z: number): void;
+  /** Runs at each alert: your core was hit, or your units or buildings were attacked out of view. */
+  onAlert(listener: (at: { x: number; z: number }) => void): () => void;
   /** Only for the camera. */
   takeCameraInput(): CameraInput;
   /** Only for the app. */

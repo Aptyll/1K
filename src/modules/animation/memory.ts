@@ -6,6 +6,8 @@ export interface UnitMemory {
   age: number;
   /** Metres walked since it appeared. */
   distance: number;
+  /** Seconds since it started doing what it does now: standing, moving or attacking. */
+  sinceAction: number;
   /** Seconds since its last attack landed. Infinity before the first. */
   sinceAttack: number;
   /** Seconds between its attacks, measured from the last two. */
@@ -20,6 +22,7 @@ interface Entry extends UnitMemory {
   x: number;
   z: number;
   hp: number;
+  action: string;
 }
 
 const FIRST_INTERVAL = 1.2;
@@ -60,6 +63,7 @@ export class Memories {
       entry = {
         age: 0,
         distance: 0,
+        sinceAction: 0,
         sinceAttack: Infinity,
         attackInterval: FIRST_INTERVAL,
         sinceHit: Infinity,
@@ -67,16 +71,19 @@ export class Memories {
         x,
         z,
         hp: state.hp,
+        action: state.action,
       };
       this.#units.set(state.id, entry);
     }
     entry.distance += Math.hypot(x - entry.x, z - entry.z);
     entry.age += dt;
+    entry.sinceAction = state.action === entry.action ? entry.sinceAction + dt : 0;
     entry.sinceAttack += dt;
     entry.sinceHit = state.hp < entry.hp ? 0 : entry.sinceHit + dt;
     entry.x = x;
     entry.z = z;
     entry.hp = state.hp;
+    entry.action = state.action;
     return entry;
   }
 }
