@@ -8,7 +8,7 @@ function creature(action: UnitState['action']): UnitView {
   return { state, x: 0, z: 0 };
 }
 const memory = (over: Partial<UnitMemory> = {}): UnitMemory => ({
-  distance: 0, sinceAction: 0, sinceAttack: Infinity, attackInterval: 2, sinceHit: Infinity, seed: 0, age: 0, ...over,
+  distance: 0, sinceAction: 60, sinceAttack: Infinity, attackInterval: 2, sinceHit: Infinity, seed: 0, age: 0, ...over,
 });
 
 describe('nature motion', () => {
@@ -20,6 +20,13 @@ describe('nature motion', () => {
 
   it('lands the horns when the rules report the hit', () => {
     expect(poseNature(creature('attack'), memory({ sinceAttack: 0 }))).toMatchObject({ clip: 'attack', seconds: 0.452 });
+  });
+
+  it('winds up before the first blow of a fight', () => {
+    const { clip, seconds } = poseNature(creature('attack'), memory({ sinceAction: 0.25 }));
+    expect(clip).toBe('attack');
+    expect(seconds).toBeGreaterThan(0.1);
+    expect(seconds).toBeLessThan(0.452);
   });
 
   it('passes from the attack to idle without a jump, and always gives a usable time', () => {

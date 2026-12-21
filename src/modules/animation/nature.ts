@@ -1,5 +1,5 @@
 import type { PoseUnit } from './pose';
-import { attackSeconds, walkSeconds } from './timing';
+import { attackSeconds, firstBlowSeconds, walkSeconds } from './timing';
 import type { AttackClip } from './timing';
 
 interface Clips {
@@ -29,6 +29,9 @@ export const poseNature: PoseUnit = ({ state }, memory) => {
     return { clip: 'move', seconds: seconds % march, lean };
   }
   if (state.action !== 'attack') return { clip: 'idle', seconds: (memory.age + memory.seed * idle) % idle, lean };
+  if (memory.sinceAttack > memory.sinceAction) {
+    return { clip: 'attack', seconds: firstBlowSeconds(attack, memory.sinceAction), lean };
+  }
   const seconds = attackSeconds(attack, memory.sinceAttack, memory.attackInterval);
   if (seconds !== null) return { clip: 'attack', seconds, lean };
   // The attack ends on the first frame of the idle clip, so breathing starts from there.

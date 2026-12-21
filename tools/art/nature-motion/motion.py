@@ -293,7 +293,8 @@ class Attack:
     """Rocks back and coils, then throws its whole weight through the horns and hooks them up."""
 
     name, length, loop = "attack", 1.4, False
-    strike, slam = 0.50, 0.565  # when the horns land, and then the first front foot
+    strike = 0.50  # when the horns land
+    bite = 0.08  # how long the body nearly stops as the horns land, so the hit has weight. The mane keeps flying.
 
     def __init__(self):
         c = curve
@@ -348,6 +349,17 @@ class Attack:
         return (0, 0, 0, self.heel(t), 0)
 
 
+def held(t):
+    """The moment of the attack's curves to show at time `t`: they pause at the strike, and catch up afterwards."""
+    start, end = Attack.strike, Attack.strike + Attack.bite
+    crept = 0.12 * Attack.bite
+    if t <= start:
+        return t
+    if t <= end:
+        return start + (t - start) * 0.12
+    return start + crept + (t - end) * (Attack.length - start - crept) / (Attack.length - end)
+
+
 class Sweep(Attack):
     """The same coil and lunge, wound up to one side. The horns cut a wide arc across the lane, one joint after another."""
 
@@ -368,7 +380,9 @@ class Sweep(Attack):
             "head": c((0, 0), (0.40, 12), (0.52, 0), (0.64, -14), (1.1, 0)),
         }
         # Horns stay low and level through the arc, and only lift at its end.
-        level = {"neck": 0.45, "head": 0.4}
+        level = {"neck": 0.8, "head": 0.8}
+        rise = c((0.44, 0), (0.60, 0.07), (0.84, 0.06), (1.10, 0))
+        self.wide = c((0.41, 0), (0.54, 0.14), (0.80, 0.14), (0.97, 0))
 
         def body(t):
             pose = hook(t)
@@ -378,9 +392,16 @@ class Sweep(Attack):
                 if bone in level and pitch < rest[0]:
                     pitch = rest[0] + (pitch - rest[0]) * level[bone]
                 pose[bone] = (pitch, rest[1] + yaw[bone](t), rest[2] + (roll[bone](t) if bone in roll else 0))
+            x, y, z = pose["shift"]
+            pose["shift"] = (x, y, z + rise(t))
             return pose
 
         self.body = body
+
+    def foot(self, leg, t):
+        x, y, z, heel_up, yaw = super().foot(leg, t)
+        # The near foot lands wide, so the swinging head has room.
+        return (x + self.wide(t) if leg == "front_L" else x, y, z, heel_up, yaw)
 
 
 class Shove(Attack):
@@ -558,7 +579,7 @@ def describe(skeleton):
     """What the game needs to know to play the clips in step with the match."""
     march = CLIPS["move"]
     steps = {f"step_{leg.lower()}": t * march.length for leg, t in march.lands.items()}
-    events = {"move": steps, "attack": {"contact": Attack.strike, "slam": Attack.slam}, "death": {"chest_lands": 0.60, "hips_land": 0.88}}
+    events = {"move": steps, "attack": {"contact": Attack.strike, "slam": 0.64}, "death": {"chest_lands": 0.60, "hips_land": 0.88}}
     return {
         "fps": FPS,
         "stride": round(march.stride * skeleton.size, 3),
@@ -590,7 +611,7 @@ def bake(name, skeleton):
     for i in range(-lead * SUBSTEPS, count * SUBSTEPS + 1):
         t = i * dt
         t = t % clip.length if clip.loop else max(t, 0)
-        pose = _body_pose(skeleton, clip, t, report if i >= 0 else [])
+        pose = _body_pose(skeleton, clip, held(t) if name == "attack" else t, report if i >= 0 else [])
         springs.step(pose, dt, clip.wilt(t) if hasattr(clip, "wilt") else 0)
         if i >= 0 and i % SUBSTEPS == 0:
             frames.append({bone: (pose.at[bone] * size, pose.turned[bone]) for bone in skeleton.bones})
