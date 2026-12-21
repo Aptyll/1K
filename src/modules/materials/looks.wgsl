@@ -4,8 +4,8 @@ fn plain(p: MaterialPoint) -> Look {
   return Look(p.baseColor, p.metallic, p.roughness, 0.1, vec3f(1.0), 0.0, 0.2, vec3f(1.0), vec3f(0.0), vec3f(0.0), 1.0, p.emission, 1.0);
 }
 
-// Polished pearl: a clean pale body under a clear coat. The violet stays on the shadow side and in the
-// reflections at the edge, so robots read as the light side and never drift towards nature's pink.
+// Polished pearl: a clean pale body under a clear coat, turning cool gray in shadow. It stays almost
+// neutral, so it reads apart from violet shields and glass, and never drifts towards nature's pink.
 fn pearlShell(p: MaterialPoint) -> Look {
   var look = plain(p);
   let turn = 1.0 - clamp(dot(p.normal, p.view), 0.0, 1.0);
@@ -14,11 +14,11 @@ fn pearlShell(p: MaterialPoint) -> Look {
   look.metallic = 0.0;
   look.roughness = 0.42;
   look.softness = 0.30;
-  look.shade = vec3f(0.62, 0.60, 1.0);
+  look.shade = vec3f(0.80, 0.84, 1.0);
   look.coat = 1.0;
   look.coatRoughness = 0.09;
-  look.mirrorTint = mix(vec3f(1.08, 1.06, 1.04), vec3f(0.92, 0.90, 1.10), smoothstep(0.35, 0.75, turn));
-  look.sheen = vec3f(0.22, 0.18, 0.42);
+  look.mirrorTint = mix(vec3f(1.08, 1.06, 1.04), vec3f(0.94, 0.97, 1.06), smoothstep(0.35, 0.75, turn));
+  look.sheen = vec3f(0.20, 0.20, 0.30);
   look.rim = 1.0;
   return look;
 }
