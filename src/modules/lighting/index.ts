@@ -1,13 +1,30 @@
-import type { GameModule, LightingState } from '@contracts';
+import type { GameModule } from '@contracts';
+import type { LightingPreset } from './preset';
+import { resolvePreset } from './resolve';
 
-/** Placeholder: a fixed late afternoon. */
-const AFTERNOON: LightingState = {
-  sunDirection: [-0.48, 0.8, 0.36],
-  sunColor: [1.9, 1.7, 1.4],
-  skyColor: [0.5, 0.6, 0.8],
-  groundColor: [0.28, 0.24, 0.22],
-  fogColor: [0.5, 0.62, 0.78],
-  fogDensity: 0.0015,
-};
+const DEFAULT_PRESET = 'clear-day';
 
-export default { id: 'lighting', services: { lighting: () => ({ update: () => AFTERNOON }) } } satisfies GameModule;
+const files = import.meta.glob<LightingPreset>('./presets/*.ts', { eager: true, import: 'default' });
+
+/** Every look, by file name. */
+export const presets: ReadonlyMap<string, LightingPreset> = new Map(
+  Object.entries(files).map(([path, preset]) => [path.slice('./presets/'.length, -'.ts'.length), preset]),
+);
+
+/** `?light=<id>` shows another look. */
+function chosenPreset(): LightingPreset {
+  const id = new URLSearchParams(location.search).get('light') ?? DEFAULT_PRESET;
+  const preset = presets.get(id);
+  if (!preset) throw new Error(`There is no light called "${id}". Choose from: ${[...presets.keys()].join(', ')}`);
+  return preset;
+}
+
+export default {
+  id: 'lighting',
+  services: {
+    lighting: () => {
+      const state = resolvePreset(chosenPreset());
+      return { update: () => state };
+    },
+  },
+} satisfies GameModule;
