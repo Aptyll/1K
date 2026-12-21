@@ -1,7 +1,6 @@
 # Keystone, the robot tank
 
-Carries an arched city gate as its shield and punches with a piston fist. No textures: creases are darkened in the
-vertex colours.
+Carries an arched city gate as its shield and punches with a piston fist. No textures.
 
 - **Model:** "Model a polished robot character". The Blender file and the scripts that build it are in the project's shared
   files, `/mnt/project-files/art-source/units-robots/robot-tank/`. The review log is
