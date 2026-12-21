@@ -6,7 +6,7 @@ const bank = FIELD.halfLength - gorge;
 
 /** Plain land, the same on both banks, with the gorge left open between them. Placeholder until the meadow is in. */
 const land = [-1, 1].map(
-  (side): ShapePart => ({ shape: 'box', size: [bank, 2, 90], at: [side * (gorge + bank / 2), -1.06, 0], color: '#586539' }),
+  (side): ShapePart => ({ shape: 'box', size: [bank, 2, 90], at: [side * (gorge + bank / 2), -1.2, 0], color: '#586539' }),
 );
 
 export default {
