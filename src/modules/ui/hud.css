@@ -7,8 +7,8 @@
 
 /* Shared with the other interface modules. Every size is a multiple of --hud-u. */
 :root {
-  /* 1 px at 1920 x 1080. The floor keeps the smallest text at 12 px on a laptop. */
-  --hud-u: clamp(0.8px, min(100vh / 1080, 100vw / 1920), 3px);
+  /* 1 px at 1920 x 1080, times the player's own interface scale. The floor keeps the smallest text at 12 px on a laptop. */
+  --hud-u: calc(clamp(0.8px, min(100vh / 1080, 100vw / 1920), 3px) * var(--ui-scale, 1));
   --hud-plate: rgb(20 24 31 / 0.84);
   --hud-line: rgb(239 230 214 / 0.16);
   --hud-text: #f6f0e4;
@@ -20,6 +20,11 @@
   --hud-gold: #ffd35c;
   --hud-danger: #ff6a55;
   --hud-font: 'Barlow Semi Condensed', system-ui, sans-serif;
+}
+
+:root[data-high-contrast] {
+  --hud-plate: #0b0e13;
+  --hud-muted: #e4e6ea;
 }
 
 [data-module='ui'] {
@@ -111,6 +116,8 @@
   & .cornered { flex: none; color: var(--hud-robots-accent); }
   & .core[data-side='nature'] .cornered { color: var(--hud-nature-accent); }
   & .cornered:empty { display: none; }
+  /* There is no room for both, and a name cut to one letter tells nobody anything. */
+  & .names:has(+ .cornered:not(:empty)) { display: none; }
   & .core.low strong { color: var(--hud-danger); }
   & .core.hit .ring { animation: hud-hit 0.8s ease-out infinite; }
 
@@ -168,9 +175,9 @@
 
   & .minimap { left: 0; bottom: 0; padding: calc(8 * var(--hud-u)); }
   /* The page pins every canvas to the window, so undo that here. */
-  & .minimap canvas { position: static; display: block; width: calc(340 * var(--hud-u)); aspect-ratio: var(--aspect); }
+  & .minimap canvas { position: static; pointer-events: auto; display: block; width: calc(340 * var(--hud-u)); aspect-ratio: var(--aspect); }
 
-  & .alert {
+  & .notice {
     position: absolute;
     top: calc(92 * var(--hud-u));
     left: 50%;
@@ -178,10 +185,33 @@
     padding: calc(8 * var(--hud-u)) calc(16 * var(--hud-u));
     transform: translateX(-50%);
     background: var(--hud-plate);
-    color: var(--hud-danger);
     font-size: calc(20 * var(--hud-u));
   }
-  & .alert:empty { visibility: hidden; }
+  & .notice[data-kind='danger'] { color: var(--hud-danger); }
+  & .notice:empty { visibility: hidden; }
+
+  /* At the height of the lane. */
+  & .fight {
+    position: absolute;
+    top: 46%;
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--hud-u));
+    height: calc(52 * var(--hud-u));
+    padding: 0 calc(18 * var(--hud-u)) 0 calc(12 * var(--hud-u));
+    border: 0;
+    background: var(--hud-plate);
+    color: var(--hud-text);
+    font: inherit;
+    font-size: calc(20 * var(--hud-u));
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  & .fight svg { width: calc(26 * var(--hud-u)); height: calc(26 * var(--hud-u)); fill: var(--hud-danger); animation: hud-point 0.9s ease-in-out infinite alternate; }
+  & .fight[data-to='left'] { left: 0; }
+  & .fight[data-to='right'] { right: 0; flex-direction: row-reverse; padding: 0 calc(12 * var(--hud-u)) 0 calc(18 * var(--hud-u)); }
+  & .fight[data-to='right'] svg { scale: -1 1; }
+  & .fight:hover { filter: brightness(1.3); }
 
   & .result {
     position: absolute;
@@ -197,18 +227,37 @@
   & .result .sigil { width: calc(56 * var(--hud-u)); height: calc(56 * var(--hud-u)); }
   & .result h1 { margin: 0; font-size: calc(72 * var(--hud-u)); font-weight: 600; }
   & .result p { margin: 0; color: var(--hud-muted); font-size: calc(22 * var(--hud-u)); }
+  & .result div { display: flex; gap: calc(12 * var(--hud-u)); margin-top: calc(14 * var(--hud-u)); }
+  & .result button {
+    pointer-events: auto;
+    padding: calc(13 * var(--hud-u)) calc(26 * var(--hud-u));
+    border: 0;
+    border-radius: calc(6 * var(--hud-u));
+    background: #ffd9a0;
+    color: #1b1f27;
+    font: inherit;
+    font-size: calc(21 * var(--hud-u));
+    cursor: pointer;
+  }
+  & .result .plain { background: rgb(255 255 255 / 0.14); color: var(--hud-text); }
+  & .result button:hover { filter: brightness(1.15); }
+  & .result button:focus-visible { outline: 2px solid var(--hud-text); outline-offset: 2px; }
 
 
-  /* In a narrow window the side panels move below the scoreboard. */
-  @media (max-width: 1180px) {
-    & .wallet, & .team { top: calc(88 * var(--hud-u)); }
-    & .alert { top: calc(140 * var(--hud-u)); }
+  /* Where the side panels do not fit beside the scoreboard, they move below it. See keepClear in index.ts. */
+  &[data-narrow] {
+    & .wallet, & .team { top: calc(110 * var(--hud-u)); }
+    & .notice { top: calc(166 * var(--hud-u)); }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    & .core.hit .ring { animation: none; }
-    & .core .lost { transition: none; }
-  }
+  &[data-hide-clock] time { visibility: hidden; }
+  [data-reduce-motion] & .core.hit .ring { animation: none; }
+  [data-reduce-motion] & .fight svg { animation: none; }
+  [data-reduce-motion] & .core .lost { transition: none; }
+}
+
+@keyframes hud-point {
+  to { translate: calc(-4 * var(--hud-u)); }
 }
 
 @keyframes hud-hit {
