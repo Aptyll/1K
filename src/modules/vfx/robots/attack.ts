@@ -188,10 +188,10 @@ function recoil(player: EffectPlayer, at: Vec3, direction: Vec3): void {
   });
 }
 
-/** Four spikes at right angles, inside a square that snaps outwards. */
+/** One star of four spikes, about as wide as the unit it hits, so that hits side by side stay apart. */
 function burst(player: EffectPlayer, at: Vec3): void {
   const life = 0.22;
-  const size = 2;
+  const size = 1.25;
   const turn = player.random(-0.2, 0.2);
   player.play({
     life,
@@ -204,8 +204,6 @@ function burst(player: EffectPlayer, at: Vec3): void {
         const reach = size * length * easeOut(Math.min(1, t * 2 + 0.35));
         sprite({ shape: 'spike', position: at, size: [reach, size * 0.32 * left], turn: angle + turn, color: VIOLET_HOT, rim: VIOLET, opacity: Math.min(1, left * 2), glow: 0.2, lift: 1.5 });
       }
-      const width = size * mix(0.5, 1.3, easeOut(t));
-      sprite({ shape: 'frame', position: at, size: [width, width], turn: turn + Math.PI / 4, color: VIOLET, opacity: left, glow: 0.2, line: 0.24 * left, lift: 1.4 });
     },
   });
 }

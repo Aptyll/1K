@@ -2,6 +2,8 @@
 
 Owner: Create robot combat effects
 
+Next: show the real shield break and arcing shots once the match rules (PR 16) report them.
+
 Short-lived effects, started by match events. Effect ids start with `fx-`.
 
 | Part | Owner | What it is |

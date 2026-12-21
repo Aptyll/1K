@@ -104,12 +104,12 @@ export function robotCoreBlast(player: EffectPlayer, core: Core, { radius, shiel
         const reach = mix(2, radius, easeOut(t));
         const width = 2 * reach * HALF_SIDE;
         const fade = 1 - easeIn(t);
-        const height = mix(4.5, 1.2, t);
+        const height = mix(2.2, 0.8, t);
         for (const { out, along } of OCTAGON) {
           const edge: Vec3 = [x + out[0] * reach, 0, z + out[2] * reach];
           sprite({ shape: 'band', position: add(edge, [0, height / 2, 0]), size: [width, height], facing: { right: along, up: [0, -1, 0] }, color: AMBER_HOT, rim: AMBER, opacity: fade, glow: 0.4 });
-          // Lit paving behind the wall. It narrows inwards, so that the eight strips meet without a gap.
-          const depth = Math.min(7, reach * 0.6);
+          // A little lit paving behind the wall, thin enough that the units it destroys stay visible. It narrows inwards, so that the eight strips meet without a gap.
+          const depth = Math.min(2.5, reach * 0.6);
           const inner = reach - depth / 2;
           sprite({ shape: 'band', position: [x + out[0] * inner, 0.05, z + out[2] * inner], size: [width, depth], facing: { right: along, up: out }, color: AMBER_HOT, rim: AMBER, opacity: fade * 0.9, glow: 0.3, portion: 1 - depth / reach });
         }
