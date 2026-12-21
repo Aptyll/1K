@@ -17,15 +17,15 @@ How nature units look. One folder per unit in `content/`, with ids that start wi
 `tools/art/nature_kit.py` holds the shared leaves, limbs, colours and shading. A unit is one short script on top of it, and
 running that script writes the `.glb`, with simpler versions for the distance. It uses three shared looks from the materials
 module: `leaf`, `creature-bark` for limbs and horns, and `blossom-glow`. Colours are painted on the mesh, the game does the
-shading, and there are no textures. The ram and the burrsling still have the older `nature-surface` and `nature-light`, with
-painted shadows, until they are built again.
+shading, and there are no textures.
 
 - Leaves carry the shape. Each is thick, with a bevelled edge, and overlaps the next.
 - Plum limbs are twisted strands fused into one skin, so they look grown.
 - Push the pose and one oversized shape: the ram's horns, the sickleleaf's blades, the burrsling's burr.
 - Light only what matters: eyes, and the edge that does the unit's job.
 - Judge a small unit as a group of ten at play size, not alone. The first sickleleaf had many equal leaves and read as
-  "a walking salad". Now one pale face leads, two blades follow and the body stays dark.
+  "a walking salad". Now one pale face leads, two blades follow and the body stays dark. The
+  burrsling follows the same rule: a pale face, two big back leaves, bare dark legs, and the burr as the brightest thing.
 
 Each unit script also lists its bones. The four-legged ones use the names of the shared four-legged motion, and leaves follow
 one bone each. In the shooter, `burr` is a bone of its own, so it can be hidden while the burr is in the air.
