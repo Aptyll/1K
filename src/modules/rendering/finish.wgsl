@@ -2,10 +2,13 @@
 
 struct Finish {
   exposure: f32,
+  bloom: f32,
 }
 
 @group(0) @binding(0) var<uniform> finish: Finish;
 @group(0) @binding(1) var picture: texture_multisampled_2d<f32>;
+@group(0) @binding(2) var glow: texture_2d<f32>;
+@group(0) @binding(3) var linearSampler: sampler;
 
 @vertex
 fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -43,7 +46,12 @@ fn fragmentMain(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let pixel = vec2i(position.xy);
   // Each sample is converted before they are averaged, so edges against bright glows stay smooth.
   // Away from edges all four are the same, and one is enough.
-  let samples = array(load(pixel, 0), load(pixel, 1), load(pixel, 2), load(pixel, 3));
+  var added = vec3f(0.0);
+  if (finish.bloom > 0.0) {
+    let uv = position.xy / vec2f(textureDimensions(picture));
+    added = textureSampleLevel(glow, linearSampler, uv, 0.0).rgb * finish.bloom;
+  }
+  let samples = array(load(pixel, 0) + added, load(pixel, 1) + added, load(pixel, 2) + added, load(pixel, 3) + added);
   var color = neutral(samples[0]);
   if (any(samples[1] != samples[0]) || any(samples[2] != samples[0]) || any(samples[3] != samples[0])) {
     color = (color + neutral(samples[1]) + neutral(samples[2]) + neutral(samples[3])) / 4.0;

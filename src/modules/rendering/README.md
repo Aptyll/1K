@@ -25,7 +25,9 @@ A material named `heart-glow` marks a model's glowing heart. Its centre and radi
 2. `surface.wgsl` draws every model into an HDR picture (`pictureFormat(device)`, linear colours, `SAMPLES` samples per pixel). It
    reads the textures and calls `shadeMaterial(MaterialPoint, MaterialLight)` from `standard-look.wgsl`. The light itself is
    in `lighting.wgsl`.
-3. `finish.wgsl` applies the exposure and Khronos PBR Neutral, the view transform that the art guide uses in Blender.
+3. `finish.wgsl` applies the exposure and Khronos PBR Neutral, the view transform that the art guide uses in Blender. Where the
+   light asks for bloom, `bloom.wgsl` first adds a glow around anything brighter than a surface in full sun. The game view
+   has none, and then it costs nothing.
 
 A new pass that draws into the picture outputs linear colours, with no tone mapping of its own.
 
@@ -60,7 +62,7 @@ repeat. The other clips hold their last pose. A clip that the model does not hav
 Posed test models match Blender's own result to within 0.5 mm. For 300 copies of a 19-bone robot in a crossfade, posing took
 0.1 ms per frame of processor time, and 2 ms on a software graphics card. Drawing them has not been measured on a real one.
 
-Not done yet: bloom, and simpler models at a distance. Speed has not been
+Not done yet: simpler models at a distance. Speed has not been
 measured on a real graphics card.
 
 ## Speed

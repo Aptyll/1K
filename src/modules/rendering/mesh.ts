@@ -97,9 +97,9 @@ export class MeshBuilder {
       positions[i + 2] = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
       normals.set(
         normalize([
-          sign * (c[0] * nx + c[1] * ny + c[2] * nz),
-          sign * (c[3] * nx + c[4] * ny + c[5] * nz),
-          sign * (c[6] * nx + c[7] * ny + c[8] * nz),
+          sign * (c[0] * nx + c[3] * ny + c[6] * nz),
+          sign * (c[1] * nx + c[4] * ny + c[7] * nz),
+          sign * (c[2] * nx + c[5] * ny + c[8] * nz),
         ]),
         i,
       );
