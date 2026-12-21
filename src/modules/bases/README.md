@@ -4,7 +4,7 @@ Owner: thread "Design faction bases and buildings"
 
 How both cores and every building look, and drawing the ones in the match. A building's id matches its rules.
 
-Next: show nature's growth.
+Next: a short, clear moment when a building goes up a level, then show nature's growth.
 
 ## The cores
 
