@@ -1,4 +1,4 @@
-import type { BaseState, BuildingState, MatchState } from '@contracts';
+import type { BaseState, BuildingState, Difficulty, MatchSetup, MatchState, Side } from '@contracts';
 import { describe, expect, it } from 'vitest';
 import { MatchView, formatTime } from './match-view';
 
@@ -42,6 +42,20 @@ describe('MatchView', () => {
     const view = new MatchView({ setup, localPlayerId: 'a' }, options).read(createMatch(), []);
     expect(view.teammates).toEqual([{ id: 'b', name: 'Ben', gold: 100 }]);
     expect(view.sides.robots.names).toEqual(['Ann', 'Ben']);
+  });
+
+  it('offers one step above the weakest computer opponent, but only to somebody who plays alone', () => {
+    type Player = MatchSetup['players'][number];
+    const me: Player = { id: 'a', name: 'Ann', side: 'robots', control: 'human' };
+    const bot = (side: Side, difficulty?: Difficulty): Player => ({ id: `${side}-${difficulty}`, name: 'Computer', side, control: 'bot', difficulty });
+    const harder = (...others: Player[]) =>
+      new MatchView({ setup: { seed: 1, players: [me, ...others] }, localPlayerId: 'a' }, options).read(createMatch(), []).harder;
+    expect(harder(bot('nature', 'easy'))).toBe('normal');
+    expect(harder(bot('nature'))).toBe('hard');
+    expect(harder(bot('nature', 'hard'))).toBeNull();
+    // A teammate's level does not matter.
+    expect(harder(bot('robots', 'easy'), bot('nature', 'hard'), bot('nature', 'normal'))).toBe('hard');
+    expect(harder({ ...me, id: 'b' }, bot('nature', 'easy'))).toBeNull();
   });
 
   it('warns for a few seconds after a hit on the local core only', () => {

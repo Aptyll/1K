@@ -3,7 +3,7 @@
     python tools/art/nature-motion/rig.py MODEL.blend OUT.blend UNIT     (needs `pip install bpy==5.3.1`)
 
 It also writes OUT.json, with the length of each clip and the moments when feet and horns land.
-UNIT is one of the ids in motion.UNITS, which picks its march and attack.
+UNIT is one of the ids in units.py, which picks its clips.
 The model stands on Z = 0 and faces -Y. Its bones may be longer, shorter, or parented differently.
 """
 
@@ -16,6 +16,7 @@ from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import motion  # noqa: E402
+import units  # noqa: E402
 
 
 def skeleton_of(rig):
@@ -34,7 +35,7 @@ def add_clip(rig, name):
     rig.animation_data_create().action = action
     world = rig.matrix_world
     rest = {b.name: world @ b.matrix_local for b in rig.data.bones}
-    last = {}
+    last, sizes = {}, motion.CLIPS[name]().sizes
     for i, frame in enumerate(frames):
         placed = {b: Matrix.Translation(at) @ turned.to_4x4() @ rest[b].to_3x3().to_4x4() for b, (at, turned) in frame.items()}
         for b in rig.pose.bones:
@@ -53,6 +54,10 @@ def add_clip(rig, name):
             if parent and parent.name == "root":
                 b.location = place
                 b.keyframe_insert("location", frame=i)
+            if b.name in sizes:
+                size = max(sizes[b.name](i / (len(frames) - 1) * motion.CLIPS[name].length), 0.001)
+                b.scale = (size,) * 3
+                b.keyframe_insert("scale", frame=i)
     return action
 
 
@@ -65,7 +70,7 @@ def add_clips(rig):
 
 def animate(rig, unit):
     """Gives a model script everything in one call, just before it exports."""
-    motion.use(*motion.UNITS[unit])
+    units.use(unit)
     add_clips(rig)
     print(json.dumps(motion.describe(skeleton_of(rig))))
 

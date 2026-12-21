@@ -46,6 +46,16 @@ export const sideSign = (side: Side): -1 | 1 => (side === 'robots' ? -1 : 1);
 export const stripCentreX = (strip: number): number => (strip + 0.5 - LAND.strips / 2) * LAND.stripWidth;
 /** The middle strips are a bridge. They change sides like any other, but nothing can be built on them. */
 export const isBridge = (strip: number): boolean => Math.abs(strip + 0.5 - LAND.strips / 2) < LAND.bridgeStrips / 2;
+/**
+ * X where the land ends and the river gorge begins, at a given z. Between 5.3 and 7.3 m from the middle.
+ * One bank is the other turned half way round.
+ */
+export const gorgeEdgeX = (z: number, bank: -1 | 1): number => {
+  const along = z * bank;
+  return bank * (6.3 + 0.7 * Math.sin(0.35 * along + 0.6) + 0.3 * Math.sin(0.83 * along + 2));
+};
+/** The river's surface. */
+export const RIVER_Y = -8;
 /** Centre of a plot. */
 export const plotPosition = (plot: number): { x: number; z: number } => ({
   x: stripCentreX(plotStrip(plot)),

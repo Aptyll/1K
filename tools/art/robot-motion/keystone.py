@@ -86,7 +86,7 @@ def _march(t):
     # The gate is dead weight: it sinks after each stamp and sways a beat late.
     sink = track(half, (0, -0.030), (0.10, -0.020), (0.34, -0.085), (0.62, 0.000), (1, -0.030))
     c["gz"] = 1.18 + 1.5 * sink
-    c["gx"] = 1.05 + 0.055 * math.cos(w - 1.0)
+    c["gx"] = 1.09 + 0.055 * math.cos(w - 1.0)
     c["gy"] = 0.60 + 0.050 * math.sin(w - 0.3)
     c["gyaw"] = -0.46 + 0.10 * math.cos(w - 1.0)
     c["gpitch"] = -0.10 + track(half, (0, 0), (0.30, 0.055), (0.70, -0.02), (1, 0))
@@ -140,13 +140,13 @@ def _death(t):
     c["gfree"] = track(t, (0.05, 0), (0.45, 1))  # the gate now stands on the ground, not on the body
     c["gz"] = track(t, (0, GATE["gz"]), (0.10, 1.16, "out"), (0.50, 0.95, "fall"), (0.56, 0.98, "out"), (0.62, 0.95, "fall"), (1.06, 0.95),
                     (1.36, 0.44, "fall"), (1.43, 0.50, "out"), (1.50, 0.44, "fall"))
-    c["gx"] = track(t, (0, GATE["gx"]), (0.08, 0.80, "out"), (0.50, 0.94), (1.06, 0.98), (1.36, 1.55, "fall"), (1.50, 1.58, "out"))
+    c["gx"] = track(t, (0, GATE["gx"]), (0.08, 0.80, "out"), (0.50, 1.08), (1.06, 1.08), (1.36, 1.62, "fall"), (1.50, 1.65, "out"))
     c["gy"] = track(t, (0, GATE["gy"]), (0.50, 0.36), (1.06, 0.36), (1.36, 0.30))
     c["gyaw"] = track(t, (0, GATE["gyaw"]), (0.08, -0.30, "out"), (0.50, -0.36), (1.06, -0.34), (1.36, -0.22))
     add("gpitch", (0, 0), (0.08, -0.18, "out"), (0.50, 0.04), (0.98, 0.0), (1.06, 0.03), (1.36, math.pi / 2 + 0.06, "fall"), (1.43, 1.50, "out"), (1.50, math.pi / 2 + 0.06, "fall"))
     # Tipping over its bottom edge, the gate can never sink into the ground.
     tip = max(0.0, c["gpitch"])
-    c["gz"] = max(c["gz"], c["gfree"] * (0.93 * math.cos(tip) + 0.43 * math.sin(tip)))
+    c["gz"] = max(c["gz"], c["gfree"] * (0.93 * math.cos(tip) + 0.70 * math.sin(tip)))
     over = track(t, (1.10, 0), (1.42, 1, "fall"))
     c["ppitch"] -= 0.22 * over
     c["cpitch"] -= 0.26 * over

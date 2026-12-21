@@ -1,16 +1,25 @@
-import { FIELD, borderX } from '@contracts';
+import { FIELD } from '@contracts';
 import type { GameModule } from '@contracts';
+import { frontLineX, slide } from './front-line';
 
-/** The ground beyond the yards, and the border. Each environment module draws the strips its side holds. Placeholder look. */
+/** On the curbs, in line with the road's own posts. */
+const POST_Z = FIELD.laneHalfWidth + 0.95;
+
+/** The gorge under the bridge, and the pair of posts that slides along the road with the front line. */
 export default {
   id: 'battlefield',
   start({ scene }) {
-    scene.addStatic([{ visual: 'field-ground', position: [0, 0, 0] }]);
+    scene.addStatic(['field-ground', 'field-gorge'].map((visual) => ({ visual, position: [0, 0, 0] })));
+    let x: number | undefined;
     return {
-      frame({ match }) {
-        const x = borderX(match.land.border);
-        for (const z of [-FIELD.halfWidth, FIELD.halfWidth]) scene.draw({ visual: 'field-border-post', position: [x, 0, z] });
-        scene.draw({ visual: 'field-border-line', position: [x, 0, 0] });
+      matchStarted() {
+        x = undefined;
+      },
+      frame({ match, dt }) {
+        const goal = frontLineX(match.land);
+        x = slide(x ?? goal, goal, dt);
+        scene.draw({ visual: 'field-post-far', position: [x, 0, -POST_Z] });
+        scene.draw({ visual: 'field-post-near', position: [x, 0, POST_Z] });
       },
     };
   },
