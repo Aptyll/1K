@@ -1,8 +1,6 @@
-import { FIELD, TICKS_PER_SECOND } from '@contracts';
+import { LAND, TICKS_PER_SECOND, borderX } from '@contracts';
 import type { MatchEvent, MatchSession, MatchState, PlayerState, Side } from '@contracts';
 
-/** How far back income is measured, in seconds. */
-const INCOME_WINDOW = 10;
 /** How long after a hit the core still counts as under attack, in seconds. */
 const ALERT_TIME = 4;
 
@@ -48,45 +46,13 @@ export interface HudView {
   incomePer: 'second' | 'wave';
   teammates: Teammate[];
   coreUnderAttack: boolean;
-  winner: Side | null;
+  winner: Side | 'draw' | null;
 }
 
-/**
- * Halfway between the leading unit of each side. A side with no units is held
- * at its core. The rules do not track land yet: once they do, read it from there.
- */
-export function findFront({ units }: Pick<MatchState, 'units'>): number {
-  let robots: number = -FIELD.baseX;
-  let nature: number = FIELD.baseX;
-  for (const { side, x } of units) {
-    if (side === 'robots') robots = Math.max(robots, x);
-    else nature = Math.min(nature, x);
-  }
-  return Math.min(FIELD.baseX, Math.max(-FIELD.baseX, (robots + nature) / 2));
-}
-
-/** Measures income from how gold rises, because the rules do not state it yet. */
-class IncomeMeter {
-  private last: { tick: number; gold: number } | null = null;
-  private gains: { tick: number; ticks: number; gold: number }[] = [];
-
-  read(tick: number, gold: number): number {
-    if (this.last && tick > this.last.tick) {
-      const gained = gold - this.last.gold;
-      // Gold that falls was spent, which hides what was earned, so that moment is left out.
-      if (gained >= 0) this.gains.push({ tick, ticks: tick - this.last.tick, gold: gained });
-    }
-    if (tick !== this.last?.tick) this.last = { tick, gold };
-    this.gains = this.gains.filter((gain) => gain.tick > tick - INCOME_WINDOW * TICKS_PER_SECOND);
-    const ticks = this.gains.reduce((sum, gain) => sum + gain.ticks, 0);
-    const earned = this.gains.reduce((sum, gain) => sum + gain.gold, 0);
-    return ticks ? (earned / ticks) * TICKS_PER_SECOND : 0;
-  }
-}
+const STRIP_EDGES = Array.from({ length: LAND.strips + 1 }, (_, i) => borderX(i));
 
 /** Turns the match into what the HUD shows. Create a new one for each match. */
 export class MatchView {
-  private readonly income = new IncomeMeter();
   private readonly names: Record<Side, string[]> = { robots: [], nature: [] };
   private readonly nameOf = new Map<string, string>();
   private readonly localPlayerId: string;
@@ -106,26 +72,26 @@ export class MatchView {
     if (events.some((event) => event.type === 'base-hit' && event.side === localSide)) this.lastHit = match.tick;
     const isTeammate = ({ id, side }: PlayerState) => side === localSide && id !== this.localPlayerId;
     const played = Math.floor(match.tick / TICKS_PER_SECOND);
-    const frontX = findFront(match);
+    const { land, beat } = match;
+    const frontX = borderX(land.border);
     const sideView = (side: Side): SideView => ({
       names: this.names[side],
       ...match.bases[side],
-      shields: null,
-      cornered: 1,
+      cornered: match.cornered[side],
     });
     return {
       localSide,
       sides: { robots: sideView('robots'), nature: sideView('nature') },
-      clock: played,
-      isCountdown: false,
+      clock: Math.max(0, Math.ceil((match.endsAtTick - match.tick) / TICKS_PER_SECOND)),
+      isCountdown: true,
       played,
       frontX,
-      pushX: frontX,
-      stripEdges: [],
-      wave: null,
+      pushX: frontX + land.capture * LAND.stripWidth,
+      stripEdges: STRIP_EDGES,
+      wave: 1 - (beat.nextTick - match.tick) / beat.everyTicks,
       gold: Math.floor(local?.gold ?? 0),
-      income: local ? this.income.read(match.tick, local.gold) : 0,
-      incomePer: 'second',
+      income: local?.income ?? 0,
+      incomePer: 'wave',
       teammates: match.players
         .filter(isTeammate)
         .map(({ id, gold }) => ({ id, name: this.nameOf.get(id) ?? id, gold: Math.floor(gold) })),
