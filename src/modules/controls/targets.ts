@@ -1,4 +1,4 @@
-import { FIELD, buildSlotPosition, sideSign } from '@contracts';
+import { FIELD, plotPosition, sideSign } from '@contracts';
 import type { MatchState, Side, UnitView, VisualDef } from '@contracts';
 import type { Target } from './picking';
 
@@ -31,14 +31,14 @@ export class Targets {
     for (const { state, x, z } of units) {
       const friendly = state.side === player?.side;
       this.byId.set(state.id, {
-        id: state.id, type: state.type, kind: 'unit', own: friendly, friendly, x, z, health: state.hp / state.maxHp,
+        id: state.id, type: state.type, kind: 'unit', own: state.ownerId === player?.id, friendly, x, z, health: state.hp / state.maxHp,
         ...this.size(state.type, 'unit'),
       });
     }
-    for (const { id, type, side, slot, ownerId } of match.buildings) {
+    for (const { id, type, side, plot, ownerId, hp, maxHp } of match.buildings) {
       this.byId.set(id, {
-        id, type, kind: 'building', own: ownerId === player?.id, friendly: side === player?.side, health: null,
-        ...buildSlotPosition(side, slot),
+        id, type, kind: 'building', own: ownerId === player?.id, friendly: side === player?.side, health: hp / maxHp,
+        ...plotPosition(plot),
         ...this.size(type, 'building'),
       });
     }

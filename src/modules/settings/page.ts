@@ -1,6 +1,6 @@
 import type { Settings, SettingsStore } from '@contracts';
 
-const MARKERS: Record<Settings['interface']['markerColors'], readonly [own: string, enemy: string]> = {
+export const MARKERS: Record<Settings['interface']['markerColors'], readonly [own: string, enemy: string]> = {
   'green-red': ['#5fe07a', '#ff5a4d'],
   'blue-orange': ['#5ab4ff', '#ff9a2e'],
   'white-magenta': ['#ffffff', '#ff4fd0'],

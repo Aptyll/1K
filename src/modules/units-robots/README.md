@@ -1,13 +1,14 @@
 # Robot units
 
-Owner: threads "Design robot units, heroic sculpted style", "Design robot units, sleek modern style", "Design robot units, luminous arcane style" and "Model a polished robot character", each for the content folders it creates
+Owner: threads "Model a polished robot character" (tank) and "Design robot units, luminous arcane style" (runner, shooter, giant), each for the content folders it creates
 
-How robot units look. One folder per unit in `content/`, with ids that start with `robot-`. While styles are being compared,
-end the id with the style: `robot-scout-sculpted`, `robot-scout-modern`, `robot-scout-arcane`.
+How robot units look. One folder per unit in `content/`, with ids that start with `robot-`. The first four are
+`robot-tank`, `robot-runner`, `robot-shooter` and `robot-giant`. The art guide is `docs/art/GUIDE.md`.
 
 | Unit | Look | Source |
 | --- | --- | --- |
-| `robot-runner` | Glint: two crescent light blades | `lod.py glint` |
-| `robot-shooter` | Longlight: split-rail lance on three legs | `lod.py longlight` |
+| `robot-runner` | Glint: pushes one wide crescent of light ahead of itself | `lod.py glint` |
+| `robot-shooter` | Longlight: a heavy barrel on three legs | `lod.py longlight` |
+| `robot-giant` | Meridian: huge fists, with the heart riding in a ring on its back | `lod.py meridian` |
 
 Sources and notes: `/mnt/project-files/robots-luminous-arcane/src/`.

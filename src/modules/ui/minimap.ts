@@ -1,4 +1,4 @@
-import { FIELD, buildSlotPosition, sideSign } from '@contracts';
+import { FIELD, plotPosition, sideSign } from '@contracts';
 import type { MatchState, Side } from '@contracts';
 import { fromHtml, part } from './dom';
 import type { HudView } from './match-view';
@@ -75,7 +75,7 @@ export function createMinimap(): { element: HTMLElement; update(match: Readonly<
       context.fillRect(frontX - 0.4, -FIELD.halfWidth, 0.8, 2 * FIELD.halfWidth);
       for (const side of SIDES) {
         marks(side, 8, [{ x: sideSign(side) * FIELD.baseX, z: 0 }], 0.8);
-        marks(side, 3.4, match.buildings.filter((b) => b.side === side).map((b) => buildSlotPosition(side, b.slot)), 0.5);
+        marks(side, 3.4, match.buildings.filter((b) => b.side === side).map((b) => plotPosition(b.plot)), 0.5);
         marks(side, 2, match.units.filter((unit) => unit.side === side), 0.4);
       }
     },
