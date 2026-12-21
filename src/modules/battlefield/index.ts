@@ -20,6 +20,7 @@ export default {
         x = slide(x ?? goal, goal, dt);
         scene.draw({ visual: 'field-post-far', position: [x, 0, -ROAD_POST_Z] });
         scene.draw({ visual: 'field-post-near', position: [x, 0, ROAD_POST_Z] });
+        scene.draw({ visual: 'field-line', position: [x, 0, 0] });
         for (const post of POSTS) {
           for (const side of capsAt(post, x)) {
             for (const z of [-ROAD_POST_Z, ROAD_POST_Z]) scene.draw({ visual: `field-cap-${side}`, position: [post, 0, z] });

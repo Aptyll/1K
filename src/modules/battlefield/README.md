@@ -15,3 +15,4 @@ land does not show who holds it, the posts do.
 - The posts stand on a slim version of the road's split boundary stone, its square half on the robots' side.
 - `field-cap-robots` and `field-cap-nature` are inlays in the road's posts: orange with a chevron on the square half where
   robots hold the land, green with a leaf on the round half where nature does. They change as the banners pass. The ground itself never changes.
+- `field-line` is a thin, quiet inlay across the road between the banners. Without it, a stranger took the river for the border.
