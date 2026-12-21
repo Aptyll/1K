@@ -1,24 +1,31 @@
-import { FIELD, borderX, isBridge, stripCentreX } from '@contracts';
+import { FIELD, isBridge, stripCentreX } from '@contracts';
 import type { GameModule, Vec3 } from '@contracts';
+import { frontLineX, slide } from './front-line';
 
+/** Placeholder, until the road and the meadow cover the whole field. */
 const ROBOT_LAND: Vec3 = [0.27, 0.33, 0.43];
+/** On the curbs. */
+const POST_Z = FIELD.laneHalfWidth + 0.5;
 
-/** The ground, the gorge, a tint on the robots' strips, and the border. The border is a placeholder. */
+/** The gorge under the bridge, and the pair of posts that slides along the road with the front line. */
 export default {
   id: 'battlefield',
   start({ scene }) {
     scene.addStatic(['field-ground', 'field-gorge'].map((visual) => ({ visual, position: [0, 0, 0] })));
+    let x: number | undefined;
     return {
-      frame({ match }) {
-        const { border } = match.land;
-        // Nature's land has its own ground, from environment-nature.
-        for (let strip = 0; strip < border; strip++) {
+      matchStarted() {
+        x = undefined;
+      },
+      frame({ match, dt }) {
+        for (let strip = 0; strip < match.land.border; strip++) {
           if (isBridge(strip)) continue;
           scene.draw({ visual: 'field-strip', position: [stripCentreX(strip), 0, 0], tint: ROBOT_LAND });
         }
-        const x = borderX(border);
-        for (const z of [-FIELD.halfWidth, FIELD.halfWidth]) scene.draw({ visual: 'field-border-post', position: [x, 0, z] });
-        scene.draw({ visual: 'field-border-line', position: [x, 0, 0] });
+        const goal = frontLineX(match.land);
+        x = slide(x ?? goal, goal, dt);
+        scene.draw({ visual: 'field-post-far', position: [x, 0, -POST_Z] });
+        scene.draw({ visual: 'field-post-near', position: [x, 0, POST_Z] });
       },
     };
   },
