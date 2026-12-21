@@ -1,8 +1,7 @@
+import { lobbyRules as rules } from '@contracts';
 import type { Side } from '@contracts';
 import type { DemoPlatform } from './demo-platform';
 import type { Person } from './platform';
-import * as rules from './rules';
-import type { Access, Mode, Seat } from './rules';
 import markup from './screen.html?raw';
 import './screen.css';
 
@@ -118,7 +117,7 @@ export function createScreen(
     fill($('list'), html || `<p class="empty">No friend matches "${esc(search.value.trim())}".</p>`);
   }
 
-  function seatCard(seat: Seat, i: number): string {
+  function seatCard(seat: rules.Seat, i: number): string {
     const { lobby, me } = platform;
     const side = SIDE_NAME[seat.side];
     if (seat.computer) return '<div class="seat"><strong>Computer</strong><span>Your opponent</span></div>';
@@ -214,7 +213,7 @@ export function createScreen(
   };
 
   const actions: Record<string, (value: string) => void> = {
-    mode: (id) => platform.setMode(id as Mode),
+    mode: (id) => platform.setMode(id as rules.Mode),
     move: (seat) => platform.move(Number(seat)),
     remove: (id) => platform.removePlayer(id),
     start: () => platform.startMatch(),
@@ -293,7 +292,7 @@ export function createScreen(
 
   const access = $<HTMLSelectElement>('access');
   access.innerHTML = Object.entries(rules.ACCESS).map(([id, { label }]) => `<option value="${id}">${label}</option>`).join('');
-  access.onchange = () => platform.setAccess(access.value as Access);
+  access.onchange = () => platform.setAccess(access.value as rules.Access);
   search.oninput = drawPeople;
   $('join-text').oninput = () => ($('join-error').textContent = '');
   $('leave').onclick = () => platform.leaveLobby();
