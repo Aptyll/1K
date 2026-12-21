@@ -2,7 +2,7 @@ import type { GameModule, MatchSession } from '@contracts';
 import { DemoPlatform } from './demo-platform';
 import { OnlinePlatform } from './online-platform';
 import { createScreen } from './screen';
-import { firstVisit } from './profile';
+import { isNewcomer, markPlayed, rememberDifficulty } from './profile';
 import { createBackdropSession, createFirstSession } from './session';
 
 /**
@@ -17,11 +17,15 @@ export default {
     if (query.has('seed') || query.has('demo')) return;
 
     // Somebody who followed an invite came to join a friend, so they get the lobby.
-    const newcomer = firstVisit() && !query.has('room');
+    // From then on a reload has to bring them back to that lobby.
+    if (query.has('room')) markPlayed();
+    const newcomer = isNewcomer();
     let playing = false;
     let backdropPending = true;
     let menuChecked = false;
+    let ended = false;
     const openLobby = () => {
+      markPlayed();
       playing = false;
       backdropPending = true;
       setOpen(true);
@@ -50,6 +54,7 @@ export default {
       backdropPending = false;
       setOpen(false);
       // Without an Escape menu, this button is the only way out of a match.
+      if (!firstMatch) markPlayed();
       screen.showLobbyButton(firstMatch !== null || !game.controls.isUsed('menu'));
       game.startMatch(session);
     }
@@ -59,7 +64,11 @@ export default {
         openLobby();
         return true;
       },
-      playAgain() {
+      playAgain(difficulty) {
+        if (difficulty) {
+          rememberDifficulty(difficulty);
+          screen.setComputers(difficulty);
+        }
         // Online, the others are still seated in the lobby. Here, nobody would play their seats.
         const online = game.session.setup.players.filter(({ control }) => control === 'human').length > 1;
         if (online) openLobby();
@@ -79,6 +88,8 @@ export default {
           backdropPending = false;
           game.startMatch(createBackdropSession());
         }
+        if (playing && match.winner && !ended) markPlayed();
+        ended = match.winner !== null;
       },
     };
   },

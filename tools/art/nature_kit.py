@@ -8,8 +8,7 @@ Import this from the script that builds a unit, such as `nature_tank.py`:
     unit.finish()
 
 Build the creature facing +X with Z up, in any scale. `finish` turns it to face
--Y, scales it to its height in metres, and bakes soft shadows into the vertex
-colours. Needs `pip install bpy==5.3.1` and Python 3.13.
+-Y, and scales it to its height in metres. Needs `pip install bpy==5.3.1` and Python 3.13.
 """
 
 import math
@@ -18,20 +17,19 @@ import sys
 
 import bpy
 import numpy as np
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from export_glb import export  # noqa: E402
+from materials import look  # noqa: E402
 
 # Linear colours. The art guide lists them as sRGB.
 DEEP_JADE = (0.009, 0.150, 0.075)
 JADE = (0.036, 0.434, 0.195)
 TIP = (0.723, 0.863, 0.352)
-PLUM = (0.085, 0.030, 0.056)
+PLUM = (0.0685, 0.0232, 0.0452)
 BLOSSOM = (1.0, 0.078, 0.392)
 
-SURFACE, LIGHT = 0, 1
+LEAF, LIGHT, BARK = 0, 1, 2
 
 # Cross-section of a leaf, across its width: (side, height, thickness). It has a
 # raised keel, a crisp bevelled edge wide enough to glow, and a plain underside.
@@ -186,28 +184,11 @@ class Creature:
         self.skin = Mesh()
         self.parts = []
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        self.surface, self.light = self._materials()
+        # Colours are painted on the mesh. The game shades each look, so no shadows are painted.
+        self.looks = look("leaf", "#FFFFFF", painted=True), look("blossom-glow"), look("creature-bark", "#FFFFFF", painted=True)
         self.move = lambda p: p
         self.bones = {}
         self.bone = None
-
-    @staticmethod
-    def _materials():
-        surface = bpy.data.materials.new("nature-surface")
-        light = bpy.data.materials.new("nature-light")
-        for material in (surface, light):
-            material.use_nodes = True
-        nodes, links = surface.node_tree.nodes, surface.node_tree.links
-        shader = nodes["Principled BSDF"]
-        shader.inputs["Roughness"].default_value = 0.6
-        colour = nodes.new("ShaderNodeVertexColor")
-        colour.layer_name = "Color"
-        links.new(colour.outputs["Color"], shader.inputs["Base Color"])
-        shader = light.node_tree.nodes["Principled BSDF"]
-        shader.inputs["Base Color"].default_value = (*(0.4 * c for c in BLOSSOM), 1)
-        shader.inputs["Emission Color"].default_value = (*BLOSSOM, 1)
-        shader.inputs["Emission Strength"].default_value = 1.0
-        return surface, light
 
     def _add(self, vertices, faces, colours, materials):
         self.skin.add([self.move(np.array(v, float)) for v in vertices], faces, colours, materials, self.bone)
@@ -252,15 +233,15 @@ class Creature:
                 lit = glow and glow[0] < middle < glow[1] and (
                     (j == 4 and glow_side <= 0) or (j == 7 and glow_side >= 0)
                 )
-                materials.append(LIGHT if lit else SURFACE)
+                materials.append(LIGHT if lit else LEAF)
         last = (len(steps) - 1) * count
         faces += [tuple(range(count))[::-1], tuple(range(last, last + count))]
-        self._add(vertices, faces, colours, materials + [SURFACE, SURFACE])
+        self._add(vertices, faces, colours, materials + [LEAF, LEAF])
 
     def horn(self, points, radii, rings=9, sides=7, start=PLUM, end=TIP, change=(0.0, 0.4)):
         vertices, faces = tube(points, radii, rings, sides)
         colours = [blend(start, end, smooth(*change, i / (rings - 1))) for i in range(rings) for _ in range(sides)]
-        self._add(vertices, faces, colours, [SURFACE] * len(faces))
+        self._add(vertices, faces, colours, [BARK] * len(faces))
 
     def eye(self, back, front, size, up):
         """A narrow lit almond between two points."""
@@ -283,8 +264,8 @@ class Creature:
         """Fuses limbs into one skin, then keeps its smooth shading on far fewer triangles."""
         dense = Mesh()
         for vertices, faces in shapes:
-            dense.add([self.move(np.array(v, float)) for v in vertices], faces, [colour] * len(vertices), [SURFACE] * len(faces))
-        source = dense.to_object("dense", (self.surface,))
+            dense.add([self.move(np.array(v, float)) for v in vertices], faces, [colour] * len(vertices), [0] * len(faces))
+        source = dense.to_object("dense", (self.looks[BARK],))
         self._apply(source, "REMESH", mode="VOXEL", voxel_size=voxel, use_smooth_shade=True)
         self._apply(source, "SMOOTH", factor=0.6, iterations=3)
         light = source.copy()
@@ -294,17 +275,11 @@ class Creature:
         self._apply(light, "DECIMATE", ratio=triangles / len(source.data.loop_triangles))
         self._apply(light, "DATA_TRANSFER", object=source, use_loop_data=True,
                     data_types_loops={"CUSTOM_NORMAL"}, loop_mapping="POLYINTERP_NEAREST")
-        # Ridges lighter, grooves darker: compare each point with the smoothed skin around it.
-        tree = BVHTree.FromObject(source, bpy.context.evaluated_depsgraph_get())
         layer = light.data.color_attributes.get("Color")
         if layer:
             light.data.color_attributes.remove(layer)
         layer = light.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
-        for i, vertex in enumerate(light.data.vertices):
-            near = [p[0] for p in tree.find_nearest_range(vertex.co, voxel * 5)]
-            centre = sum(near, Vector()) / max(1, len(near))
-            ridge = (vertex.co - centre).dot(vertex.normal) / voxel
-            layer.data[i].color = (*(c * min(2.0, max(0.5, 0.55 + 0.9 * ridge)) for c in colour), 1)
+        layer.data.foreach_set("color", [*colour, 1.0] * len(light.data.vertices))
         bpy.data.objects.remove(source)
         self._follow_bones(light)
         self.parts.append(light)
@@ -355,8 +330,8 @@ class Creature:
             bpy.ops.object.modifier_apply(modifier=modifier.name)
 
     def finish(self, height):
-        """Joins everything, sets the size and facing, and bakes soft shadows into the colours."""
-        leaves = self.skin.to_object("leaves", (self.surface, self.light))
+        """Joins everything, sets the size and facing."""
+        leaves = self.skin.to_object("leaves", self.looks)
         with bpy.context.temp_override(object=leaves, active_object=leaves, selected_objects=[leaves], selected_editable_objects=[leaves]):
             bpy.ops.object.shade_smooth_by_angle(angle=math.radians(48))
         parts = [leaves, *self.parts]
@@ -371,7 +346,6 @@ class Creature:
         obj.location = (0, 0, -low[2] * scale)
         with bpy.context.temp_override(object=obj, active_object=obj, selected_objects=[obj], selected_editable_objects=[obj]):
             bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-        self._shadows(obj, reach=height * 0.35)
         obj.name = obj.data.name = self.name
         obj.data.calc_loop_triangles()
         size = np.ptp(np.array([v.co for v in obj.data.vertices]), axis=0)
@@ -381,31 +355,9 @@ class Creature:
             self.objects.append(self._skeleton(obj, lambda p: (p[1] * scale, -p[0] * scale, (p[2] - low[2]) * scale)))
         return obj
 
-    @staticmethod
-    def _shadows(obj, reach, rays=64):
-        tree = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
-        golden = math.pi * (3 - math.sqrt(5))
-        sphere = [
-            Vector((math.sqrt(1 - z * z) * math.cos(i * golden), math.sqrt(1 - z * z) * math.sin(i * golden), z))
-            for i in range(rays)
-            for z in [1 - 2 * (i + 0.5) / rays]
-        ]
-        layer = obj.data.color_attributes["Color"]
-        for vertex, colour in zip(obj.data.vertices, layer.data):
-            start = vertex.co + vertex.normal * reach * 0.02
-            open_sky = total = 0.0
-            for ray in sphere:
-                facing = ray.dot(vertex.normal)
-                if facing > 0.05:
-                    distance = tree.ray_cast(start, ray, reach)[3]
-                    total += facing
-                    open_sky += facing if distance is None else facing * (distance / reach) ** 0.5 * 0.7
-            shade = 0.30 + 0.70 * smooth(0.0, 0.85, open_sky / total)
-            colour.color = (*(c * shade for c in colour.color[:3]), 1)
-
     def save(self, glb, blend=None, slot=None):
         """Writes the model for the game, and optionally a .blend for the shared scene."""
-        export(glb)
+        export(glb, kind="unit")
         if blend:
             collection = bpy.data.collections.new(slot)
             for obj in self.objects:

@@ -22,7 +22,7 @@ export default {
       team,
       wallet,
       createNotice(),
-      createResult(() => game.playAgain(), () => game.leaveMatch()),
+      createResult((difficulty) => game.playAgain(difficulty), () => game.leaveMatch()),
     ];
     game.settings.subscribe(showClock);
     showClock();

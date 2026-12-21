@@ -1,6 +1,7 @@
 import { lobbyRules as rules } from '@contracts';
-import type { Side } from '@contracts';
+import type { Difficulty, Side } from '@contracts';
 import type { Person, Platform, PlatformListener } from './platform';
+import { rememberDifficulty } from './profile';
 import markup from './screen.html?raw';
 import './screen.css';
 
@@ -38,6 +39,8 @@ export interface LobbyScreen {
   /** Offers the lobby during a match, to somebody who has not seen the Escape menu yet. */
   showLobbyButton(show: boolean): void;
   showSettingsButton(show: boolean): void;
+  /** Sets every seat the computer may play, if the player is the host. */
+  setComputers(difficulty: Difficulty): void;
   /** Closes what Escape should close first. False if there was nothing. */
   cancel(): boolean;
 }
@@ -59,12 +62,16 @@ export function createScreen(
   /** The seat the next invite is for, or -1 for any. */
   let inviteSeat = -1;
   let quitTimer = 0;
+  const drawn = new WeakMap<HTMLElement, string>();
 
   const isHost = () => platform.lobby.hostId === platform.me.id;
   const amReady = () => rules.players(platform.lobby).some((p) => p.id === platform.me.id && p.ready);
 
   /** Replaces a block of buttons without losing keyboard focus. */
   function fill(element: HTMLElement, html: string): void {
+    // Leaving it alone also keeps an open choice open while somebody else does something.
+    if (drawn.get(element) === html) return;
+    drawn.set(element, html);
     const active = document.activeElement;
     const key = active instanceof HTMLElement && element.contains(active) ? active.dataset.do : undefined;
     element.innerHTML = html;
@@ -119,12 +126,20 @@ export function createScreen(
     fill($('list'), html || `<p class="empty">No friend matches "${esc(search.value.trim())}".</p>`);
   }
 
+  /** How well the computer plays a seat, for the host to change. */
+  function difficultyChoice(seat: rules.Seat, i: number): string {
+    if (!isHost()) return rules.DIFFICULTIES[seat.difficulty];
+    const options = Object.entries(rules.DIFFICULTIES).map(([id, label]) =>
+      `<option value="${id}" ${id === seat.difficulty ? 'selected' : ''}>${label}</option>`);
+    return `<select data-do="difficulty:${i}" aria-label="How hard the computer plays on the ${SIDE_NAME[seat.side]} side">${options.join('')}</select>`;
+  }
+
   function seatCard(seat: rules.Seat, i: number): string {
     const { lobby, me } = platform;
     const side = SIDE_NAME[seat.side];
-    if (seat.computer) return '<div class="seat"><strong>Computer</strong><span>Your opponent</span></div>';
+    if (seat.computer) return `<div class="seat"><strong>Computer</strong><span class="computer">Your opponent ${difficultyChoice(seat, i)}</span></div>`;
     if (!seat.player) {
-      return `<div class="seat"><strong>Open seat</strong><span>Or a computer player</span><div class="pair">${button(`seat:${i}`, 'Invite', `aria-label="Invite a friend to the ${side} side"`)}${button(`move:${i}`, 'Sit here')}</div></div>`;
+      return `<div class="seat"><strong>Open seat</strong><span class="computer">Or computer ${difficultyChoice(seat, i)}</span><div class="pair">${button(`seat:${i}`, 'Invite', `aria-label="Invite a friend to the ${side} side"`)}${button(`move:${i}`, 'Sit here')}</div></div>`;
     }
     const { id, name, ready } = seat.player;
     const status = id === lobby.hostId ? '<span>Host</span>' : ready ? '<span class="yes">Ready</span>' : '<span>Not ready yet</span>';
@@ -269,6 +284,13 @@ export function createScreen(
     const [name = '', value = ''] = target?.dataset.do?.split(':') ?? [];
     actions[name]?.(value);
   });
+  layer.addEventListener('change', (event) => {
+    const { target } = event;
+    if (!(target instanceof HTMLSelectElement) || !target.dataset.do?.startsWith('difficulty:')) return;
+    const difficulty = target.value as Difficulty;
+    rememberDifficulty(difficulty);
+    platform.setDifficulty(Number(target.dataset.do.split(':')[1]), difficulty);
+  });
   // Typing in the lobby must not reach the game's own keys, which listen on the window.
   layer.addEventListener('keydown', (event) => {
     if (event.target instanceof HTMLInputElement && event.key !== 'Escape') event.stopPropagation();
@@ -349,6 +371,9 @@ export function createScreen(
     },
     showSettingsButton(show) {
       $('settings').hidden = !show;
+    },
+    setComputers(difficulty) {
+      if (isHost()) platform.lobby.seats.forEach((_, i) => platform.setDifficulty(i, difficulty));
     },
     cancel() {
       const dialog = layer.querySelector<HTMLDialogElement>('dialog[open]');

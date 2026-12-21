@@ -1,7 +1,7 @@
 import { ONLINE_VERSION, lobbyRules as rules } from '@contracts';
-import type { ClientMessage, LobbyAction, ServerMessage } from '@contracts';
+import type { ClientMessage, Difficulty, LobbyAction, ServerMessage } from '@contracts';
 import type { ChatLine, Person, Platform, PlatformListener } from './platform';
-import { loadIdentity, loadName, saveName } from './profile';
+import { loadDifficulty, loadIdentity, loadName, saveName } from './profile';
 import { RemoteChannel } from './remote-channel';
 import { createOfflineSession, newSeed } from './session';
 
@@ -68,6 +68,7 @@ export class OnlinePlatform implements Platform {
   removePlayer = (id: string): void => this.act({ type: 'remove', id });
   move = (seat: number): void => this.act({ type: 'move', seat });
   setMode = (mode: rules.Mode): void => this.act({ type: 'mode', mode });
+  setDifficulty = (seat: number, difficulty: Difficulty): void => this.act({ type: 'difficulty', seat, difficulty });
   setAccess = (access: rules.Access): void => this.act({ type: 'access', access });
   setReady = (ready: boolean): void => this.act({ type: 'ready', ready });
   startMatch = (): void => this.act({ type: 'start' });
@@ -128,7 +129,7 @@ export class OnlinePlatform implements Platform {
     old?.close();
     socket.onopen = () => {
       const { id, name } = this.me;
-      const hello: ClientMessage = { type: 'hello', version: ONLINE_VERSION, id, secret: this.secret, name };
+      const hello: ClientMessage = { type: 'hello', version: ONLINE_VERSION, id, secret: this.secret, name, difficulty: loadDifficulty() };
       socket.send(JSON.stringify(hello));
     };
     // A replaced socket may still deliver something, which no longer counts.
@@ -227,7 +228,7 @@ export class OnlinePlatform implements Platform {
   }
 
   private soloLobby(): rules.Lobby {
-    return rules.createLobby({ id: 'solo', code: '', host: this.me });
+    return rules.createLobby({ id: 'solo', code: '', host: this.me, difficulty: loadDifficulty() });
   }
 }
 

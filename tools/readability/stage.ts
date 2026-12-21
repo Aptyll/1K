@@ -57,7 +57,7 @@ export class Stage {
     const modules = [...loadModules().values()];
     const services = collectServices(modules);
     const settings = services.settings();
-    const renderer = await services.renderer(canvas, { settings });
+    const renderer = await services.renderer(canvas, { materials: services.materials(), settings });
     await renderer.load([...visuals.values()]);
     const controls = services.controls(canvas, { settings });
     const camera = services.camera(canvas, { controls, settings });

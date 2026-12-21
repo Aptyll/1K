@@ -1,7 +1,7 @@
-import { PLOT_COUNT, headingOf, plotPosition, sideSign } from '@contracts';
+import { PLOT_COUNT, buildingPose, headingOf, plotPosition } from '@contracts';
 import type { BuildOption, Game, MatchState, Vec3 } from '@contracts';
-import { fromHtml, setHtml, setText } from './dom';
-import { GOLD } from './icons';
+import { fromHtml, part, setHtml, setText } from './dom';
+import { GOLD, SHIELD } from './icons';
 import { toScreen } from './projection';
 import { describePlot, percent } from './view';
 import type { Catalog } from './view';
@@ -20,7 +20,7 @@ const times = (color: Vec3, by: number): Vec3 => [color[0] * by, color[1] * by, 
 export function createPlacement(game: Game) {
   const { scene, controls } = game;
   const element = fromHtml('<div class="placement"></div>');
-  const note = fromHtml('<p class="note" role="status" hidden></p>');
+  const note = fromHtml('<div class="note" role="status" hidden><p data-part="gain"></p><p data-part="safety"></p></div>');
   const gains = Array.from({ length: PLOT_COUNT }, () => fromHtml('<span class="gain" hidden></span>'));
   element.append(...gains, note);
   const style = getComputedStyle(document.documentElement);
@@ -70,7 +70,7 @@ export function createPlacement(game: Game) {
       const blocked = preview.problem !== null;
       if (preview.fits) {
         const tint = plot !== pointed ? times(own, 0.4) : blocked ? danger : own;
-        scene.draw({ visual: 'build-panel-plot', position: [at.x, 0, at.z], tint });
+        scene.draw({ visual: preview.shielded ? 'build-panel-plot-safe' : 'build-panel-plot', position: [at.x, 0, at.z], tint });
       }
       // The plot under the pointer says it in words instead.
       const gain = !preview.fits || plot === pointed ? '' : preview.pay > 0 ? `${GOLD}+${preview.pay}` : preview.linksTo.length ? percent(preview.strength) : '';
@@ -82,20 +82,23 @@ export function createPlacement(game: Game) {
       if (plot !== pointed) continue;
       if (preview.fits) {
         scene.draw({
-          visual: option.building, position: [at.x, 0, at.z], heading: headingOf(-sideSign(option.side), 0),
-          scale: 0.9, tint: blocked ? [1, 0.45, 0.4] : [0.6, 1, 0.7],
+          visual: option.building, ...buildingPose({ side: option.side, plot, level: 1 }),
+          tint: blocked ? [1, 0.45, 0.4] : [0.6, 1, 0.7],
         });
         for (const { id, plot: other } of match.buildings) if (preview.linksTo.includes(id)) drawLine(at, plotPosition(other), own);
       }
       const said = describePlot(option, preview, { match, catalog, localPlayerId });
-      if (said) {
-        setText(note, said.text);
-        note.dataset.tone = said.tone;
-        // On the lane's side of the plot, where neither the building nor the rest of the interface covers it.
-        const towardsLane = at.z < 0 ? 1 : -1;
-        note.dataset.side = towardsLane > 0 ? 'below' : 'above';
-        pin(note, { x: at.x, z: at.z + towardsLane * 2.8 });
-      } else note.hidden = true;
+      const [gives, safety] = [part(note, 'gain'), part(note, 'safety')];
+      setText(gives, said.text ?? '');
+      gives.hidden = !said.text;
+      setHtml(safety, said.safety ? `${said.safety.shielded ? SHIELD : ''}${said.safety.text}` : '');
+      safety.hidden = !said.safety;
+      safety.classList.toggle('exposed', said.safety?.shielded === false);
+      note.dataset.tone = said.tone;
+      // On the lane's side of the plot, where neither the building nor the rest of the interface covers it.
+      const towardsLane = at.z < 0 ? 1 : -1;
+      note.dataset.side = towardsLane > 0 ? 'below' : 'above';
+      pin(note, { x: at.x, z: at.z + towardsLane * 2.8 });
     }
     if (pointed === null) note.hidden = true;
   }

@@ -5,8 +5,8 @@ Owner: thread "Design multiplayer lobby and friends"
 Pick a mode, bring friends, start. It opens over a match the computer plays against itself. Play is instant:
 a guest gets a name straight away, there is no account, and the computer takes every empty seat.
 
-The first visit skips the lobby and drops the newcomer into 1v1 against the computer, with the lobby one
-click away. An invite link always opens the lobby.
+A newcomer skips the lobby and lands in 1v1 against an easy computer, with the lobby one click away. That stays
+so, also after a reload, until they have finished the match, gone to the lobby, or followed an invite. An invite link always opens the lobby.
 
 **The friends are made up by default**, and in a match the computer plays them. With `VITE_SERVER` set, the lobby
 connects real people through [`server/`](../../../server/README.md): invite links, chat, ready checks and matches.
@@ -21,6 +21,9 @@ connects real people through [`server/`](../../../server/README.md): invite link
 
 In a match, Leave match in the Escape menu comes back here. The Lobby button shows only in a newcomer's first match,
 or when there is no such menu. Settings opens the same menu from the lobby.
+
+The host picks Easy, Normal or Hard for every seat the computer may play. It starts on Easy, and
+after that on the last choice in this browser. `game.playAgain('normal')` counts as a choice too. Made-up friends play at that level too.
 
 `?seed=5` and `?demo=60` skip the lobby and open that match, for tests and screenshots.
 

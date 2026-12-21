@@ -17,6 +17,8 @@ export interface TextureUse {
 /** A glTF material. Colours are linear, and factors multiply the textures. */
 export interface Material {
   name: string;
+  /** The number of its look in the MaterialLibrary. 0 is the standard look. */
+  look: number;
   color: readonly [r: number, g: number, b: number, a: number];
   emission: Vec3;
   metallic: number;
@@ -34,6 +36,7 @@ export interface Material {
 
 export const DEFAULT_MATERIAL: Material = {
   name: '',
+  look: 0,
   color: [1, 1, 1, 1],
   emission: [0, 0, 0],
   metallic: 0,
@@ -52,12 +55,7 @@ export const HEART_MATERIAL = 'heart-glow';
 /** Matches `Material` in frame.wgsl. */
 export const FLOATS_PER_MATERIAL = 20;
 
-export function encodeMaterials(
-  materials: readonly Material[],
-  heart: Mesh['heart'],
-  heartJoint = 0,
-  lookOf: (name: string) => number = () => 0,
-): Float32Array<ArrayBuffer> {
+export function encodeMaterials(materials: readonly Material[], heart: Mesh['heart'], heartJoint = 0): Float32Array<ArrayBuffer> {
   const data = new Float32Array(materials.length * FLOATS_PER_MATERIAL);
   const whole = new Uint32Array(data.buffer);
   materials.forEach((material, i) => {
@@ -65,13 +63,12 @@ export function encodeMaterials(
     // Without a map, its strength is zero, so the shader needs no branches.
     data.set([...color, ...emission, metallic, roughness, textures.normal ? bumpiness : 0, textures.occlusion ? occlusion : 0], i * FLOATS_PER_MATERIAL);
     data[i * FLOATS_PER_MATERIAL + 11] = blending === 'cutout' ? cutoff : 0;
-    whole[i * FLOATS_PER_MATERIAL + 12] = lookOf(material.name);
-    whole[i * FLOATS_PER_MATERIAL + 13] = heartJoint;
+    whole[i * FLOATS_PER_MATERIAL + 12] = heartJoint;
     data.set(heart, i * FLOATS_PER_MATERIAL + 16);
   });
   return data;
 }
 
 /** Materials with the same key can share one draw call. */
-export const drawKey = ({ blending, doubleSided, textures }: Material): string =>
-  JSON.stringify([blending, doubleSided, TEXTURE_SLOTS.map((slot) => textures[slot] ?? null)]);
+export const drawKey = ({ look, blending, doubleSided, textures }: Material): string =>
+  JSON.stringify([look, blending, doubleSided, TEXTURE_SLOTS.map((slot) => textures[slot] ?? null)]);

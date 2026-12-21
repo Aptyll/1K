@@ -17,6 +17,7 @@ Robot animation, written as code, so timing can be tuned with small, readable ch
     pip install bpy==5.3.1 numpy
     python test_motion.py
     python export.py --model piece.blend --out out
+    python ../export_glb.py out/piece.blend <module>/content/robot-tank/robot-tank.glb --kind unit
     python render_keystone.py attack out/attack --model piece.blend
 
 How robots move: upright and exact. They move in steps with a hold after each, joints fire from the

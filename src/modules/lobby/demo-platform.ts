@@ -1,6 +1,7 @@
 import { lobbyRules as rules } from '@contracts';
+import type { Difficulty } from '@contracts';
 import type { ChatLine, Person, Platform, PlatformListener } from './platform';
-import { loadName, saveName } from './profile';
+import { loadDifficulty, loadName, saveName } from './profile';
 import { createOfflineSession, newSeed } from './session';
 
 type Lobby = rules.Lobby;
@@ -131,6 +132,10 @@ export class DemoPlatform implements Platform {
     this.apply(rules.setAccess(this.lobby, this.me.id, access));
   }
 
+  setDifficulty(seat: number, difficulty: Difficulty): void {
+    this.apply(rules.setDifficulty(this.lobby, this.me.id, seat, difficulty));
+  }
+
   setReady(ready: boolean): void {
     this.set(rules.setReady(this.lobby, this.me.id, ready));
     if (!ready || this.lobby.hostId === this.me.id) return;
@@ -194,7 +199,7 @@ export class DemoPlatform implements Platform {
   private startAs(byId: string): void {
     const started = rules.start(this.lobby, byId, newSeed());
     if ('error' in started) return this.notice(started.error);
-    this.listener?.matchStarting(createOfflineSession(started.setup, this.me.id));
+    this.listener?.matchStarting(createOfflineSession(started.setup, this.me.id, loadDifficulty()));
     // Everyone has to ready up again for the next match.
     let { lobby } = this;
     for (const { id } of rules.players(lobby)) lobby = rules.setReady(lobby, id, false);
@@ -203,7 +208,7 @@ export class DemoPlatform implements Platform {
   }
 
   private newLobby(): Lobby {
-    return rules.createLobby({ id: crypto.randomUUID(), code: rules.makeCode(), host: this.me });
+    return rules.createLobby({ id: crypto.randomUUID(), code: rules.makeCode(), host: this.me, difficulty: loadDifficulty() });
   }
 
   private enter(lobby: Lobby): void {

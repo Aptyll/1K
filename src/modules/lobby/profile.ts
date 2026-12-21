@@ -1,9 +1,12 @@
 import { lobbyRules } from '@contracts';
+import type { Difficulty } from '@contracts';
 
 /** The guest's name, kept in this browser so nobody has to sign up to play. */
 const KEY = '1k.lobby.name';
 const IDENTITY_KEY = '1k.lobby.player';
-const VISITED_KEY = '1k.lobby.visited';
+const PLAYED_KEY = '1k.lobby.played';
+/** Missing until the player picks one. */
+const DIFFICULTY_KEY = '1k.lobby.computer';
 const FIRST = ['Copper', 'Mossy', 'Swift', 'Quiet', 'Sunny', 'Rusty', 'Wild', 'Bright', 'Lucky', 'Stormy'];
 const SECOND = ['Fern', 'Rivet', 'Acorn', 'Piston', 'Thistle', 'Rotor', 'Bramble', 'Beacon', 'Willow', 'Magnet'];
 
@@ -53,13 +56,40 @@ export function loadIdentity(): Identity {
   return identity;
 }
 
-/** True once per browser. False where storage is blocked, so nobody is a newcomer every time. */
-export function firstVisit(): boolean {
+/** Until they finish a match, or use the lobby. False where storage is blocked, so nobody is a newcomer every time. */
+export function isNewcomer(): boolean {
   try {
-    if (localStorage.getItem(VISITED_KEY)) return false;
-    localStorage.setItem(VISITED_KEY, '1');
+    if (localStorage.getItem(PLAYED_KEY)) return false;
+    localStorage.setItem(PLAYED_KEY, '');
     return true;
   } catch {
     return false;
+  }
+}
+
+export function markPlayed(): void {
+  try {
+    localStorage.setItem(PLAYED_KEY, '1');
+  } catch {
+    // See loadName.
+  }
+}
+
+/** What computer players start on: the last choice, and easy before there is one. */
+export function loadDifficulty(): Difficulty {
+  try {
+    const saved = localStorage.getItem(DIFFICULTY_KEY) ?? '';
+    if (Object.hasOwn(lobbyRules.DIFFICULTIES, saved)) return saved as Difficulty;
+  } catch {
+    // See loadName.
+  }
+  return 'easy';
+}
+
+export function rememberDifficulty(difficulty: Difficulty): void {
+  try {
+    localStorage.setItem(DIFFICULTY_KEY, difficulty);
+  } catch {
+    // See loadName.
   }
 }

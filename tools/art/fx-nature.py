@@ -365,16 +365,7 @@ def fiddlehead():
     return model
 
 
-def pair():
-    """Two leaves in a V, floating. Rises through a heal. Turned to show its V along Z."""
-    model = Model()
-    half = blade(0.42, 0.24, lambda u, inner: "lime", cup=0.2, curl=-0.35, crease=0.2, thick=0.07, peak=0.5, tip=1)
-    model.add(half, turn(y=90) @ turn(x=44))
-    model.add(half, turn(y=-90) @ turn(x=44))
-    return centered(model)
-
-
-MODELS = [petal, leaf, husk, thorn, pod, slash, flash, ring, sprout, sepal, bloom, fiddlehead, pair]
+MODELS = [petal, leaf, husk, thorn, pod, slash, flash, ring, sprout, sepal, bloom, fiddlehead]
 
 if __name__ == "__main__":
     chosen = sys.argv[1:]

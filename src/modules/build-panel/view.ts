@@ -67,6 +67,8 @@ export interface SelectionView {
   ownerId: string | null;
   hp: number;
   maxHp: number;
+  /** Whether the enemy can break it. Only for a single building. */
+  safety: string | null;
   /** Buildings only. */
   level: number | null;
   maxLevel: number;
@@ -105,10 +107,13 @@ export interface Context {
 const strengthText = (role: Role, strength: number): string =>
   `${percent(strength)} ${role === 'harvester' ? 'gold' : 'health and damage'}`;
 
+/** Whether the enemy can break a building is the main choice when placing it. */
+const safetyText = (shielded: boolean): string => (shielded ? 'Protected by the core' : 'Can be destroyed');
+
 function bonusLine(building: BuildingState, { match, catalog }: Context): string | null {
   const bonus = strengthText(building.role, building.strength);
   if (building.side === 'nature') {
-    if (building.growth === 0) return 'Sapling. Grows stronger the longer it stands';
+    if (building.growth === 0) return 'Sapling. Grows stronger with time';
     return `${building.growth === 1 ? 'Grown' : 'Ancient'}: ${bonus}`;
   }
   if (building.role === 'harvester') return null;
@@ -157,7 +162,7 @@ function buildingActions(buildings: readonly BuildingState[], context: Context):
   ];
 }
 
-const single = { level: null, maxLevel: 0, groups: [] as Group[] };
+const single = { safety: null, level: null, maxLevel: 0, groups: [] as Group[] };
 
 export function describeSelection(ids: readonly number[], context: Context): SelectionView | null {
   const { match, catalog, localPlayerId, subgroup } = context;
@@ -194,6 +199,7 @@ export function describeSelection(ids: readonly number[], context: Context): Sel
     return {
       ...single, ...common, title: nameOf(first.type), level: first.level,
       maxLevel: catalog.building(first.type)?.maxLevel ?? first.level, lines: buildingLines(first, context),
+      safety: safetyText(first.shielded),
     };
   }
   const option = catalog.unit(first.type);
@@ -206,21 +212,28 @@ export function describeSelection(ids: readonly number[], context: Context): Sel
 }
 
 export interface PlotNote {
-  text: string;
+  /** What it gives, or why it cannot stand here. */
+  text: string | null;
   tone: 'good' | 'bad';
+  /** Null for a plot that cannot take the building. */
+  safety: { text: string; shielded: boolean } | null;
 }
 
 /** What to say about the plot under the pointer while placing a building. */
-export function describePlot(option: BuildOption, preview: PlotPreview, context: Pick<Context, 'match' | 'catalog' | 'localPlayerId'>): PlotNote | null {
+export function describePlot(option: BuildOption, preview: PlotPreview, context: Pick<Context, 'match' | 'catalog' | 'localPlayerId'>): PlotNote {
+  if (!preview.fits) return { text: preview.problem ?? 'Cannot build here', tone: 'bad', safety: null };
+  const safety = { text: safetyText(preview.shielded), shielded: preview.shielded };
   const player = context.match.players.find(({ id }) => id === context.localPlayerId);
-  if (!preview.fits) return { text: preview.problem ?? 'Cannot build here', tone: 'bad' };
   const short = player && shortfall(player, option.cost);
-  if (short) return { text: describeShortfall(short), tone: 'bad' };
-  if (preview.problem) return { text: preview.problem, tone: 'bad' };
+  const problem = short ? describeShortfall(short) : preview.problem;
+  return problem ? { text: problem, tone: 'bad', safety } : { text: gainText(option, preview, context), tone: 'good', safety };
+}
+
+function gainText(option: BuildOption, preview: PlotPreview, { match, catalog }: Pick<Context, 'match' | 'catalog'>): string | null {
   if (option.role === 'harvester') {
     const waves = preview.pay > 0 ? Math.ceil(option.cost / preview.pay) : null;
-    return { text: `+${preview.pay} gold every wave${waves ? `, paid back in ${waves} waves` : ''}`, tone: 'good' };
+    return `+${preview.pay} gold every wave${waves ? `, paid back in ${waves} waves` : ''}`;
   }
-  const names = context.match.buildings.filter(({ id }) => preview.linksTo.includes(id)).map(({ type }) => context.catalog.building(type)?.name ?? type);
-  return names.length ? { text: `Links with ${listOf(names)}: ${strengthText(option.role, preview.strength)}`, tone: 'good' } : null;
+  const names = match.buildings.filter(({ id }) => preview.linksTo.includes(id)).map(({ type }) => catalog.building(type)?.name ?? type);
+  return names.length ? `Links with ${listOf(names)}: ${strengthText(option.role, preview.strength)}` : null;
 }

@@ -39,6 +39,8 @@ builds a model can call `export(path, kind="unit")`. The `.blend` and the open s
 - Metres, standing on Z = 0 at the origin, facing -Y. Every face has a material that ends in one Principled BSDF.
 - Material names from `src/contracts/material-names.json`, once it exists, get a special look. Others get a note.
 - **Colour patterns** need enough triangles in vertex colours. Make sharp lines a material of their own.
+- **A part lit by another model's heart**, such as a base's shield, needs an empty named `heart-marker` at the heart's centre, with its
+  scale set to the heart's radius in metres. A hidden one is left out.
 - **Thin leaves** need thickness, or a material without backface culling.
 - **To animate:** one skeleton, with its transforms applied. Weight parts to bones, or parent them to a bone. Clips are
   actions named `idle`, `move`, `attack`, `hit`, `death` or `spawn`, and `idle` and `move` end as they start. A skeleton

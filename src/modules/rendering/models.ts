@@ -1,4 +1,4 @@
-import type { VisualDef } from '@contracts';
+import type { MaterialLibrary, VisualDef } from '@contracts';
 import { modelFromGlb } from './glb';
 import { TEXTURE_SLOTS, encodeMaterials } from './material';
 import type { Material } from './material';
@@ -29,11 +29,11 @@ export interface ModelStore {
   upload(model: Model): Promise<GpuModel>;
 }
 
-async function readModel(visual: VisualDef): Promise<Model> {
+async function readModel(visual: VisualDef, looks: MaterialLibrary): Promise<Model> {
   if ('parts' in visual) return modelFromParts(visual.parts);
   const response = await fetch(visual.model);
   if (!response.ok) throw new Error(`${response.status} for ${visual.model}`);
-  return modelFromGlb(await response.arrayBuffer());
+  return modelFromGlb(await response.arrayBuffer(), looks);
 }
 
 /** Bind group 1. */
@@ -49,6 +49,7 @@ export const createModelLayout = (device: GPUDevice): GPUBindGroupLayout =>
 export function createModelStore(
   device: GPUDevice,
   layout: GPUBindGroupLayout,
+  looks: MaterialLibrary,
   pipelineFor: (material: Material, skinned: boolean) => Promise<GPURenderPipeline>,
   poser: Poser,
 ): ModelStore {
@@ -62,7 +63,7 @@ export function createModelStore(
 
   const store: ModelStore = {
     // Sparks and flashes give light, so they throw no shadow.
-    fetch: async (visual) => ({ ...(await store.upload(await readModel(visual))), castsShadow: visual.kind !== 'effect' }),
+    fetch: async (visual) => ({ ...(await store.upload(await readModel(visual, looks))), castsShadow: visual.kind !== 'effect' }),
     async upload(model) {
       const { mesh, materials, skeleton } = model;
       const [loaded, pipelines] = await Promise.all([
