@@ -1,4 +1,6 @@
-import type { MatchState } from '@contracts';
+import type { MatchState, UnitOrder } from '@contracts';
+
+const ORDERS: readonly UnitOrder['order'][] = ['march', 'move', 'guard', 'hold', 'focus'];
 
 /** Folds the parts of a match that every machine must agree on into one 32-bit number. */
 export function checksumOf(state: MatchState): number {
@@ -19,6 +21,11 @@ export function checksumOf(state: MatchState): number {
   }
   for (const { gold } of state.players) add(gold);
   for (const { id, plot, hp, level } of state.buildings) for (const value of [id, plot, hp, level]) add(value);
-  for (const { id, x, z, hp } of state.units) for (const value of [id, x, z, hp]) add(value);
+  for (const unit of state.units) {
+    for (const value of [unit.id, unit.x, unit.z, unit.hp, unit.queue?.length ?? 0]) add(value);
+    for (const { order, goal, targetId } of [unit, ...(unit.queue ?? [])]) {
+      for (const value of [ORDERS.indexOf(order), goal?.x ?? 1e9, goal?.z ?? 1e9, targetId ?? 0]) add(value);
+    }
+  }
   return hash >>> 0;
 }

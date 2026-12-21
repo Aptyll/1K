@@ -5,5 +5,7 @@ export const WEAPON: Record<Role, number> = { runner: 0.6, harvester: 1, shooter
 export const BODY: Record<Role, number> = { runner: 0.6, harvester: 1, shooter: 1, tank: 1.1, giant: 2.6 };
 /** Where units hit a building or a core. */
 export const BUILDING = 1.8;
+/** From the middle of a building or a core to its wall. */
+export const WALL = 2;
 export const TOWER_WEAPON = 3.2;
 export const CORE_WEAPON = 3.02;

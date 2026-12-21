@@ -213,11 +213,12 @@ class Creature:
         self.skin.add([self.move(np.array(v, float)) for v in vertices], faces, colours, materials, self.bone)
 
     def leaf(self, points, width, up, outline=petal, thickness=0.05, cup=-0.3, rings=10,
-             green=(0.05, 0.45), tip=0.72, glow=None, glow_side=0):
+             green=(0.05, 0.45), tip=0.72, glow=None, glow_side=0, tone=1.0):
         """A thick leaf along a curve. Its top faces `up`.
 
         cup      how far the edges bend towards the top, as a share of the width
         green    where along the leaf deep jade becomes jade; `tip` is where yellow-green starts
+        tone     below 1 darkens the leaf, to rank it under a brighter one
         glow     (from, to) along the leaf where the edge is lit; glow_side -1 or 1 lights one edge
         """
         even = np.linspace(0, 1, rings + 1)
@@ -235,6 +236,7 @@ class Creature:
             half = max(0.004, width * outline(min(t, 1)))
             thick = thickness * min(1.0, 2.2 * half / width)
             base = blend(blend(DEEP_JADE, JADE, smooth(*green, t)), TIP, smooth(tip, 1, t))
+            base = tuple(tone * c for c in base)
             for across, keel, height in LEAF_SECTION:
                 lift = height * thick + (cup * across**2 + keel * (1 - t)) * half
                 vertices.append(fine[k] + side * across * half + top * lift)
