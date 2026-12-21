@@ -1,6 +1,6 @@
-import { BUILD_SLOTS_PER_SIDE, buildSlotPosition, headingOf, sideSign } from '@contracts';
+import { PLOT_COUNT, plotPosition } from '@contracts';
 import type {
-  ActionId, CameraInput, CameraView, Command, Controls, Frame, Game, PointerMode, SettingsStore, Side, Vec3,
+  ActionId, CameraInput, CameraView, Command, ControlFeedback, Controls, Frame, Game, PointerMode, SettingsStore, Vec3,
 } from '@contracts';
 import { ACTIONS, buildingActions } from './actions';
 import { Bindings } from './bindings';
@@ -17,8 +17,8 @@ const DOUBLE_MS = 350;
 const MARKER_SECONDS = 0.45;
 const ALERTS_KEPT = 8;
 const ALERT_EVERY_SECONDS = 10;
-/** A click this close to a build slot means that slot, in metres. */
-const SLOT_REACH = 3.5;
+/** A click this close to a plot means that plot, in metres. */
+const PLOT_REACH = 3.5;
 
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 type Point = { x: number; z: number };
@@ -36,6 +36,7 @@ export class ControlsService implements Controls {
   private readonly input: Input;
   private readonly chosen = new Selection();
   private readonly handlers = new Map<ActionId, Set<() => void>>();
+  private readonly feedbackListeners = new Set<(feedback: ControlFeedback) => void>();
   private readonly cancelHandlers: (() => boolean)[] = [];
   private game: Game | null = null;
   private targets: Targets | null = null;
@@ -71,6 +72,7 @@ export class ControlsService implements Controls {
         const inside = choose(this.projection().inBox(this.all(), box)).map(({ id }) => id);
         if (event.shiftKey) this.chosen.add(inside);
         else if (inside.length) this.chosen.set(inside);
+        if (inside.length) this.say('select');
       },
       rightClick: (x, y, event) => this.rightClick(x, y, event),
     });
@@ -102,9 +104,9 @@ export class ControlsService implements Controls {
     this.chosen.set(ids);
   }
 
-  get placementSlot(): number | null {
+  get placementPlot(): number | null {
     const { ground } = this.pointer;
-    return this.mode.type === 'place' && ground ? this.freeSlotNear(ground) : null;
+    return this.mode.type === 'place' && ground ? this.freePlotNear(ground, this.mode.building) : null;
   }
 
   trigger(action: ActionId): void {
@@ -119,6 +121,15 @@ export class ControlsService implements Controls {
 
   isHeld(action: ActionId): boolean {
     return this.input.isHeld(action);
+  }
+
+  onFeedback(listener: (feedback: ControlFeedback) => void): () => void {
+    this.feedbackListeners.add(listener);
+    return () => void this.feedbackListeners.delete(listener);
+  }
+
+  private say(feedback: ControlFeedback): void {
+    for (const listener of this.feedbackListeners) listener(feedback);
   }
 
   isUsed(action: ActionId): boolean {
@@ -285,6 +296,7 @@ export class ControlsService implements Controls {
     if (event.shiftKey && !mixable) return;
     if (event.shiftKey) this.chosen.toggle(ids);
     else this.chosen.set(ids);
+    this.say('select');
   }
 
   /** The left click that finishes an order or places a building. */
@@ -292,9 +304,12 @@ export class ControlsService implements Controls {
     const { mode } = this;
     if (mode.type === 'place') {
       const player = this.player();
-      const slot = this.freeSlotNear(ground);
-      if (!player || slot === null) return;
-      this.send({ type: 'build', building: mode.building, slot });
+      if (!player) return;
+      const { building } = mode;
+      const plot = this.freePlotNear(ground, building);
+      if (plot === null || this.game!.simulation.previewBuild(player.id, building, plot).problem) return this.say('refused');
+      this.send({ type: 'build', building, plot });
+      this.say('place');
     } else if (mode.type !== 'select') {
       this.order(mode.type === 'move' ? 'move' : 'attack', ground);
     }
@@ -329,6 +344,7 @@ export class ControlsService implements Controls {
     const clear = target !== null && buildings.includes(target.id);
     this.send({ type: 'rally', buildingIds: buildings, point: clear ? null : { x: ground.x, z: ground.z } });
     this.mark(clear ? target : ground, false);
+    this.say('order');
   }
 
   place(building: string): void {
@@ -336,20 +352,19 @@ export class ControlsService implements Controls {
     this.setMode({ type: 'place', building });
   }
 
-  private freeSlotNear(ground: Point): number | null {
-    const side = this.player()?.side;
-    if (!side) return null;
-    const free = this.freeSlots(side).map((slot) => {
-      const { x, z } = buildSlotPosition(side, slot);
-      return { slot, distance: Math.hypot(ground.x - x, ground.z - z) };
+  private freePlotNear(ground: Point, building: string): number | null {
+    const free = this.freePlots(building).map((plot) => {
+      const { x, z } = plotPosition(plot);
+      return { plot, distance: Math.hypot(ground.x - x, ground.z - z) };
     });
     const nearest = free.sort((a, b) => a.distance - b.distance)[0];
-    return nearest && nearest.distance < SLOT_REACH ? nearest.slot : null;
+    return nearest && nearest.distance < PLOT_REACH ? nearest.plot : null;
   }
 
-  private freeSlots(side: Side): number[] {
-    const taken = new Set(this.game!.simulation.state.buildings.filter((b) => b.side === side).map((b) => b.slot));
-    return Array.from({ length: BUILD_SLOTS_PER_SIDE }, (_, slot) => slot).filter((slot) => !taken.has(slot));
+  private freePlots(building: string): number[] {
+    const { simulation, session } = this.game!;
+    return Array.from({ length: PLOT_COUNT }, (_, plot) => plot)
+      .filter((plot) => simulation.previewBuild(session.localPlayerId, building, plot).fits);
   }
 
   // Orders
@@ -362,6 +377,7 @@ export class ControlsService implements Controls {
   private order(order: 'move' | 'attack' | 'hold' | 'stop', at?: Point): void {
     const unitIds = this.ownUnits().map(({ id }) => id);
     if (!unitIds.length) return;
+    this.say(order === 'attack' ? 'attack' : 'order');
     if (!at) return this.send({ type: 'order', unitIds, order });
     const enemyBase = basePosition(this.player()!.side === 'robots' ? 'nature' : 'robots');
     const onBase = order === 'attack' && Math.hypot(at.x - enemyBase.x, at.z - enemyBase.z) < BASE_RADIUS;
@@ -447,7 +463,6 @@ export class ControlsService implements Controls {
       this.alert(x, z);
     }
     this.drawSelection(dt);
-    if (this.mode.type === 'place' && player) this.drawPlacement(this.mode.building, player.side);
 
     const { healthBars } = this.settings.current.gameplay;
     const all = healthBars === 'always' || this.isHeld('health-bars');
@@ -486,18 +501,6 @@ export class ControlsService implements Controls {
       if (left > 0) scene.draw({ visual: 'controls-ring', position: [marker.x, 0, marker.z], scale: 1.4 * left, tint: marker.hostile ? enemy : own });
     }
     this.markers = this.markers.filter(({ age }) => age < MARKER_SECONDS);
-  }
-
-  private drawPlacement(building: string, side: Side): void {
-    const { scene } = this.game!;
-    const chosen = this.placementSlot;
-    const own = this.colors.own.linear;
-    const faint = own.map((value) => value * 0.35) as unknown as Vec3;
-    for (const slot of this.freeSlots(side)) {
-      const { x, z } = buildSlotPosition(side, slot);
-      scene.draw({ visual: 'controls-ring', position: [x, 0, z], scale: 2.4, tint: slot === chosen ? own : faint });
-      if (slot === chosen) scene.draw({ visual: building, position: [x, 0, z], heading: headingOf(-sideSign(side), 0), tint: [0.6, 1, 0.7] });
-    }
   }
 }
 

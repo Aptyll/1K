@@ -3,28 +3,39 @@ import type { Vec3 } from '@contracts';
 import { add, clamp01, distance, easeOut, mix, mixVec, scaled, span, tossed, towards } from '../motion';
 import type { EffectPlayer } from '../player';
 import { LONGEST_FLIGHT } from '../side';
-import type { Attack } from '../side';
+import type { Attack, TowerShot } from '../side';
 import { VIOLET, VIOLET_HOT } from './palette';
 
-/** Attacks from closer than this are blows. */
-const STRIKE_RANGE = 2.8;
-/** Attacks from further than this are cannon shots. */
-const CANNON_RANGE = 10;
 /** Metres per second. The rules apply damage at once, so shots must be quick. */
 const BOLT_SPEED = 38;
 const CANNON_SPEED = 32;
 /** From the middle of the attacker to the end of its weapon. */
 const REACH = 0.8;
+const CANNON_REACH = 2.2;
 
-/**
- * Picks a look from the distance, until units say how they attack. Hundreds of
- * blows and bolts land every second, so they stay tiny. The cannon is rare and big.
- */
-export function robotAttack(player: EffectPlayer, { from, to, jumps }: Attack): void {
-  const range = distance(from, to);
-  if (range < STRIKE_RANGE) strike(player, from, to);
-  else if (range < CANNON_RANGE) bolt(player, from, to, jumps ?? []);
-  else cannon(player, from, to);
+/** Hundreds of blows and bolts land every second, so they stay tiny. The cannon is rare and big. */
+export function robotAttack(player: EffectPlayer, { attacker, from, to, jumps }: Attack): void {
+  if (attacker.role === 'giant') cannon(player, from, to);
+  else if (attacker.role === 'shooter') bolt(player, from, to, jumps ?? []);
+  else strike(player, from, to);
+}
+
+/** Buildings and the core fire the same slug as a shooter. An outline on the ground shows how far a shot with splash reaches. */
+export function robotDefence(player: EffectPlayer, { from, to, splash }: TowerShot): void {
+  bolt(player, from, to, []);
+  if (splash > 0) player.after(flightOf(from, to), () => splashMark(player, [to[0], 0.06, to[2]], splash));
+}
+
+function splashMark(player: EffectPlayer, at: Vec3, radius: number): void {
+  const life = 0.25;
+  player.play({
+    life,
+    draw(age, { sprite }) {
+      const t = age / life;
+      const width = 2 * radius * mix(0.4, 1, easeOut(t));
+      sprite({ shape: 'frame', position: at, size: [width, width], facing: 'ground', color: VIOLET, opacity: 0.8 * (1 - t), glow: 0.2, line: 0.14 });
+    },
+  });
 }
 
 /** Horizontal, at a right angle to a direction. */
@@ -90,11 +101,14 @@ function strike(player: EffectPlayer, from: Vec3, to: Vec3): void {
   player.after(landed, () => tick(player, contact, reversed(direction)));
 }
 
+/** Seconds that a slug is on its way. */
+const flightOf = (from: Vec3, to: Vec3): number => Math.min(LONGEST_FLIGHT, Math.max(0, distance(from, to) - REACH) / BOLT_SPEED);
+
 /** A thin slug with the light behind it cut into dashes. Then its charge jumps on through the enemies nearby. */
 function bolt(player: EffectPlayer, from: Vec3, to: Vec3, jumps: readonly Vec3[]): void {
   const direction = towards(from, to);
   const start = add(from, direction, REACH);
-  const life = Math.min(LONGEST_FLIGHT, distance(start, to) / BOLT_SPEED);
+  const life = flightOf(from, to);
   player.play({
     life,
     draw(age, { sprite }) {
@@ -147,7 +161,7 @@ function arc(player: EffectPlayer, stops: readonly Vec3[]): void {
 /** The giant's shot: a heavy shell on a low lob, and the one ordinary attack that shakes the ground. */
 function cannon(player: EffectPlayer, from: Vec3, to: Vec3): void {
   const direction = towards(from, to);
-  const start = add(add(from, direction, REACH * 1.8), [0, 0.8, 0]);
+  const start = add(from, direction, CANNON_REACH);
   const ground: Vec3 = [to[0], 0, to[2]];
   const life = Math.min(LONGEST_FLIGHT, distance(start, to) / CANNON_SPEED);
   const lob = distance(start, to) * 0.1;

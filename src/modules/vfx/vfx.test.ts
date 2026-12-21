@@ -1,16 +1,17 @@
 import { expect, test } from 'vitest';
 import type { DrawItem, Scene, Sprite, UnitState } from '@contracts';
-import { EFFECTS, showEvent } from './index';
+import { dieInWave, showEvent } from './index';
 import { tossed } from './motion';
 import { createPlayer } from './player';
+import { waveArrives, waveReach } from './side';
 
 function createFakeScene() {
   const sprites: Sprite[] = [];
   const solids: DrawItem[] = [];
-  const scene: Scene = { draw: (item) => void solids.push(item), drawSprite: (sprite) => void sprites.push(sprite), addStatic: () => () => {} };
+  const scene: Scene = { draw: (item) => void solids.push(item), drawSprite: (sprite) => void sprites.push(sprite), addStatic: () => () => {}, clipLength: () => undefined };
   return { scene, sprites, solids };
 }
-const unit: UnitState = { id: 1, type: 'u', side: 'robots', x: 3, z: 1, dirX: 1, dirZ: 0, hp: 60, maxHp: 60, action: 'attack' };
+const unit: UnitState = { id: 1, type: 'u', role: 'shooter', ownerId: 'a', order: 'march', goal: null, side: 'robots', x: 3, z: 1, dirX: 1, dirZ: 0, hp: 60, maxHp: 60, action: 'attack' };
 
 test('effects wait for their moment, even when a frame is longer than they are', () => {
   const ages: number[] = [];
@@ -38,15 +39,16 @@ test.each(['robots', 'nature'] as const)('every %s effect draws only real number
   const { scene, sprites, solids } = createFakeScene();
   const player = createPlayer(scene);
   const actor = { ...unit, side };
-  for (const range of [0, 2, 6, 12]) {
-    showEvent(player, { type: 'unit-attacked', unitId: 1, fromX: 0, fromZ: 0, toX: range, toZ: 0 }, () => actor);
+  for (const role of ['tank', 'runner', 'shooter', 'giant'] as const) {
+    for (const range of [0, 2, 9]) {
+      showEvent(player, { type: 'unit-attacked', unitId: 1, unitType: 'u', targetId: null, fromX: 0, fromZ: 0, toX: range, toZ: 0, chain: [{ x: 8, z: 2 }, { x: 8, z: 2 }], splash: 2 }, () => ({ ...actor, role }), () => 2);
+    }
   }
-  showEvent(player, { type: 'unit-spawned', unit: actor }, () => actor);
-  showEvent(player, { type: 'unit-died', unit: actor }, () => actor);
-  showEvent(player, { type: 'base-hit', side, damage: 5 }, () => actor);
-  const core = { x: 0, z: 0, towardsEnemy: 1 } as const;
-  EFFECTS[side].attacked(player, { attacker: actor, from: [0, 1, 0], to: [6, 1, 0], jumps: [[8, 1, 2], [8, 1, 2]] });
-  EFFECTS[side].coreBlast?.(player, core, { radius: 35, shieldsLeft: 2 });
+  showEvent(player, { type: 'base-attacked', side, toX: 40, toZ: 2, splash: 2.5 }, () => actor, () => 2);
+  for (const shieldsLeft of [2, 1, 0]) showEvent(player, { type: 'shield-broken', side, shieldsLeft, blastRadius: 35 }, () => actor, () => 2);
+  showEvent(player, { type: 'unit-spawned', unit: actor, buildingId: 1 }, () => actor, () => 2);
+  showEvent(player, { type: 'unit-died', unit: actor }, () => actor, () => 2);
+  showEvent(player, { type: 'base-hit', side, damage: 5 }, () => actor, () => 2);
   for (let i = 0; i < 180; i++) player.frame(1 / 60, []);
   expect(sprites.length + solids.length).toBeGreaterThan(0);
   const numbers = [...sprites, ...solids].flatMap((item) => JSON.stringify(item, (_, v) => (typeof v === 'number' && !Number.isFinite(v) ? 'BAD' : v)));
@@ -59,4 +61,24 @@ test.each(['robots', 'nature'] as const)('every %s effect draws only real number
 test('thrown pieces never sink into the ground, and come to rest', () => {
   for (let age = 0; age < 4; age += 0.01) expect(tossed([0, 1, 0], [1, 4, 0], age, 0.1).position[1]).toBeGreaterThanOrEqual(0.0999);
   expect(tossed([0, 1, 0], [1, 4, 0], 4, 0.1).resting).toBe(true);
+});
+
+test('the blast wave passes a place exactly when it says it will', () => {
+  for (const distance of [3, 10, 20, 34]) expect(waveReach(waveArrives(distance, 35), 35)).toBeCloseTo(distance);
+});
+
+test('attackers stand until the wave reaches them, and the nearest fall first', () => {
+  const { scene, solids } = createFakeScene();
+  const player = createPlayer(scene);
+  const standing = () => {
+    solids.length = 0;
+    player.frame(0.05, []);
+    return ['near', 'far'].filter((type) => solids.some(({ visual }) => visual === type));
+  };
+  dieInWave(player, { ...unit, type: 'near', side: 'nature', x: -48 }, 'robots', 35);
+  dieInWave(player, { ...unit, type: 'far', side: 'nature', x: -20 }, 'robots', 35);
+  const seen = Array.from({ length: 24 }, standing);
+  expect(seen[0]).toEqual(['near', 'far']);
+  expect(seen).toContainEqual(['far']);
+  expect(seen[23]).toEqual([]);
 });
