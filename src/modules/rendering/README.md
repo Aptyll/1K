@@ -16,6 +16,7 @@ See-through surfaces cost more: each copy is a draw of its own.
 `?view=gallery&only=rendering-check` shows every feature at once. The raised F must look raised on both halves of the block.
 
 A material named `heart-glow` marks a model's glowing heart. Its centre and radius reach the shader as `MaterialPoint.heart`.
+A model without one can hold an empty named `heart-marker` instead, scaled to the radius in metres, to be lit by a heart that another model draws.
 
 ## One frame
 
