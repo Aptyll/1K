@@ -137,7 +137,7 @@ export class MatchView {
     if (winner || !this.wantsHints) return null;
     const idleWaves = (tick - (this.lastBuilt ?? 0)) / beat.everyTicks;
     if (this.lastBuilt === null && idleWaves >= 0.5) {
-      return { kind: 'hint', text: 'Choose a building below to start your army' };
+      return { kind: 'hint', text: 'Pick a building below, then a plot on your land' };
     }
     const explains = (side: Side) => tick - (this.corneredSince[side] ?? -Infinity) < EXPLAIN_TIME * TICKS_PER_SECOND;
     const enemySide = localSide === 'robots' ? 'nature' : 'robots';

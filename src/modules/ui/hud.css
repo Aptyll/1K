@@ -219,10 +219,10 @@
   & .result button:focus-visible { outline: 2px solid var(--hud-text); outline-offset: 2px; }
 
 
-  /* In a narrow window the side panels move below the scoreboard. */
-  @media (max-width: 1180px) {
-    & .wallet, & .team { top: calc(88 * var(--hud-u)); }
-    & .notice { top: calc(140 * var(--hud-u)); }
+  /* Where the side panels do not fit beside the scoreboard, they move below it. See keepClear in index.ts. */
+  &[data-narrow] {
+    & .wallet, & .team { top: calc(110 * var(--hud-u)); }
+    & .notice { top: calc(166 * var(--hud-u)); }
   }
 
   &[data-hide-clock] time { visibility: hidden; }

@@ -13,15 +13,24 @@ export default {
     const scoreboard = createScoreboard();
     const showClock = () => layer.toggleAttribute('data-hide-clock', !game.settings.current.gameplay.matchClock);
     const minimap = createMinimap(game.controls);
+    const team = createTeam();
+    const wallet = createWallet();
     const panels = [
-      createTeam(),
-      createWallet(),
+      team,
+      wallet,
       createNotice(),
       createResult(() => game.playAgain(), () => game.leaveMatch()),
     ];
     game.settings.subscribe(showClock);
     showClock();
     layer.append(scoreboard.element, minimap.element, ...panels.map(({ element }) => element));
+    // Measured, because it depends on the window, the interface scale, and how much gold and which names there are.
+    const keepClear = new ResizeObserver(() => {
+      const [middle, half] = [layer.clientWidth / 2, scoreboard.element.offsetWidth / 2];
+      const fits = team.element.offsetWidth <= middle - half && wallet.element.offsetLeft >= middle + half;
+      layer.toggleAttribute('data-narrow', !fits);
+    });
+    for (const element of [layer, scoreboard.element, team.element, wallet.element]) keepClear.observe(element);
     const newMatchView = () => new MatchView(game.session, game.simulation.buildOptions);
     let matchView = newMatchView();
 

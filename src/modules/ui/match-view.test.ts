@@ -71,7 +71,7 @@ describe('MatchView', () => {
     const match = createMatch();
     expect(view.read(match, []).notice).toBeNull();
     match.tick = 120;
-    expect(view.read(match, []).notice?.text).toContain('start your army');
+    expect(view.read(match, []).notice?.text).toContain('Pick a building');
     const building = { ownerId: 'a' } as BuildingState;
     expect(view.read(match, [{ type: 'building-placed', building }]).notice).toBeNull();
     match.tick = 620;
