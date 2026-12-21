@@ -32,10 +32,9 @@ const pitchOf = ({ eye, target }: CameraView): number =>
   (Math.atan2(eye[1], Math.hypot(eye[0] - target[0], eye[2] - target[2])) * 180) / Math.PI;
 
 describe('framing', () => {
-  it('matches the art guide: 48 degrees down, 40 m across, the same lens', () => {
+  it('matches the art guide: 48 degrees down, through the same lens', () => {
     const view = run(new Rig(), {}, 0);
     expect(pitchOf(view)).toBeCloseTo(48);
-    expect(ground(view, 1, 0).x - ground(view, -1, 0).x).toBeCloseTo(40);
     expect((Math.atan(Math.tan(view.fovY / 2) * (16 / 9)) * 360) / Math.PI).toBeCloseTo(30);
   });
 
@@ -49,9 +48,16 @@ describe('framing', () => {
     }
   });
 
-  it('never shows less than 40 m of lane, and more on a wider screen', () => {
-    expect(reach(WIDTH.home, 4 / 3).side).toBeCloseTo(20);
-    expect(reach(WIDTH.home, 21 / 9).side).toBeGreaterThan(25);
+  it('fits every row of build plots between the top bar and the building panel', () => {
+    const view = run(new Rig(), {}, 0);
+    // At 1080p the bar ends 80 pixels down, and the panel starts 124 pixels up.
+    expect(ground(view, 0, 1 - 160 / 1080).z).toBeLessThan(-17.5);
+    expect(ground(view, 0, -1 + 248 / 1080).z).toBeGreaterThan(11);
+  });
+
+  it('never shows less lane on a narrow screen, and shows more on a wide one', () => {
+    expect(reach(WIDTH.home, 4 / 3).side).toBeCloseTo(WIDTH.home / 2);
+    expect(reach(WIDTH.home, 21 / 9).side).toBeGreaterThan(WIDTH.home * 0.6);
   });
 });
 

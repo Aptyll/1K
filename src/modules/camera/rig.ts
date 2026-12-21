@@ -3,16 +3,16 @@ import type { CameraInput, CameraView } from '@contracts';
 
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
 
-/** The shared art scene (`CAMERA` in tools/art/benchmark/benchmark.py) uses this pitch, width and lens. */
+/** The shared art scene (`CAMERA` in tools/art/benchmark/benchmark.py) uses this pitch and lens. */
 const PITCH = radians(48);
 const WIDE_SCREEN = 16 / 9;
 /** Half the lens angle across a 16:9 screen, as a tangent. */
 const LENS = Math.tan(radians(30 / 2));
 
-/** Metres of lane across a 16:9 screen. */
-export const WIDTH = { home: 40, near: 24, far: 64 } as const;
+/** Metres of lane across a 16:9 screen. Home is the closest that fits every row of build plots between the panels. */
+export const WIDTH = { home: 48, near: 24, far: 64 } as const;
 /** The view's middle, a little beyond the lane's, because the buildings there are tall. */
-export const HOME_Z = -2.5;
+export const HOME_Z = -1.5;
 const ZOOM_STEP = 1.1;
 
 /** Screen widths crossed in a second of scrolling. */
@@ -24,7 +24,7 @@ const EASE = { scroll: 0.04, zoom: 0.07, turn: 0.1, watch: 1.2 };
 /** Metres of ground that may show past the field's ends and far edge. */
 const MARGIN = { x: 12, far: 10 };
 /** Share of the lower half of the screen that may show past the near edge, to clear the panels there. */
-const PANELS = 0.4;
+const PANELS = 0.25;
 
 const clamp = (value: number, min: number, max: number): number =>
   min > max ? (min + max) / 2 : Math.min(max, Math.max(min, value));

@@ -7,9 +7,9 @@ It listens to no mouse or keys of its own.
 
 | | |
 | --- | --- |
-| Angle | 48 degrees down, always. The same lens and width as the shared art scene, so art looks the same in both. |
-| Zoom | 40 m of lane to start with, from 24 m to 64 m, in steps of 10%. Zooms on the middle of the screen. |
-| Screen shape | Wider than 16:9 shows more lane. Narrower keeps the 40 m and shows more ground above and below. |
+| Angle | 48 degrees down, always. The same angle and lens as the shared art scene. |
+| Zoom | 48 m of lane to start with, from 24 m to 64 m, in steps of 10%. 48 is the closest that fits every row of build plots between the panels. Zooms on the middle of the screen. |
+| Screen shape | Wider than 16:9 shows more lane. Narrower keeps the 48 m and shows more ground above and below. |
 | Scrolling | 1.1 screen widths a second at any zoom, before the player's speed settings. Dragging holds the ground under the pointer. |
 | Jumping | `controls.lookAt` cuts there at once, with no flight. |
 | Turning | Up to 45 degrees while the key is held, then back. |
