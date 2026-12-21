@@ -1,10 +1,11 @@
-import type { CameraView, Vec3 } from '@contracts';
+import type { CameraView, Side, Vec3 } from '@contracts';
 
 /** Something on the field that can be clicked, as an upright capsule. */
 export interface Target {
   id: number;
   type: string;
   kind: 'unit' | 'building';
+  side: Side;
   /** Whether the local player gives it orders. */
   own: boolean;
   /** Whether it is on the local player's side. */
@@ -49,6 +50,11 @@ export class Projection {
     this.right = unit(cross(this.forward, [0, 1, 0]));
     this.up = cross(this.right, this.forward);
     this.focal = height / 2 / Math.tan(view.fovY / 2);
+  }
+
+  isInView(point: Vec3): boolean {
+    const seen = this.toScreen(point);
+    return seen !== null && seen.x >= 0 && seen.x <= this.width && seen.y >= 0 && seen.y <= this.height;
   }
 
   /** Null when the point is behind the camera. `scale` is pixels per metre there. */

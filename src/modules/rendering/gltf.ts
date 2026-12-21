@@ -34,6 +34,9 @@ export interface GltfNode {
   translation?: Vec3;
   rotation?: number[];
   scale?: Vec3;
+  /** Simpler versions of this node, for use at a distance. They are in no scene. */
+  extensions?: { MSFT_lod?: { ids: number[] } };
+  extras?: { MSFT_screencoverage?: number[] };
 }
 
 export interface GltfAnimation {
@@ -67,7 +70,7 @@ export interface OpenedGlb {
 }
 
 /** Required extensions that the renderer supports, or can ignore without reading the mesh wrongly. */
-const KNOWN_EXTENSIONS = new Set(['KHR_materials_emissive_strength', 'KHR_texture_transform', 'KHR_mesh_quantization', 'EXT_texture_webp']);
+const KNOWN_EXTENSIONS = new Set(['KHR_materials_emissive_strength', 'KHR_texture_transform', 'KHR_mesh_quantization', 'EXT_texture_webp', 'MSFT_lod']);
 const COMPONENTS: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
 export function openGlb(data: ArrayBuffer): OpenedGlb {

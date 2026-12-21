@@ -21,7 +21,8 @@ export function createBot({ id: playerId, side }: { id: string; side: 'robots' |
     if (fighters > levels(true) && levels(true) < style.harvesters) return 'harvester';
     if (style.only) return style.only;
     if (fighters < 2) return pick(['runner', 'tank', 'shooter'] as const);
-    const enemies = state.buildings.filter((b) => b.side !== side && b.role !== 'harvester');
+    // A higher level sends more units, so it counts more often.
+    const enemies = state.buildings.flatMap((b) => (b.side !== side && b.role !== 'harvester' ? Array<typeof b>(b.level).fill(b) : []));
     if (enemies.length > 0 && random() < style.counter) return BEATEN_BY[pick(enemies).role as UnitRole];
     return pick(UNIT_ROLES);
   }

@@ -4,9 +4,23 @@ Working rules for everyone who makes something you can see. Status: the art dire
 
 ## The world
 
-**The lane is a bridge over a river gorge. Machines build it from the west. The living forest grows it from the east. The border is where slab meets root.** It is a few decades ahead, bright and adventurous. No horror, clockwork, steampunk, gnomes or glowing mushrooms.
+**One consistent world that belongs to neither side.** An old stone road and bridge cross a river valley, with the same meadow, rock and muted golden trees from end to end. The two armies came here to fight over it. Only units, cores, buildings and one small pair of banners at the front line show who is who, and the ground never changes sides. The picture to build from is `/mnt/project-files/one-world/one-world.png`. It is bright and adventurous. No horror, clockwork, steampunk, gnomes or glowing mushrooms.
 
-Test every piece against one idea: robots are **assembled**, nature is **grown**.
+**Do not over-design it.** That is the game director's brief for the world: few elements, big calm shapes, no added detail for its own sake. If a piece of scenery catches your eye before a unit does, simplify it or take it out.
+
+Test every unit and building against one idea: robots are **assembled**, nature is **grown**.
+
+| Shared world | Color |
+|---|---|
+| Road stones, joints | `#4B4A49` to `#52504E`, `#383736` |
+| Curbs, posts | `#6E6A63` and `#67635C`, `#787268` |
+| Meadow, lighter patches | `#586539`, `#606D3D` |
+| Rock | `#6E675E`, `#5C564F` |
+| Bushes | `#4D5A30`, `#586234` |
+| Tree crowns, trunks | `#6B5D2C`, `#776830` and `#837337`, `#54443A` |
+| Water | `#2F6470` |
+
+Nothing in the world is as light as a robot or as vivid as a creature. Trees are a muted ochre: golden enough that creatures never blend into them, dull enough that they never compete with a robot's heart. No scenery glows.
 
 ## Stylized is the goal
 
@@ -20,7 +34,7 @@ The trap is the middle: a simple shape with realistic surface, light or shadow o
 | A plain ball or box with fine surface noise | A designed shape with flat, clean surfaces |
 | Hundreds of thin blades or leaves | A few big leaf clumps with one clear outline each, and light tops with dark undersides |
 | Realistic liquid, grass, bark or rock texture | Two or three flat tones in planned shapes |
-| Gray or black shadows | Colored shadows: cool blue-violet on the robot side, deep teal-green on the nature side |
+| Gray or black shadows | Colored shadows, the same cool tint across the whole field |
 | Smooth realistic glow on a sphere | A core with a drawn shape inside and a clear, stepped falloff |
 | Detail copied from a photo | Detail placed on purpose, at the focus only |
 | Neutral standing pose | A pose with an attitude: who is this, and what does it want? |
@@ -42,11 +56,10 @@ Smooth, confident shapes with a soft sheen, large calm surfaces and a little lig
 | Second, 25% | Graphite `#23242F` | Plum wood `#4A2A3C` |
 | Accent, 10% | Orange paint `#D9601F`, mostly on buildings | Pale leaf tips `#DDEFA0` |
 | Light, 5% | Amber heart `#FFA12B`, violet working light `#8A78F0` | Blossom pink `#FF4FA8` |
-| Ground | Pale concrete, cool slate road `#4B535E` | Rock and moss, mossy road `#454F42` |
 
-For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. These rings are thin and quiet. The selection ring sits outside them, solid and brighter, with a thin dark edge on both sides so it shows on jade ground. Selection and health bars stay green for yours and red for the enemy, as strategy players expect. The controls module draws both rings. Violet against pink must never carry meaning on its own.
+For red-green colorblind players the two armies can look alike in average color, so every unit also has a ring on the ground in its side's color and shape: a segmented ring for robots, a leafy one for nature. These rings are thin and quiet. While a unit is selected, a solid, brighter ring takes the side ring's place, with a thin dark edge on both sides so it shows on any ground. Selection and health bars stay green for yours and red for the enemy, as strategy players expect. The controls module draws both rings. Violet against pink must never carry meaning on its own.
 
-Deep plum is almost as dark as the mossy road, so the shared `bark` look lightens surfaces that face up. Keep the material at `#4A2A3C` and do not paint a lighter top. Scenery wood that should stay back can start darker. Model a few long grooves on big trunks and leave small parts such as horns plain.
+Deep plum is almost as dark as the road, so creatures use the shared `creature-bark` look, which lightens surfaces that face up. Keep its base color at `#4A2A3C` and do not paint a lighter top. Trees and other scenery use `bark`, which stays dark so they sit behind the units. Model a few long grooves on big trunks and leave small parts such as horns plain.
 
 Nature is never mostly white or cream, because the robots are. Nature never glows violet. Nobody glows cyan.
 
@@ -55,7 +68,7 @@ Nature is never mostly white or cream, because the robots are. Nature never glow
 People click and play at once, on an ordinary laptop, with up to 300 units on screen.
 
 - Get quality from shape, shared materials and light, not from textures or triangle counts.
-- Use the shared materials: name the Blender material after a look, such as `pearl-shell` or `leaf`, and the game does the rest. `tools/art/materials.py` makes them and `src/modules/materials/README.md` lists them (both arrive with pull request 28). Blender-only shader tricks do not survive export.
+- Use the shared materials: name the Blender material after a look, such as `pearl-shell` or `leaf`, and the game does the rest. `tools/art/materials.py` makes them and `src/modules/materials/README.md` lists them. Blender-only shader tricks do not survive export.
 - Judge color and light in the game. Blender only shows a preview.
 - Do not paint shadow, edge light or glow into vertex colors, because the looks add them.
 - `heart-glow` is for the one heart only. Use `lamp-glow` for any other light.
@@ -75,8 +88,8 @@ People click and play at once, on an ordinary laptop, with up to 300 units on sc
 
 Exact values are in `src/contracts/world.ts`, which wins.
 
-- **Lane:** 12 m wide in 4 x 4 m tiles, 1 m curbs, yards out to 19 m. The border starts at X = 0.
-- **Strips:** land changes sides in strips 7 m long. Each has two building plots on the far side of the lane and one low plot on the camera side. The two center strips, X -7 to 7, have no plots: that is the open gorge.
+- **Lane:** 12 m wide in 4 x 4 m tiles, 1 m curbs, yards out to 19 m. The front line starts at X = 0.
+- **Strips:** land changes hands in strips 7 m long, but its look stays the same. Each has two building plots on the far side of the lane and one low plot on the camera side. The two center strips, X -7 to 7, have no plots: that is the open river. Plots look the same for both sides.
 - **Heights:** runner 1.35 m, shooter 2.1, tank 2.7, giant 5.4. Long creatures stay under 4.2 m. Buildings: 5 m tall at most, 5.5 x 4 m on the ground.
 - **Camera side of the lane:** nothing taller than 1.2 m, harvesters included, or it hides the fight.
 - **Facing:** model facing -Y in Blender, origin on the ground between the feet.
@@ -93,11 +106,12 @@ One owner per piece. Owners ask each other for help, hand work over freely, and 
 | `nature-tank`, `nature-runner`, then `nature-shooter` | Design plant units, sleek modern style (**nature look lead**) | The living ram, the blade runner |
 | `nature-giant` | Model the nature giant character | Hollowmane |
 | `landmark-robot`, `landmark-nature`, then unit buildings | Design faction bases and buildings | The cores, each with three shields that break one at a time |
-| `lane-robot`, `lane-nature` | The two environment threads | Road and yards on their half |
-| `frontline`, `backdrop` | Design battlefield concept art | The border, strip ownership, the gorge and layout |
-| `light` | Design lighting presets | Light values, checked for colorblind players |
+| `road` | Build robot-side environment art | The whole road, curbs, posts, bridge and neutral building plots |
+| `land` | Build nature-side environment art | Meadow, trees, bushes and rocks, on both sides |
+| `frontline` | Design battlefield concept art | One slim pair of banner posts at the front line, the river gorge and its cliffs, everything beyond 19 m, the overall layout, and taking the old ground out of the game |
+| `light` | Design lighting presets | Light values and the shared world's colors, checked for colorblind players |
 
-First playable, in this order: the border and strip ownership, one unit per side, all four roles told apart by silhouette, the cores, the buildings. **Rough versions of all of them beat one finished piece.**
+First playable, in this order: the shared world in place of the old ground, the front line marker, all units, the cores, the buildings. **Rough versions of all of them beat one finished piece.**
 
 ## Review: work like a professional
 
@@ -107,12 +121,12 @@ Required for every piece, lights and effects included, before anyone outside the
 
 1. **Gray first.** Get shape and light working with no color. Color cannot rescue a weak picture.
 2. **One main light with one job:** show the form. Every other light must earn its place. Turn each off in turn, and if you do not miss it, delete it.
-3. **One place for the eye to land.** Rank everything else below it. In a match the order is: units fighting, border, cores, buildings, scenery, ground.
+3. **One place for the eye to land.** Rank everything else below it. In a match the order is: units fighting, front line, cores, buildings, scenery, ground.
 4. **Glow only for what matters in play:** cores, hearts, hits, spells.
 
 **Tests. Attach the pictures, not just a yes.**
 
-- **Gray test:** in the light-and-dark panel, can you find every unit?
+- **Gray test:** in the light-and-dark panel, can you find every unit? A lightness gap to the road below 15 fails, 25 is the target, and at least 70% of the outline should be clear.
 - **Tiny test:** at thumbnail size, can you name the side and the job?
 - **Removal test:** take out the piece's least useful part and compare. If it is as good or better, leave it out. Say what you removed.
 - **Neighbor test:** in the shared scene, does it help the pieces around it, or compete with them?
@@ -124,8 +138,9 @@ Required for every piece, lights and effects included, before anyone outside the
 |---|---|
 | Robot units | The nature look lead |
 | Nature units | The robot look lead |
-| Each environment, building set or effects set | Its counterpart on the other side |
-| Light, shaders, border, backdrop | Test battlefield readability |
+| Building sets and effects sets | Their counterpart on the other side |
+| Road and land | Each other's owner |
+| Light, shaders, front line | Test battlefield readability |
 | Animation | The owner of the model |
 
 **Beginner habits to catch in ourselves, and the fix**
