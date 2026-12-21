@@ -20,9 +20,10 @@ CONTENT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/mo
 
 # The world's colours belong to "Design lighting presets". Ask there before changing them.
 ROCK, ROCK_LOW, WATER = "#6E675E", "#5C564F", "#2F6470"
-STONE = "#787268"
-GRAPHITE, PEARL, ORANGE, AMBER = "#23242F", "#EAE7EF", "#D9601F", "#FFA12B"
-PLUM, JADE, TIP = "#4A2A3C", "#3FA35F", "#CBE06A"
+STONE, CURB = "#787268", "#67635C"
+# The sides' colours, muted by a fifth, so that the banners sit below the units and the cores.
+GRAPHITE, PEARL, ORANGE = "#23242F", "#DCD9DF", "#BB602F"
+JADE, TIP = "#47925F", "#BFCF76"
 
 RIVER = -8.0  # RIVER_Y in src/contracts/world.ts
 UNDER_ROAD = 6.6  # the bridge fills the middle, so no cliffs there
@@ -81,26 +82,33 @@ def box(x, y, z0, z1, wide, deep, color, bevel=0.04, top=1.0):
 
 
 def cliff(bank, start, end):
-    """Three broken steps of rock, down to the river. The meadow's lip hangs over the highest."""
-    steps = ((-0.5, -2.6, -0.3, ROCK), (-2.2, -5.2, 0.65, ROCK_LOW), (-4.7, RIVER - 0.6, 1.5, ROCK))
-    for index, (top, bottom, out, color) in enumerate(steps):
+    """A narrow lip that follows the land's edge, then two broken steps of a few big planes, down to the river."""
+    steps = (  # top, bottom, how far it stands out, shortest and longest plane, colour
+        (-0.5, -2.4, -0.3, 0.9, 1.0, ROCK),
+        (-1.7, -5.4, 0.55, 3.8, 5.4, ROCK_LOW),
+        (-4.3, RIVER - 0.6, 1.5, 4.6, 6.4, ROCK),
+    )
+    for index, (top, bottom, out, shortest, longest, color) in enumerate(steps):
         ys = [start]
-        while ys[-1] < end - 2.6:
-            ys.append(ys[-1] + random.uniform(1.1, 2.6))
+        while ys[-1] < end - longest * 1.5:
+            ys.append(ys[-1] + random.uniform(shortest, longest))
         ys.append(end)
-        front = []
-        for y in ys:
-            jut = 0 if index == 0 else random.uniform(-0.45, 0.45)
+        front, heights = [], []
+        for i, y in enumerate(ys):
+            # Corners go in and out in turn, so that each plane catches the light differently from the next.
+            jut = 0 if index == 0 else (0.55 if i % 2 else -0.25) + random.uniform(-0.15, 0.15)
             front.append((edge(y, bank) - bank * (out + jut), y))
-        # Tops rise and fall a little, so the steps read as rock and not as stairs.
-        heights = [top - (0 if index == 0 else random.uniform(0, 0.8)) for _ in ys]
+            heights.append(top if index == 0 else top - random.uniform(0, 0.5))
         back = bank * 10.5
         upper = [(x, y, z) for (x, y), z in zip(front, heights)]
-        lower = [(x - bank * 0.25, y, bottom) for x, y in front]
+        lower = [(x - bank * 0.35, y, bottom) for x, y in front]
         inner = [(back, y) for _, y in reversed(front)]
         upper += [(x, y, z) for (x, y), z in zip(inner, reversed(heights))]
         lower += [(x, y, bottom) for x, y in inner]
-        solid([upper, lower], color, 0.12)
+        part = solid([upper, lower], color, 0.0 if index == 0 else 0.2)
+        if index == 0:
+            part.data.shade_smooth()
+            part.data.set_sharp_from_angle(angle=math.radians(40))
 
 
 def gorge():
@@ -112,27 +120,45 @@ def gorge():
     solid([[(x, y, z) for x, y in corners] for z in (RIVER, RIVER - 0.4)], WATER, roughness=0.35)
 
 
-def panel(outline, centre, size, tilt, front, thick, color, bevel=0.03):
-    """A flat shape facing the camera, leaning back by `tilt` so that it shows from above."""
-    cx, cz = centre
-    rings = []
-    for depth in (front, front + thick):
-        rings.append(
-            [
-                (
-                    cx + u * size[0],
-                    depth * math.cos(tilt) + v * size[1] * math.sin(tilt),
-                    cz + v * size[1] * math.cos(tilt) - depth * math.sin(tilt),
-                )
-                for u, v in outline
-            ]
+def fold(u, v):
+    """How far the cloth stands out from the pole: one soft fold, deeper towards the free lower edge."""
+    return 0.24 * math.sin(u * math.tau * 0.8) * (0.8 - v) - 0.1 * (0.5 - v) ** 2
+
+
+def cloth(outline, centre, size, tilt, front, thick, color):
+    """A thick piece of cloth facing the camera, leaning back by `tilt` so that it shows from above."""
+    mesh = bmesh.new()
+    face = mesh.faces.new([mesh.verts.new((u, 0, v)) for u, v in outline])
+    extruded = bmesh.ops.extrude_face_region(mesh, geom=[face])["geom"]
+    for part in extruded:
+        if isinstance(part, bmesh.types.BMVert):
+            part.co.y = 1
+    for i in range(-9, 10):  # cuts, so that it can bend
+        for normal, at in (((1, 0, 0), (i / 7, 0, 0)), ((0, 0, 1), (0, 0, i / 3))):
+            every = [*mesh.verts, *mesh.edges, *mesh.faces]
+            bmesh.ops.bisect_plane(mesh, geom=every, plane_co=at, plane_no=normal, dist=1e-4)
+    for vertex in mesh.verts:
+        u, side, v = vertex.co
+        depth = front + side * thick + fold(u, v)
+        vertex.co = (
+            centre[0] + u * size[0],
+            depth * math.cos(tilt) + v * size[1] * math.sin(tilt),
+            centre[1] + v * size[1] * math.cos(tilt) - depth * math.sin(tilt),
         )
-    return solid(rings, color, bevel)
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces)
+    data = bpy.data.meshes.new("cloth")
+    mesh.to_mesh(data)
+    mesh.free()
+    data.materials.append(material(color))
+    data.shade_smooth()
+    data.set_sharp_from_angle(angle=math.radians(40))
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new("cloth", data))
 
 
 # Outlines about 1 wide and 1 high, with the pole at u = 0. Robots cut straight, nature grows a leaf.
 SHIELD = [(0, 0.5), (-1, 0.5), (-1, -0.22), (-0.5, -0.5), (0, -0.22)]
-CHEVRON = [(-0.14, 0.12), (-0.5, -0.12), (-0.86, 0.12), (-0.86, -0.08), (-0.5, -0.32), (-0.14, -0.08)]
+# Points at the enemy.
+CHEVRON = [(-0.76, 0.3), (-0.5, 0.3), (-0.2, 0.06), (-0.5, -0.18), (-0.76, -0.18), (-0.46, 0.06)]
 
 
 def leaf(scale=1.0):
@@ -150,23 +176,40 @@ def leaf(scale=1.0):
 
 def banners(centre_z, size, tilt, gap):
     for flat, thick, front, color in ((SHIELD, 0.14, -0.07, ORANGE), (CHEVRON, 0.1, -0.13, PEARL)):
-        panel(flat, (-gap, centre_z), size, tilt, front, thick, color)
+        cloth(flat, (-gap, centre_z), size, tilt, front, thick, color)
     for flat, thick, front, color in ((leaf(), 0.14, -0.07, JADE), (leaf(0.55), 0.1, -0.13, TIP)):
-        panel(flat, (gap, centre_z), (size[0] * 1.25, size[1] * 1.08), tilt, front, thick, color)
+        cloth(flat, (gap, centre_z), (size[0] * 1.25, size[1] * 1.08), tilt, front, thick, color)
+
+
+def halfstone(height):
+    """A slim version of the road's curb post: a stone split in two, square for robots and round for nature."""
+    deep, cleft, wide = 0.5, 0.13, 0.62
+
+    def block(outline, z0, z1, color, bevel):
+        solid([[(x, y, z) for x, y in outline] for z in (z1, z0)], color, bevel)
+
+    def rect(x0, x1, half):
+        return [(x0, -half), (x1, -half), (x1, half), (x0, half)]
+
+    turns = [math.pi * (i / 8 - 0.5) for i in range(9)]
+    block(rect(-wide - 0.12, wide + 0.12, deep + 0.12), -0.3, 0.38, CURB, 0.08)
+    block(rect(-wide, -cleft, deep), 0.3, height, STONE, 0.1)
+    block([(cleft + (wide - cleft) * math.cos(t), deep * math.sin(t)) for t in turns], 0.3, height, STONE, 0.1)
 
 
 def post_far():
     """Rises over a crowd at the far curb."""
-    box(0, 0, 0, 0.95, 1.0, 1.0, STONE, 0.1, 0.86)
-    box(0, 0, 0.9, 5.3, 0.24, 0.24, GRAPHITE, 0.05, 0.8)
-    box(0, 0, 5.25, 5.6, 0.34, 0.34, AMBER, 0.1, 0.5)
+    halfstone(1.05)
+    box(0, 0, 0.3, 5.3, 0.24, 0.24, GRAPHITE, 0.05, 0.8)
+    box(0, 0, 5.25, 5.55, 0.34, 0.34, STONE, 0.08, 0.5)
+    box(0, -0.04, 5.0, 5.14, 2.7, 0.14, GRAPHITE, 0.03)
     banners(3.95, (1.25, 2.3), 0.3, 0.16)
 
 
 def post_near():
     """Under 1.2 m, so it never hides the fight behind it."""
-    box(0, 0, 0, 0.55, 1.0, 1.0, STONE, 0.1, 0.86)
-    banners(0.8, (1.25, 1.35), 0.95, 0.08)
+    halfstone(0.72)
+    banners(0.78, (1.0, 1.1), 0.95, 0.08)
 
 
 def build(name, make):
