@@ -21,7 +21,10 @@ export interface MatchSetup {
 }
 
 /** Everything a player can do. Plain JSON, because it travels over the network. */
-export type Command = { type: 'build'; playerId: string; building: string; slot: number };
+export type Command =
+  | { type: 'build'; playerId: string; building: string; slot: number }
+  /** Sent only by the server, when a player drops out or comes back. */
+  | { type: 'set-control'; playerId: string; control: 'human' | 'bot' };
 
 export interface PlayerState {
   id: string;

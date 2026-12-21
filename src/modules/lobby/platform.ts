@@ -31,6 +31,8 @@ export interface PlatformListener {
   invited(from: Person, mode: Mode): void;
   /** Every player in the lobby gets this at the same time. */
   matchStarting(session: MatchSession): void;
+  /** The match cannot go on, because the connection or the seat is gone. */
+  matchLost(): void;
 }
 
 /**
@@ -42,6 +44,10 @@ export interface Platform {
   /** What somebody else enters to add this player as a friend. */
   readonly friendCode: string;
   readonly lobby: Lobby;
+  /** Playing against the computer works without a connection. Inviting does not. */
+  readonly connection: 'connecting' | 'online' | 'offline';
+  /** False while this platform cannot keep friends. The screen then hides the list. */
+  readonly hasFriends: boolean;
   readonly chat: readonly ChatLine[];
   listen(listener: PlatformListener): void;
 
@@ -67,4 +73,7 @@ export interface Platform {
   addFriend(id: string): void;
   ignoreRequest(id: string): void;
   findByFriendCode(text: string): { person: Person } | { error: string };
+
+  /** Only where friends are made up: shows what an invite looks like. */
+  sendMeAnInvite?(): void;
 }

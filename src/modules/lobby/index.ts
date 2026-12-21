@@ -1,5 +1,6 @@
 import type { GameModule, MatchSession } from '@contracts';
 import { DemoPlatform } from './demo-platform';
+import { OnlinePlatform } from './online-platform';
 import { createScreen } from './screen';
 import { firstVisit } from './profile';
 import { createBackdropSession, createFirstSession } from './session';
@@ -20,7 +21,9 @@ export default {
     let playing = false;
     let resultShown = false;
     let backdropPending = true;
-    const platform = new DemoPlatform();
+    // Without a server address, friends are made up so that the lobby can still be tried.
+    const server = import.meta.env.VITE_SERVER as string | undefined;
+    const platform = server ? new OnlinePlatform(server) : new DemoPlatform();
     const screen = createScreen(game.overlay('lobby'), platform, {
       matchStarting: play,
       back() {

@@ -1,7 +1,6 @@
 import { lobbyRules as rules } from '@contracts';
 import type { Side } from '@contracts';
-import type { DemoPlatform } from './demo-platform';
-import type { Person } from './platform';
+import type { Person, Platform, PlatformListener } from './platform';
 import markup from './screen.html?raw';
 import './screen.css';
 
@@ -43,8 +42,8 @@ export interface LobbyScreen {
 /** Rebuilds everything on screen from the platform whenever something changes. */
 export function createScreen(
   layer: HTMLElement,
-  platform: DemoPlatform,
-  on: { matchStarting: Parameters<DemoPlatform['listen']>[0]['matchStarting']; back(): void },
+  platform: Platform,
+  on: { matchStarting: PlatformListener['matchStarting']; back(): void },
 ): LobbyScreen {
   layer.innerHTML = markup;
   const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
@@ -145,11 +144,15 @@ export function createScreen(
     fill($('seats'), (['robots', 'nature'] as const).map((side) =>
       `<div class="team ${side}"><h2>${SIDE_NAME[side]}</h2>${lobby.seats.map((s, i) => (s.side === side ? seatCard(s, i) : '')).join('')}</div>`).join(''));
 
-    $('code').textContent = `${lobby.code.slice(0, 3)} ${lobby.code.slice(3)}`;
+    const online = platform.connection === 'online';
+    $('code').textContent = online ? `${lobby.code.slice(0, 3)} ${lobby.code.slice(3)}` : '--- ---';
+    $('copy').hidden = !online;
     const access = $<HTMLSelectElement>('access');
     access.value = lobby.access;
     access.disabled = !isHost();
-    $('access-note').textContent = rules.ACCESS[lobby.access].note;
+    $('access-note').textContent = online ? rules.ACCESS[lobby.access].note
+      : platform.connection === 'connecting' ? 'Connecting...'
+      : 'No connection. You can still play against the computer.';
 
     const waiting = rules.waitingOn(lobby).map((p) => p.name);
     if (isHost()) {
@@ -235,6 +238,10 @@ export function createScreen(
       drawPeople();
     },
     seat: (i) => {
+      if (!platform.hasFriends) {
+        void copy(rules.inviteLink(location.href, platform.lobby.code), $('copy'));
+        return toast('Send the invite link to a friend. It is on your clipboard.');
+      }
       inviteSeat = Number(i);
       tab = 'friends';
       search.value = '';
@@ -306,7 +313,9 @@ export function createScreen(
   };
   name.value = platform.me.name;
   $('add').onclick = () => $<HTMLDialogElement>('add-box').showModal();
-  $('demo-invite').onclick = () => platform.sendMeAnInvite();
+  $('demo').hidden = !platform.sendMeAnInvite;
+  $('demo-invite').onclick = () => platform.sendMeAnInvite?.();
+  $('people').hidden = !platform.hasFriends;
 
   platform.listen({
     changed: draw,
@@ -317,6 +326,7 @@ export function createScreen(
         ['Not now'],
       ]),
     matchStarting: on.matchStarting,
+    matchLost: on.back,
   });
   draw();
   const link = rules.readCode(location.search);
