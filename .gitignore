@@ -1,0 +1,19 @@
+node_modules/
+dist/
+screenshots/
+__pycache__/
+*.log
+.DS_Store
+.env*
+
+# Art sources live in the project's shared files, not in git. See CONTRIBUTING.md.
+*.blend
+*.blend1
+*.psd
+*.kra
+*.exr
+*.hdr
+*.tif
+*.tiff
+*.mp4
+*.mov
