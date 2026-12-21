@@ -242,15 +242,14 @@ export async function createRenderer(canvas: HTMLCanvasElement, { materials, set
       shadowPass.end();
 
       const [r, g, b] = light.fogColor;
-      const picture = color.createView();
       const pass = encoder.beginRenderPass({
-        colorAttachments: [{ view: picture, clearValue: { r, g, b, a: 1 }, loadOp: 'clear', storeOp: 'store' }],
+        colorAttachments: [{ view: color.createView(), clearValue: { r, g, b, a: 1 }, loadOp: 'clear', storeOp: 'store' }],
         depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
       });
       pass.setBindGroup(0, frameGroup!);
       for (const item of [...solid, ...seeThrough]) draw(pass, item.group.pipeline, item);
       pass.end();
-      finish.run(encoder, picture, context.getCurrentTexture().createView(), light.exposure ?? 1);
+      finish.run(encoder, color, context.getCurrentTexture().createView(), { exposure: light.exposure ?? 1, bloom: light.bloom ?? 0 });
       device.queue.submit([encoder.finish()]);
     },
   };

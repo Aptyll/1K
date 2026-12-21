@@ -25,7 +25,9 @@ A material named `heart-glow` marks a model's glowing heart. Its centre and radi
 2. `surface.wgsl` draws every model into an HDR picture (`pictureFormat(device)`, linear colours, `SAMPLES` samples per pixel). It
    reads the textures and calls `shadeMaterial(MaterialPoint, MaterialLight)` from the `materials` service. The light itself is
    in `lighting.wgsl`.
-3. `finish.wgsl` applies the exposure and Khronos PBR Neutral, the view transform that the art guide uses in Blender.
+3. `finish.wgsl` applies the exposure and Khronos PBR Neutral, the view transform that the art guide uses in Blender. Where the
+   light asks for bloom, `bloom.wgsl` first adds a glow around anything brighter than a surface in full sun. The game view
+   has none, and then it costs nothing.
 
 A new pass that draws into the picture outputs linear colours, with no tone mapping of its own.
 
@@ -41,7 +43,7 @@ A new pass that draws into the picture outputs linear colours, with no tone mapp
 `/mnt/project-files/rendering/blender_reference.py`. Paint, matte surfaces, normal maps and tone mapping match closely. Shadows fall in
 the same places. Metal differs, because it reflects a simple sky and ground here instead of the scene around it.
 
-Not done yet: skeletons and clips (`DrawItem.clip`), bloom, and simpler models at a distance. Speed has not been
+Not done yet: skeletons and clips (`DrawItem.clip`), and simpler models at a distance. Speed has not been
 measured on a real graphics card.
 
 ## Speed

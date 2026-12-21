@@ -28,8 +28,8 @@ test('on screen, +X is right, +Y is up, and nearer is a smaller depth', () => {
   expect(screen([0, 0, 1])[2]).toBeLessThan(screen([0, 0, -1])[2]);
 });
 
-test.each(Object.keys(SHAPES) as (keyof typeof SHAPES)[])('every %s triangle faces outwards', (shape) => {
-  const { vertices, indices } = modelFromParts([{ shape, size: [1, 2, 3], at: [0, 0, 0], color: '#ffffff' }]).mesh;
+test.each(Object.keys(SHAPES) as (keyof typeof SHAPES)[])('every %s triangle faces outwards, also when turned', (shape) => {
+  const { vertices, indices } = modelFromParts([{ shape, size: [1, 2, 3], at: [0, 0, 0], rotate: [1.1, 0.4, -0.7], color: '#ffffff' }]).mesh;
   const stride = VERTEX_LAYOUT.arrayStride;
   const read = (index: number) => [...new Float32Array(vertices, index * stride, 3)] as [number, number, number];
   const normalOf = (index: number) => new Int16Array(vertices, index * stride + 12, 3);
