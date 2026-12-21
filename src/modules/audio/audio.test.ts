@@ -93,6 +93,13 @@ describe('battle', () => {
     expect(warningAt({ x: -FIELD.baseX, z: 0 }, 'nature')).not.toBeNull();
   });
 
+  test('an enemy giant is announced however far away, and other units are not', () => {
+    const spawned = (side: string, role: string) => ({ type: 'unit-spawned', buildingId: 1, unit: { side, role, x: 45, z: 0 } }) as unknown as MatchEvent;
+    expect(cuesFor(spawned('nature', 'giant'), 'robots')).toMatchObject([{ sound: 'nature-giant-arrival', carries: true }]);
+    expect(cuesFor(spawned('robots', 'giant'), 'robots')).toMatchObject([{ sound: 'robots-giant-arrival', carries: false }]);
+    expect(cuesFor(spawned('nature', 'tank'), 'robots')).toEqual([]);
+  });
+
   test('sounds come from where they happen on the screen', () => {
     const left = hear(view, { x: -15, z: 0 }, 16 / 9);
     const middle = hear(view, { x: 0, z: 0 }, 16 / 9);
