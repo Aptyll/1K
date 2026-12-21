@@ -1,5 +1,7 @@
 /* Uses the shared --hud-* look. Every size is a multiple of --hud-u, which is 1 px at 1080p. */
 [data-module='build-panel'] {
+  /* Above the health bars on the field, and below the lobby, which has 10. */
+  z-index: 1;
   color: var(--hud-text);
   font: 600 calc(17 * var(--hud-u)) / 1.2 var(--hud-font);
   font-variant-numeric: tabular-nums;

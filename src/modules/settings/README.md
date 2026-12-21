@@ -3,7 +3,12 @@
 Owner: thread "Build standard controls and Escape settings"
 
 Supplies the `settings` service, which keeps what the player chose and saves it on their computer, and
-the menu that Escape opens. The match never pauses while the menu is open.
+the menu that Escape opens. The match never pauses while the menu is open. A button elsewhere opens it with
+`game.controls.trigger('menu')`.
+
+- `store.ts` loads, repairs and saves. `page.ts` puts the CSS settings on the page.
+- `sections.ts` lists the rows of each page, and `keys-page.ts` is where the player changes keys.
+- `menu.ts` is the panel around them, with Resume, Surrender and Leave match.
 
 Read a setting where you use it, as `game.settings.current.audio.effects`, or call
 `game.settings.subscribe` to hear about changes. Some are also on the page for CSS: see
