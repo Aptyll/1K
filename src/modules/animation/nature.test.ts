@@ -8,7 +8,7 @@ function creature(action: UnitState['action']): UnitView {
   return { state, x: 0, z: 0 };
 }
 const memory = (over: Partial<UnitMemory> = {}): UnitMemory => ({
-  distance: 0, sinceAttack: Infinity, attackInterval: 2, sinceHit: Infinity, seed: 0, age: 0, ...over,
+  distance: 0, sinceAction: 0, sinceAttack: Infinity, attackInterval: 2, sinceHit: Infinity, seed: 0, age: 0, ...over,
 });
 
 describe('nature motion', () => {

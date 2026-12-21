@@ -30,7 +30,8 @@ export const FIELD = {
  * The land is cut into strips across the lane. One border splits it: robots hold every strip to its
  * left, nature every strip to its right. The border always lies between two strips.
  */
-export const LAND = { strips: 14, stripWidth: 7, plotsPerStrip: 3, bridgeStrips: 2 } as const;
+/** The `homeStrips` nearest each core never change sides, so there is always somewhere to build. */
+export const LAND = { strips: 14, stripWidth: 7, plotsPerStrip: 3, bridgeStrips: 2, homeStrips: 3 } as const;
 
 /** Every strip has two plots beyond the lane for unit buildings, and one low plot by the camera for a harvester. */
 export const PLOT_Z = [-15.5, -9.5, 9.5] as const;

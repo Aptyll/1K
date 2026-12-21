@@ -17,6 +17,8 @@ export interface UnitStats {
   speed: number;
   /** Subtracted from every hit it takes. */
   armor: number;
+  /** Subtracted as well from hits that come from a distance. */
+  shotArmor?: number;
   radius: number;
   /** Damage multiplier against buildings and cores. */
   siege: number;
@@ -38,9 +40,9 @@ export const TUNING = {
   startGold: 130,
   baseIncome: 32,
   incomePerStrip: 1,
-  harvesterPay: 6,
+  harvesterPay: 4,
   /** Extra harvester pay for each strip between it and its own core. */
-  harvesterPayPerStrip: 1,
+  harvesterPayPerStrip: 2,
   sellRefund: 0.5,
   destroyedRefund: 0.75,
 
@@ -57,29 +59,31 @@ export const TUNING = {
   /** Armor never blocks more than the rest of a hit. */
   minDamageShare: 0.2,
   regenDelay: 4,
+  /** Before the first blow of a fight. */
+  windupSeconds: 0.5,
   maxUnitsPerSide: 220,
 
   maxLevel: 3,
   /** Extra building health for each level above 1. */
   levelHealth: 0.5,
   /** Robots: bonus for each neighbour of a different kind. */
-  linkBonus: 0.06,
+  linkBonus: 0.05,
   /** Nature: beats survived to reach each stage, and the bonus per stage. */
   growthBeats: [3, 8],
-  growthBonus: 0.2,
+  growthBonus: 0.24,
 
   /** Unit buildings shoot at attackers. Damage is per level. */
-  turret: { damage: 28, cooldown: 1, range: 12 },
+  turret: { damage: 10, cooldown: 1, range: 12 },
 
   core: {
     shields: 3,
-    shieldHp: 4000,
+    shieldHp: 2000,
     /** After a shield breaks, the core cannot be hurt for this long. */
     safeSeconds: 12,
-    /** A breaking shield destroys attackers and wins back open land this many strips from the core. */
-    blastStrips: 5,
+    /** A breaking shield clears attackers and their buildings this many strips from the core, and wins back the land. */
+    blastStrips: 7,
     /** Gold for each defender when a shield breaks. */
-    rebuildGold: 250,
+    rebuildGold: 500,
     damage: 60,
     cooldown: 1,
     range: 14,
@@ -92,23 +96,23 @@ export const TUNING = {
 
   units: {
     robots: {
-      tank: { count: 1, every: 1, hp: 292, damage: 19, cooldown: 1.3, range: 1.2, speed: 3, armor: 6, radius: 0.75, siege: 1 },
-      runner: { count: 3, every: 1, hp: 49, damage: 11, cooldown: 0.8, range: 0.9, speed: 4.6, armor: 0, radius: 0.4, siege: 1 },
-      shooter: { count: 2, every: 1, hp: 65, damage: 13, cooldown: 1.1, range: 8, speed: 3.2, armor: 0, radius: 0.5, siege: 0.6, chain: 2 },
+      tank: { count: 1, every: 1, hp: 292, damage: 19, cooldown: 1.3, range: 1.2, speed: 2.4, armor: 6, shotArmor: 3, radius: 1.1, siege: 1 },
+      runner: { count: 3, every: 1, hp: 49, damage: 11, cooldown: 0.8, range: 0.9, speed: 4.6, armor: 0, radius: 0.55, siege: 1 },
+      shooter: { count: 2, every: 1, hp: 65, damage: 13, cooldown: 1.1, range: 8, speed: 2.7, armor: 0, radius: 0.5, siege: 0.6, chain: 2 },
       giant: { count: 1, every: 2, hp: 754, damage: 280, cooldown: 1.8, range: 9, speed: 2.2, armor: 3, radius: 1.4, siege: 1.4 },
     },
     nature: {
-      tank: { count: 1, every: 1, hp: 324, damage: 17, cooldown: 1.05, range: 1.2, speed: 3, armor: 5, radius: 0.75, siege: 1, regen: 25 },
-      runner: { count: 5, every: 1, hp: 39, damage: 8, cooldown: 0.95, range: 0.9, speed: 4.8, armor: 0, radius: 0.35, siege: 1 },
-      shooter: { count: 2, every: 1, hp: 48, damage: 16, cooldown: 1.8, range: 8, speed: 3.2, armor: 0, radius: 0.5, siege: 0.6, splash: 1.7 },
-      giant: { count: 1, every: 2, hp: 942, damage: 191, cooldown: 0.8, range: 1.8, speed: 2.6, armor: 3, radius: 1.4, siege: 1.4 },
+      tank: { count: 1, every: 1, hp: 345, damage: 17, cooldown: 1.05, range: 1.2, speed: 2.4, armor: 5, shotArmor: 4, radius: 1.1, siege: 1, regen: 25 },
+      runner: { count: 5, every: 1, hp: 42, damage: 8, cooldown: 0.95, range: 0.9, speed: 4.8, armor: 0, radius: 0.45, siege: 1 },
+      shooter: { count: 2, every: 1, hp: 42, damage: 16, cooldown: 1.7, range: 7, speed: 2.7, armor: 0, radius: 0.5, siege: 0.6, splash: 1.7 },
+      giant: { count: 1, every: 2, hp: 1040, damage: 382, cooldown: 1.6, range: 1.8, speed: 2.4, armor: 3, radius: 1.4, siege: 1.4 },
     },
   } as Record<Side, Record<UnitRole, UnitStats>>,
 
   bots: {
-    easy: { harvesters: 2, forward: 0.4, counter: 0, mistakes: 0.93, gatherBeats: 0 },
+    easy: { harvesters: 2, forward: 0.4, counter: 0, mistakes: 0.975, gatherBeats: 0 },
     normal: { harvesters: 4, forward: 0.5, counter: 0.4, mistakes: 0.4, gatherBeats: 0 },
-    hard: { harvesters: 6, forward: 0.5, counter: 0.9, mistakes: 0, gatherBeats: 0 },
+    hard: { harvesters: 9, forward: 0.5, counter: 0.9, mistakes: 0, gatherBeats: 0 },
   } as Record<Difficulty, BotStyle>,
 };
 

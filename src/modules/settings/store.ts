@@ -8,7 +8,7 @@ export const DEFAULTS: Settings = {
   controls: {
     edgeScroll: true, edgeScrollSpeed: 1, keyScrollSpeed: 1, dragSpeed: 1, zoomSpeed: 1, invertDrag: false, keys: {},
   },
-  gameplay: { healthBars: 'damaged', orderMarkers: true, matchClock: true },
+  gameplay: { healthBars: 'damaged', orderMarkers: true, sideRings: true, matchClock: true },
   interface: { scale: 1, markerColors: 'green-red', cursorSize: 'normal', highContrast: false, reduceMotion: false },
 };
 

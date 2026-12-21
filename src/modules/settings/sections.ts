@@ -79,6 +79,7 @@ export const SECTIONS: readonly Section[] = [
           { value: 'always', label: 'Always' },
         ], 'Selected units always show theirs.'),
         add.toggle('orderMarkers', 'Order markers', 'A ring where you send your units.'),
+        add.toggle('sideRings', 'Side rings', 'Under every unit: broken rings for robots, leaves for nature.'),
         add.toggle('matchClock', 'Match clock', 'The time at the top of the screen.'),
       ];
     },

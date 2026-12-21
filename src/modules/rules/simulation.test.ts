@@ -61,6 +61,40 @@ test('commands that are not allowed change nothing', () => {
   expect(simulation.state.buildings).toHaveLength(1);
 });
 
+test('computer teammates do not keep a side that gave up in the match', () => {
+  const simulation = createSimulation({ seed: 7, players: [...quiet.players, { id: 'c', name: 'C', side: 'robots', control: 'bot' }] });
+  const events = run(simulation, 1, [{ type: 'surrender', playerId: 'a' }]);
+  expect(events).toContainEqual({ type: 'match-won', side: 'nature', reason: 'surrender' });
+});
+
+test('buildings on the home strips take no harm, and those strips never change sides', () => {
+  const simulation = createSimulation(quiet);
+  run(simulation, 1, [build(0, 'tank', 'a'), build(24, 'tank', 'b')]);
+  const [home, outside] = simulation.state.buildings;
+  expect([home!.shielded, outside!.shielded]).toEqual([true, false]);
+  run(simulation, 1, [{ type: 'sell', playerId: 'a', buildingId: home!.id }, build(0, 'harvester', 'a')]);
+  const events = run(simulation, BEAT * 10);
+  expect(events.some(({ type }) => type === 'base-hit')).toBe(true);
+  expect(events.some(({ type }) => type === 'building-hit')).toBe(false);
+  expect(simulation.state.land.border).toBe(LAND.homeStrips);
+});
+
+test('a breaking shield clears its half of the land', () => {
+  const simulation = createSimulation(quiet);
+  const { state } = simulation;
+  run(simulation, 1, [build(24, 'tank', 'b')]);
+  state.players[1]!.gold = 1000;
+  state.land.border = 4;
+  run(simulation, 1, [build(13, 'tank', 'b')]);
+  expect(state.buildings).toHaveLength(2);
+  state.bases.robots.hp = 0;
+  const goldBefore = state.players[0]!.gold;
+  const broken = run(simulation, 1).find((event) => event.type === 'shield-broken');
+  expect(broken).toMatchObject({ side: 'robots', shieldsLeft: 2, gold: state.players[0]!.gold - goldBefore });
+  expect(state.land.border).toBe(LAND.strips / 2);
+  expect(state.buildings.map(({ plot }) => plot)).toEqual([24]);
+});
+
 test('an upgrade sends one more set of units', () => {
   const simulation = createSimulation(quiet);
   run(simulation, 1, [build(15, 'runner')]);
@@ -139,6 +173,15 @@ test('an order at a target that is not a living enemy becomes an attack-move', (
     run(simulation, 1, [order({ order: 'attack', x: -20, z: 0, targetId })]);
     expect(own.order).toBe('march');
   }
+});
+
+test('an attack order at a shielded building becomes an attack-move', () => {
+  const { simulation, own, order } = standoff();
+  run(simulation, 1, [{ type: 'build', playerId: 'b', building: 'nature-harvester', plot: 41 }]);
+  const building = simulation.state.buildings.find(({ plot }) => plot === 41)!;
+  expect(building.shielded).toBe(true);
+  run(simulation, 1, [order({ order: 'attack', x: -20, z: 0, targetId: building.id })]);
+  expect(own.order).toBe('march');
 });
 
 test('queued orders run one after another, and a plain order clears them', () => {
