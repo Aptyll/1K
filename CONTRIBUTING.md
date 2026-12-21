@@ -14,8 +14,7 @@ We are a team making one game, not a pile of tickets.
 - **Check your work in the running game**, next to everyone else's, not only on its own.
 - **Say clearly when something is done**, what is still missing, and who needs to act next, if anyone.
 
-The leads: art is "Direct art into one shared scene", design is "Lead game design and balance", and
-tech is "Set up modular 1K game repo". Noah is the game director.
+Noah is the game director. [AGENTS.md](AGENTS.md) says who leads what, and what "done" means.
 
 ## The rules
 
@@ -165,10 +164,9 @@ The repository is public. Never commit a key, a password or private information.
 
     npm run dev
     npm run screenshot -- screenshots/scout.png "view=gallery&only=robot-scout"
-    npm run screenshot -- screenshots/match.png "seed=5" 20
-
     npm run screenshot -- screenshots/battle.png "seed=5&demo=60&stats=1"
 
 `demo=60` shows two bots, one minute into a match. Every pull request gets that picture automatically, with
-its size and speed, in the summary of its "preview" check. The number after the options is how many seconds to wait. The screenshot tool works in cloud sessions with no graphics
-card, and fails if the page logs an error. Gallery options: `only`, `heading` (degrees), `distance` (metres).
+its size and speed, in the summary of its "preview" check. 
+A number after the options is how many seconds to wait. The screenshot tool works in cloud sessions with no
+graphics card, and fails if the page logs an error. Without `seed`, the game opens in the lobby. Gallery options: `only`, `heading` (degrees), `distance` (metres).
