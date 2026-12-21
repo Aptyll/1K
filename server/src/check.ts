@@ -8,6 +8,11 @@ const isFields = (value: unknown): value is Fields => typeof value === 'object' 
 const isWhole = (value: unknown, max = Number.MAX_SAFE_INTEGER): value is number =>
   Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
 const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;
+const isPlace = (value: unknown): value is number => Number.isFinite(value) && Math.abs(value as number) <= 1000;
+/** More than a player could ever select. */
+const isIds = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.length <= 400 && value.every((id) => isWhole(id));
+const ORDERS = ['move', 'attack', 'hold', 'stop'] as const;
 /** Computer players have ids that start with `computer-`, so nobody else may. */
 const isPlayerId = (value: unknown): value is string =>
   isText(value, 40) && /^[a-z0-9-]{8,}$/.test(value) && !value.startsWith('computer-');
@@ -20,6 +25,26 @@ function readCommand(value: unknown, playerId: string): Command | null {
       return isText(value.building, 40) && isWhole(value.slot, 1000)
         ? { type: 'build', playerId, building: value.building, slot: value.slot }
         : null;
+    case 'upgrade':
+    case 'sell':
+      return isWhole(value.buildingId) ? { type: value.type, playerId, buildingId: value.buildingId } : null;
+    case 'order': {
+      const { unitIds, x, z } = value;
+      const order = ORDERS.find((known) => known === value.order);
+      if (!order || !isIds(unitIds)) return null;
+      if (x === undefined && z === undefined) return { type: 'order', playerId, unitIds, order };
+      return isPlace(x) && isPlace(z) ? { type: 'order', playerId, unitIds, order, x, z } : null;
+    }
+    case 'rally': {
+      const { buildingIds, point } = value;
+      if (!isIds(buildingIds)) return null;
+      if (point === null) return { type: 'rally', playerId, buildingIds, point };
+      return isFields(point) && isPlace(point.x) && isPlace(point.z)
+        ? { type: 'rally', playerId, buildingIds, point: { x: point.x, z: point.z } }
+        : null;
+    }
+    case 'surrender':
+      return { type: 'surrender', playerId };
     default:
       return null;
   }

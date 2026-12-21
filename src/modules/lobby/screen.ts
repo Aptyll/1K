@@ -35,6 +35,11 @@ function activity(p: Person): string {
 
 export interface LobbyScreen {
   setOpen(open: boolean): void;
+  /** Offers the lobby during a match, to somebody who has not seen the Escape menu yet. */
+  showLobbyButton(show: boolean): void;
+  showSettingsButton(show: boolean): void;
+  /** Closes what Escape should close first. False if there was nothing. */
+  cancel(): boolean;
   /** Shows who won, or hides the result. */
   showResult(text: string | null): void;
 }
@@ -43,7 +48,7 @@ export interface LobbyScreen {
 export function createScreen(
   layer: HTMLElement,
   platform: Platform,
-  on: { matchStarting: PlatformListener['matchStarting']; back(): void },
+  on: { matchStarting: PlatformListener['matchStarting']; back(): void; settings(): void },
 ): LobbyScreen {
   layer.innerHTML = markup;
   const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
@@ -251,6 +256,7 @@ export function createScreen(
     },
     back: () => on.back(),
     // Asks once more, because leaving ends the match.
+    settings: () => on.settings(),
     quit: () => {
       if (quitTimer) return on.back();
       $('quit').textContent = 'Leave this match?';
@@ -338,6 +344,20 @@ export function createScreen(
   }
 
   return {
+    showLobbyButton(show) {
+      $('quit').hidden = !show;
+    },
+    showSettingsButton(show) {
+      $('settings').hidden = !show;
+    },
+    cancel() {
+      const dialog = layer.querySelector<HTMLDialogElement>('dialog[open]');
+      if (!dialog && inviteSeat < 0) return false;
+      dialog?.close();
+      inviteSeat = -1;
+      drawPeople();
+      return true;
+    },
     setOpen(open) {
       layer.classList.toggle('open', open);
       layer.classList.toggle('playing', !open);
@@ -346,7 +366,7 @@ export function createScreen(
     },
     showResult(text) {
       $('result').hidden = text === null;
-      $('quit').hidden = text !== null;
+      if (text !== null) $('quit').hidden = true;
       $('result-title').textContent = text;
     },
   };

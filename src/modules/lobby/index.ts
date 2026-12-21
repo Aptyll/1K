@@ -21,18 +21,30 @@ export default {
     let playing = false;
     let resultShown = false;
     let backdropPending = true;
+    let menuChecked = false;
+    const openLobby = () => {
+      playing = false;
+      backdropPending = true;
+      screen.showResult(null);
+      setOpen(true);
+    };
+    /** Keys belong to the lobby while it is open. Escape still opens the settings. */
+    let resumeControls: (() => void) | null = null;
+    const setOpen = (open: boolean) => {
+      screen.setOpen(open);
+      resumeControls?.();
+      resumeControls = open ? game.controls.suspend() : null;
+    };
     // Without a server address, friends are made up so that the lobby can still be tried.
     const server = import.meta.env.VITE_SERVER as string | undefined;
     const platform = server ? new OnlinePlatform(server) : new DemoPlatform();
     const screen = createScreen(game.overlay('lobby'), platform, {
       matchStarting: play,
-      back() {
-        playing = false;
-        backdropPending = true;
-        screen.setOpen(true);
-      },
+      back: openLobby,
+      settings: () => game.controls.trigger('menu'),
     });
-    screen.setOpen(!newcomer);
+    game.controls.onCancel(screen.cancel);
+    setOpen(!newcomer);
     let firstMatch = newcomer ? createFirstSession(platform.me) : null;
 
     function play(session: MatchSession): void {
@@ -40,12 +52,23 @@ export default {
       resultShown = false;
       backdropPending = false;
       screen.showResult(null);
-      screen.setOpen(false);
+      setOpen(false);
+      // Without an Escape menu, this button is the only way out of a match.
+      screen.showLobbyButton(firstMatch !== null || !game.controls.isUsed('menu'));
       game.startMatch(session);
     }
 
     return {
+      matchLeft() {
+        openLobby();
+        return true;
+      },
       frame({ match }) {
+        if (!menuChecked) {
+          // By the first frame every module has started, the one with the menu too.
+          menuChecked = true;
+          screen.showSettingsButton(game.controls.isUsed('menu'));
+        }
         if (firstMatch) {
           // Waits for the first frame, when every module is ready for a new match.
           play(firstMatch);

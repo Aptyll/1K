@@ -6,4 +6,6 @@ export * from './match';
 export * as lobbyRules from './lobby';
 export * from './online';
 export * from './services';
+export * from './settings';
+export * from './controls';
 export * from './module';

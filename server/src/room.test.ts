@@ -129,9 +129,17 @@ test('messages are rebuilt, so nobody can act for somebody else or send rubbish'
   expect(read({ type: 'command', command })).toEqual({
     type: 'command', command: { type: 'build', playerId: 'ann-ann-ann', building: 'b', slot: 1 },
   } satisfies ClientMessage);
+  for (const good of [
+    { type: 'order', playerId: 'ann-ann-ann', unitIds: [1, 2], order: 'attack', x: 3, z: -4.5 },
+    { type: 'order', playerId: 'ann-ann-ann', unitIds: [1], order: 'stop' },
+    { type: 'rally', playerId: 'ann-ann-ann', buildingIds: [5], point: null },
+    { type: 'sell', playerId: 'ann-ann-ann', buildingId: 5 },
+  ]) expect(read({ type: 'command', command: good })).toEqual({ type: 'command', command: good });
   for (const bad of [
     null, [], 'x', { type: 'nope' }, { type: 'command' },
     { type: 'command', command: { ...command, slot: 'x' } },
+    { type: 'command', command: { type: 'order', unitIds: null, order: 'move' } },
+    { type: 'command', command: { type: 'order', unitIds: [1], order: 'attack', x: 1e9, z: 0 } },
     { type: 'command', command: { type: 'set-control', playerId: 'bob', control: 'bot' } },
     { type: 'lobby', action: { type: 'mode', mode: 'toString' } },
     { type: 'hello', version: 1, id: 'computer-1', secret: 'x'.repeat(30), name: 'a' },

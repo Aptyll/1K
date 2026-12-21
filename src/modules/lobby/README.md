@@ -19,6 +19,9 @@ connects real people through [`server/`](../../../server/README.md): invite link
 - `profile.ts`: the guest's name, saved in the browser.
 - `screen.*`: what is drawn.
 
+In a match, Leave match in the Escape menu comes back here. The Lobby button shows only in a newcomer's first match,
+or when there is no such menu. Settings opens the same menu from the lobby.
+
 `?seed=5` and `?demo=60` skip the lobby and open that match, for tests and screenshots.
 
 For other modules: the lobby's layer has z-index 10, so a menu that must open over it needs more. It hides
