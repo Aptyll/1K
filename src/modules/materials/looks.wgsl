@@ -72,10 +72,15 @@ fn heartGlow(p: MaterialPoint, foot: Footprint) -> vec4f {
   return vec4f(color * (1.0 + 0.08 * sin(p.time * 2.2)), 1.0);
 }
 
-// Solid light in any colour, for blades, nodes, eyes and lamps: pale where it faces the eye, full colour at the edge.
+// Solid light in any colour, for blades, nodes, eyes and lamps: full colour at the edge, and a hotter middle
+// where it faces the eye. Orange heats up towards gold like fire, because white would turn it to salmon.
 fn lampGlow(p: MaterialPoint) -> vec4f {
   let nv = clamp(dot(p.normal, p.view), 0.0, 1.0);
-  let core = mix(p.baseColor, vec3f(1.0), 0.25 * smoothstep(0.35, 0.95, nv));
+  let color = p.baseColor;
+  let strongest = max(max(color.r, color.g), max(color.b, 0.001));
+  let orange = smoothstep(0.0, 0.03, min(color.r - color.g, color.g - color.b) / strongest);
+  let hot = mix(vec3f(1.0), vec3f(1.0, 0.62, 0.12) * strongest, orange);
+  let core = mix(color, hot, 0.25 * smoothstep(0.35, 0.95, nv));
   return vec4f(core * mix(0.85, 1.25, nv), 1.0);
 }
 
