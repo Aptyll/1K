@@ -36,8 +36,6 @@ function activity(p: Person): string {
 
 export interface LobbyScreen {
   setOpen(open: boolean): void;
-  /** Shows who won, or hides the result. */
-  showResult(text: string | null): void;
 }
 
 /** Rebuilds everything on screen from the platform whenever something changes. */
@@ -333,11 +331,6 @@ export function createScreen(
       layer.classList.toggle('playing', !open);
       layer.querySelectorAll('dialog').forEach((dialog) => dialog.close());
       resetQuit();
-    },
-    showResult(text) {
-      $('result').hidden = text === null;
-      $('quit').hidden = text !== null;
-      $('result-title').textContent = text;
     },
   };
 }

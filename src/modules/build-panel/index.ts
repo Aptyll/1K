@@ -5,6 +5,9 @@ import { createPlacement } from './placement';
 import { createSelectionCard } from './selection-card';
 import { Catalog, describeSelection } from './view';
 
+/** Width of the minimap, the bar and the selection side by side, in widths of the bar. */
+const ROW_WIDTH = 2.46;
+
 /** The hints stop once the player owns this many buildings. */
 const BUILDINGS_TO_LEARN = 3;
 
@@ -18,6 +21,10 @@ export default {
     const selection = createSelectionCard(game);
     const placement = createPlacement(game);
     layer.append(placement.element, bar.element, selection.element);
+    // The size of the bar follows both the window and the player's interface size.
+    const fit = new ResizeObserver(() => layer.classList.toggle('stacked', layer.clientWidth < bar.element.offsetWidth * ROW_WIDTH));
+    fit.observe(layer);
+    fit.observe(bar.element);
 
     let overPanel = false;
     for (const panel of [bar.element, selection.element]) {

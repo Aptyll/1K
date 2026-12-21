@@ -71,8 +71,9 @@ def build():
                                [0.14 * size, 0.125 * size, 0.015], 12, 10))
     ram.body(shapes, triangles=3700, voxel=0.028)
 
-    # Back: three rows, each one broad leaf along the spine and one down each flank.
-    for row, (x, middle, radius, length, width) in enumerate([(-0.58, 0.80, 0.50, 0.92, 0.42), (-0.10, 0.94, 0.66, 1.06, 0.54), (0.42, 1.08, 0.80, 1.16, 0.64)]):
+    # Back: three rows, each one broad leaf along the spine and one down each flank. The first row is
+    # the largest and brightest, and the rest step down towards the tail.
+    for row, (x, middle, radius, length, width, tone) in enumerate([(-0.66, 0.80, 0.46, 0.80, 0.34, 0.62), (-0.26, 0.92, 0.60, 0.92, 0.47, 0.80), (0.42, 1.08, 0.82, 1.38, 0.76, 1.0)]):
         for angle in (-1.02, 1.02, 0):
             out = np.array([0, math.sin(angle), math.cos(angle)])
             reach = lambda along, r: np.array([along, 0, middle + 0.18 * (along - x)]) + out * [0, 1.12 * r, r]
@@ -81,7 +82,7 @@ def build():
             ram.leaf([reach(x + 0.32, radius * 0.74), reach(x + 0.1, radius * 0.98), reach(x - length * 0.42, radius * 1.09),
                       reach(x - length * 0.86, radius * 1.10 + curl)],
                      width * (1 if angle == 0 else 0.88), out + [0.12, 0, 0], thickness=0.055, cup=-0.36,
-                     green=(0.35, 0.65), tip=0.74, glow=(0.6, 0.99) if angle == 0 else None)
+                     green=(0.2, 0.5), tip=0.78, glow=(0.6, 0.99) if angle == 0 and row == 2 else None, tone=tone)
 
     # Neck shield: three petals, tallest in the middle.
     for s in (-1, 1):
@@ -101,15 +102,15 @@ def build():
 
     ram.move, ram.bone = head, "head"
     for s in (-1, 1):
-        # Horns curl out, down and forward again, so they are big from above and from the side.
-        ram.horn([(1.22, 0.16 * s, 1.14), (1.10, 0.60 * s, 1.30), (1.02, 0.88 * s, 1.04), (1.20, 0.96 * s, 0.72), (1.52, 0.88 * s, 0.70), (1.76, 0.70 * s, 0.98)],
+        # Horns curl out and forward, high enough that the road shows between them and the legs.
+        ram.horn([(1.22, 0.16 * s, 1.14), (1.08, 0.58 * s, 1.44), (0.98, 0.90 * s, 1.36), (1.10, 1.04 * s, 1.14), (1.38, 1.04 * s, 1.08), (1.66, 0.92 * s, 1.34)],
                  [0.17, 0.21, 0.19, 0.15, 0.09, 0.006], rings=13, sides=8, change=(0.0, 0.3))
         ram.eye((1.32, 0.265 * s, 1.03), (1.62, 0.19 * s, 0.86), 0.075, (0, s, 0.3))
     ram.leaf([(1.12, 0, 1.26), (1.42, 0, 1.22), (1.67, 0, 1.04), (1.84, 0, 0.68)], 0.235, (0, 0, 1), thickness=0.06, cup=-0.45,
              green=(0, 0.1), tip=0.2)
     ram.move, ram.bone = lambda p: p, "tail_1"
     for s in (-1, 1):
-        ram.leaf([(-1.15, 0.04 * s, 1.0), (-1.45, 0.16 * s, 1.2), (-1.8, 0.3 * s, 1.26 - 0.1 * s)], 0.2, (0, 0.4 * s, 1),
+        ram.leaf([(-1.15, 0.04 * s, 1.0), (-1.45, 0.16 * s, 1.2), (-1.76, 0.3 * s, 1.26 - 0.1 * s)], 0.2, (0, 0.4 * s, 1),
                  thickness=0.045, rings=7)
     ram.finish(height=2.7)
     return ram

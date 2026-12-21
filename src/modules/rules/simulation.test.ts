@@ -133,6 +133,73 @@ test('units follow move, hold and attack orders', () => {
   expect(unit.x).toBeGreaterThan(x + 4);
 });
 
+/** One robot shooter and one nature tank, standing still and far apart. */
+function standoff() {
+  const simulation = createSimulation(quiet);
+  run(simulation, 1, [build(15, 'shooter'), build(24, 'tank', 'b')]);
+  while (new Set(simulation.state.units.map(({ side }) => side)).size < 2) run(simulation, 1);
+  const { units } = simulation.state;
+  const [own, enemy] = [units.find(({ side }) => side === 'robots')!, units.find(({ side }) => side === 'nature')!];
+  const others = units.filter((unit) => unit !== own && unit !== enemy);
+  for (const unit of others) unit.hp = 0;
+  Object.assign(own, { x: -30, z: 0 });
+  Object.assign(enemy, { x: 10, z: 0, hp: 1e6, maxHp: 1e6 });
+  const order = (rest: Omit<Extract<Command, { type: 'order' }>, 'type' | 'unitIds'>): Command =>
+    ({ type: 'order', unitIds: [own.id], ...rest }) as Command;
+  run(simulation, 1, [order({ playerId: 'a', order: 'hold' }), { ...order({ playerId: 'b', order: 'hold' }), unitIds: [enemy.id] } as Command]);
+  return { simulation, own, enemy, order: (rest: Omit<Parameters<typeof order>[0], 'playerId'>) => order({ playerId: 'a', ...rest }) };
+}
+
+test('units follow and attack the enemy they are sent at', () => {
+  const { simulation, own, enemy, order } = standoff();
+  run(simulation, 1, [order({ order: 'attack', x: 10, z: 0, targetId: enemy.id })]);
+  enemy.z = 6;
+  enemy.x = 0;
+  const events = run(simulation, 400);
+  const hits = events.filter((event) => event.type === 'unit-attacked' && event.unitId === own.id);
+  expect(hits.length).toBeGreaterThan(3);
+  expect(hits.every((event) => event.type === 'unit-attacked' && event.targetId === enemy.id)).toBe(true);
+  enemy.hp = 0;
+  run(simulation, 2);
+  expect(own.order).toBe('guard');
+  expect(own.targetId).toBeUndefined();
+});
+
+test('an order at a target that is not a living enemy becomes an attack-move', () => {
+  const { simulation, own, order } = standoff();
+  for (const targetId of [own.id, 99999, NaN, 'x' as unknown as number]) {
+    run(simulation, 1, [order({ order: 'attack', x: -20, z: 0, targetId })]);
+    expect(own.order).toBe('march');
+  }
+});
+
+test('an attack order at a shielded building becomes an attack-move', () => {
+  const { simulation, own, order } = standoff();
+  run(simulation, 1, [{ type: 'build', playerId: 'b', building: 'nature-harvester', plot: 41 }]);
+  const building = simulation.state.buildings.find(({ plot }) => plot === 41)!;
+  expect(building.shielded).toBe(true);
+  run(simulation, 1, [order({ order: 'attack', x: -20, z: 0, targetId: building.id })]);
+  expect(own.order).toBe('march');
+});
+
+test('queued orders run one after another, and a plain order clears them', () => {
+  const { simulation, own, order } = standoff();
+  run(simulation, 1, [
+    order({ order: 'move', x: -34, z: 0 }), order({ order: 'move', x: -34, z: 5, queued: true }), order({ order: 'hold', queued: true }),
+  ]);
+  expect(own.queue).toHaveLength(2);
+  run(simulation, 400);
+  expect(own.order).toBe('hold');
+  expect(own.queue).toBeUndefined();
+  expect([own.x, own.z]).toEqual([expect.closeTo(-34, -0.5), expect.closeTo(5, -0.5)]);
+
+  run(simulation, 1, Array.from({ length: 40 }, () => order({ order: 'move', x: -20, z: 0, queued: true })));
+  expect(own.order).toBe('move');
+  expect(own.queue).toHaveLength(16);
+  run(simulation, 1, [order({ order: 'stop' })]);
+  expect([own.order, own.queue]).toEqual(['guard', undefined]);
+});
+
 test('each unit loses clearly to the kind that beats it, on both sides', () => {
   for (const mine of ['robots', 'nature'] as const) {
     for (const theirs of ['robots', 'nature'] as const) {

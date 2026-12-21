@@ -55,25 +55,32 @@ export function createTeam(): Panel {
   };
 }
 
-/** Under the scoreboard: the one warning that cannot wait. */
-export function createAlert(): Panel {
-  const element = fromHtml('<p class="alert" role="status"></p>');
+/** Under the scoreboard: one warning or hint at a time. */
+export function createNotice(): Panel {
+  const element = fromHtml('<p class="notice" role="status"></p>');
   return {
     element,
-    update({ coreUnderAttack }) {
-      setText(element, coreUnderAttack ? 'Your core is under attack' : '');
+    update({ notice }) {
+      setText(element, notice?.text ?? '');
+      element.dataset.kind = notice?.kind ?? '';
     },
   };
 }
 
-/** Across the middle once the match is over. */
-export function createResult(): Panel {
+/** Across the middle once the match is over, with what to do next. */
+export function createResult(playAgain: () => void, leave: () => void): Panel {
   const element = fromHtml(`
     <section class="result" role="status" hidden>
       <span class="sigil" data-part="sigil"></span>
       <h1 data-part="title"></h1>
       <p data-part="reason"></p>
+      <div>
+        <button data-part="again">Play again</button>
+        <button data-part="leave" class="plain">Back to lobby</button>
+      </div>
     </section>`);
+  part(element, 'again').onclick = playAgain;
+  part(element, 'leave').onclick = leave;
   let shown: HudView['winner'] = null;
   return {
     element,

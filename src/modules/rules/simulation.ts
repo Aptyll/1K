@@ -8,7 +8,8 @@ import { buildingType, createBuildOptions, unitType } from './catalog';
 import { checksumOf } from './checksum';
 import { Combat, capturingSide, corePosition } from './combat';
 import type { Fighter } from './combat';
-import { depthOf, SIDES, enemyOf, forwardOf, incomeOf, isHome, landHeld, linkedNeighbours, previewPlot } from './land';
+import { SIDES, depthOf, enemyOf, forwardOf, incomeOf, isHome, landHeld, linkedNeighbours, previewPlot } from './land';
+import { findTarget, giveOrder } from './orders';
 import { createRandom } from './random';
 import { TUNING } from './tuning';
 import type { BotStyle } from './tuning';
@@ -149,16 +150,14 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
     const ids = new Set(command.unitIds);
     const units = state.units.filter((unit) => unit.ownerId === player.id && ids.has(unit.id));
     const { x, z } = command;
+    const queued = command.queued === true;
+    const target = command.order === 'attack' && Number.isInteger(command.targetId) ? findTarget(state, command.targetId!) : undefined;
     if (command.order === 'hold' || command.order === 'stop') {
-      for (const unit of units) {
-        unit.order = command.order === 'hold' ? 'hold' : 'guard';
-        unit.goal = { x: unit.x, z: unit.z };
-      }
+      for (const unit of units) giveOrder(unit, { order: command.order === 'hold' ? 'hold' : 'guard', goal: null }, queued);
+    } else if (target && target.side !== player.side) {
+      for (const unit of units) giveOrder(unit, { order: 'focus', goal: null, targetId: target.id }, queued);
     } else if (command.order === 'attack' && x === undefined && z === undefined) {
-      for (const unit of units) {
-        unit.order = 'march';
-        unit.goal = null;
-      }
+      for (const unit of units) giveOrder(unit, { order: 'march', goal: null }, queued);
     } else if ((command.order === 'attack' || command.order === 'move') && isPoint(x, z)) {
       // Spread a group over a block, so that it does not fight for one spot.
       const across = Math.min(8, Math.ceil(Math.sqrt(units.length)));
@@ -166,8 +165,8 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
       const rows = Math.ceil(units.length / across);
       units.forEach((unit, i) => {
         const row = Math.floor(i / across);
-        unit.order = command.order === 'move' ? 'move' : 'march';
-        unit.goal = onField(x! + (row - (rows - 1) / 2) * back, z! + ((i % across) - (across - 1) / 2) * 1.4);
+        const goal = onField(x! + (row - (rows - 1) / 2) * back, z! + ((i % across) - (across - 1) / 2) * 1.4);
+        giveOrder(unit, { order: command.order === 'move' ? 'move' : 'march', goal }, queued);
       });
     }
   }
