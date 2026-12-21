@@ -70,7 +70,7 @@ export const TUNING = {
   linkBonus: 0.05,
   /** Nature: beats survived to reach each stage, and the bonus per stage. */
   growthBeats: [3, 8],
-  growthBonus: 0.2,
+  growthBonus: 0.24,
 
   /** Unit buildings shoot at attackers. Damage is per level. */
   turret: { damage: 10, cooldown: 1, range: 12 },
@@ -103,7 +103,7 @@ export const TUNING = {
     },
     nature: {
       tank: { count: 1, every: 1, hp: 345, damage: 17, cooldown: 1.05, range: 1.2, speed: 2.4, armor: 5, shotArmor: 4, radius: 1.1, siege: 1, regen: 25 },
-      runner: { count: 5, every: 1, hp: 44, damage: 8, cooldown: 0.95, range: 0.9, speed: 4.8, armor: 0, radius: 0.45, siege: 1 },
+      runner: { count: 5, every: 1, hp: 42, damage: 8, cooldown: 0.95, range: 0.9, speed: 4.8, armor: 0, radius: 0.45, siege: 1 },
       shooter: { count: 2, every: 1, hp: 42, damage: 16, cooldown: 1.7, range: 7, speed: 2.7, armor: 0, radius: 0.5, siege: 0.6, splash: 1.7 },
       giant: { count: 1, every: 2, hp: 1040, damage: 382, cooldown: 1.6, range: 1.8, speed: 2.4, armor: 3, radius: 1.4, siege: 1.4 },
     },
