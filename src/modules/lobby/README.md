@@ -38,6 +38,7 @@ player's machine, so the server only has to put commands in order: it closes eac
 it, and sends everyone the same list. That fits `CommandChannel` as it is.
 
 Cloudflare Durable Objects suit this. The [free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/)
-has daily limits, after which calls may fail, and the paid plan starts at $5 a month. It needs an account, so Noah decides.
+allows 13,000 GB-seconds a day, which is about 28 hours of running
+rooms, or roughly 110 matches of 15 minutes. After that calls may fail, and the paid plan starts at $5 a month. It needs an account, so Noah decides.
 
 Fonts: Saira, under the SIL Open Font License in `fonts/license.txt`.
