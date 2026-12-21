@@ -1,6 +1,7 @@
 import type { Vec3 } from '@contracts';
-import { add, easeIn, easeOut, mix, mixVec, span, tossed, towards } from '../motion';
+import { add, easeIn, mix, mixVec, span, tossed, towards } from '../motion';
 import type { EffectPlayer, Paint } from '../player';
+import { BLAST, waveReach } from '../side';
 import type { Blast, Core } from '../side';
 import { AMBER, AMBER_HOT, VIOLET, VIOLET_HOT } from './palette';
 
@@ -51,12 +52,13 @@ export function robotCoreHit(player: EffectPlayer, core: Core): void {
   });
 }
 
-/** Light gathers, then the shield bursts. The other side's blast keeps the same beat, so that neither feels stronger. */
-const GATHER = 0.25;
-const WAVE = 0.75;
+const { gather: GATHER, wave: WAVE } = BLAST;
+/** Losing the core destroys nobody else, so that last wave stays close. */
+const LAST_RADIUS = 9;
 
 /** The biggest moment in a match: the sun pulls light in, flares, and one straight-edged wall clears the lane. */
-export function robotCoreBlast(player: EffectPlayer, core: Core, { radius, shieldsLeft }: Blast): void {
+export function robotCoreBlast(player: EffectPlayer, core: Core, { radius: full, shieldsLeft }: Blast): void {
+  const radius = shieldsLeft > 0 ? full : LAST_RADIUS;
   const { x, z } = core;
   const broken = shieldAngle(core.towardsEnemy, shieldsLeft);
   const sun: Vec3 = [x, SUN, z];
@@ -101,7 +103,7 @@ export function robotCoreBlast(player: EffectPlayer, core: Core, { radius, shiel
       }
       const t = age / WAVE;
       if (t < 1) {
-        const reach = mix(2, radius, easeOut(t));
+        const reach = waveReach(age, radius);
         const width = 2 * reach * HALF_SIDE;
         const fade = 1 - easeIn(t);
         const height = mix(2.2, 0.8, t);

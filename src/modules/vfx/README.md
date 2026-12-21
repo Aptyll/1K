@@ -2,8 +2,6 @@
 
 Owner: Create robot combat effects
 
-Next: show the real shield break and arcing shots once the match rules (PR 16) report them.
-
 Short-lived effects, started by match events. Effect ids start with `fx-`.
 
 | Part | Owner | What it is |
@@ -41,4 +39,5 @@ player.play({
   the cannon, a death and the core's blast stand out. Ground marks are for heavy hits only, as outlines.
 - Nothing lasts longer than about 1 s.
 - Robots: straight lines, right angles, hard mechanical timing. Violet is working light (shots, shields), amber is hearts and power. Nature: curves, blossom pink, soft growth.
+- When a shield breaks, the rules destroy the attackers at once. `dieInWave` keeps each one standing until the wave reaches it.
 - A projectile lands within `LONGEST_FLIGHT`, because the rules apply its damage at once.

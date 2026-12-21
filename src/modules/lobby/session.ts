@@ -38,7 +38,7 @@ export const createFirstSession = ({ id, name }: { id: string; name: string }): 
       seed: newSeed(),
       players: [
         { id, name, side: 'robots', control: 'human' },
-        { id: 'computer-1', name: 'Computer', side: 'nature', control: 'bot' },
+        { id: 'computer-1', name: 'Computer', side: 'nature', control: 'bot', difficulty: 'easy' },
       ],
     },
     id,

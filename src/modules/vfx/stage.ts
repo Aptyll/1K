@@ -1,5 +1,6 @@
 import { headingOf } from '@contracts';
-import type { CommandChannel, Game, MatchSession, ModuleInstance, Side, UnitState, UnitView, Vec3 } from '@contracts';
+import type { CommandChannel, Game, MatchSession, ModuleInstance, Role, Side, UnitState, UnitView, Vec3 } from '@contracts';
+import { BODY, WEAPON } from './heights';
 import { createPlayer } from './player';
 import type { EffectPlayer } from './player';
 import type { Core, SideEffects } from './side';
@@ -12,10 +13,15 @@ import type { Core, SideEffects } from './side';
  *   ?fx=battle          two armies face to face, attacking and dying. &count=200 sets how many units
  *   &speed=0.25         slow motion
  *
- * Every side has: strike (2 m), bolt (6 m), arc (a bolt that jumps on), cannon (12 m), spawn, death,
+ * Every side has: strike (a tank), bolt (a shooter), arc (a bolt that jumps on), cannon (a giant), spawn, death,
  * core-hit, core-blast, and its own `previews`.
  */
-const ATTACKS: Record<string, number> = { strike: 2, bolt: 6, arc: 6, cannon: 12 };
+const ATTACKS: Record<string, { range: number; role: Role }> = {
+  strike: { range: 2, role: 'tank' },
+  bolt: { range: 7, role: 'shooter' },
+  arc: { range: 7, role: 'shooter' },
+  cannon: { range: 9, role: 'giant' },
+};
 /** Where the arc preview jumps to, from its target. */
 const JUMPS = [[2.2, -2.1], [4.4, 0.2]] as const;
 const BLAST_RADIUS = 35;
@@ -28,10 +34,13 @@ const PERIOD = 2.4;
 const silent = (): CommandChannel => ({ send() {}, poll: () => [], close() {} });
 const EMPTY_MATCH: MatchSession = { setup: { seed: 1, players: [] }, localPlayerId: '', commands: silent() };
 
-const makeUnit = (game: Game, id: number, side: Side, x: number, z: number): UnitState => ({
+const makeUnit = (id: number, side: Side, role: Role, x: number, z: number): UnitState => ({
   id,
-  type: [...game.visuals.values()].find((visual) => visual.kind === 'unit' && visual.id.startsWith(side === 'robots' ? 'robot-' : 'nature-'))?.id ?? 'missing',
-  side, x, z,
+  type: `${side === 'robots' ? 'robot' : 'nature'}-${role}`,
+  side, role, x, z,
+  ownerId: '',
+  order: 'march',
+  goal: null,
   dirX: side === 'robots' ? 1 : -1,
   dirZ: 0,
   hp: 60,
@@ -46,7 +55,7 @@ function drawUnits(game: Game, views: readonly UnitView[]): void {
 }
 
 function attack(effects: SideEffects, player: EffectPlayer, attacker: UnitState, target: UnitState, jumps: readonly Vec3[] = []): void {
-  effects.attacked(player, { attacker, from: [attacker.x, 1, attacker.z], to: [target.x, 1, target.z], jumps });
+  effects.attacked(player, { attacker, from: [attacker.x, WEAPON[attacker.role], attacker.z], to: [target.x, BODY[target.role], target.z], jumps });
 }
 
 /** The hard case for readability: ranks that never stop fighting. About one attack in eight kills, and one unit in twelve is heavy. */
@@ -56,8 +65,9 @@ function createBattle(game: Game, effects: Record<Side, SideEffects>, speed: num
   const fighters = Array.from({ length: count }, (_, i) => {
     const side: Side = i % 2 ? 'nature' : 'robots';
     const place = Math.floor(i / 2);
-    const x = (1.1 + Math.floor(place / rows) * 1.7 + player.random(-0.3, 0.3)) * (side === 'robots' ? -1 : 1);
-    const unit = makeUnit(game, i + 1, side, x, ((place % rows) - (rows - 1) / 2) * 1.6 + player.random(-0.4, 0.4));
+    const role: Role = i % 24 < 2 ? 'giant' : (['tank', 'runner', 'shooter'] as const)[i % 3]!;
+    const x = (1.1 + Math.floor(place / rows) * 1.9 + player.random(-0.3, 0.3)) * (side === 'robots' ? -1 : 1);
+    const unit = makeUnit(i + 1, side, role, x, ((place % rows) - (rows - 1) / 2) * 1.6 + player.random(-0.4, 0.4));
     return { unit, readyIn: player.random(0, 1), goneFor: 0 };
   });
   return {
@@ -76,7 +86,7 @@ function createBattle(game: Game, effects: Record<Side, SideEffects>, speed: num
         const target = targets.sort((a, b) => Math.abs(a.unit.x) - Math.abs(b.unit.x))[0];
         if (!target) continue;
         // Units far behind the front only fire if they are heavy. The rest wait their turn, as in a match.
-        if (Math.abs(target.unit.x - unit.x) > 8 && unit.id % 24 > 1) continue;
+        if (Math.abs(target.unit.x - unit.x) > 8 && unit.role !== 'giant') continue;
         attack(effects[unit.side], player, unit, target.unit);
         if (player.random() < 0.12) {
           target.goneFor = 1.3;
@@ -110,13 +120,13 @@ export function createStage(game: Game, effects: Record<Side, SideEffects>): Mod
   const player = createPlayer(game.scene);
   const spots = names.map((name, index) => {
     const z = (index - (names.length - 1) / 2) * 3.4;
-    const gap = ATTACKS[name] ?? 4;
+    const { range: gap, role } = ATTACKS[name] ?? { range: 4, role: 'shooter' };
     const direction = side === 'robots' ? 1 : -1;
     const enemySide: Side = side === 'robots' ? 'nature' : 'robots';
-    const enemy = makeUnit(game, index * 2 + 2, enemySide, (gap / 2) * direction, z);
+    const enemy = makeUnit(index * 2 + 2, enemySide, 'shooter', (gap / 2) * direction, z);
     const offsets = name === 'arc' ? JUMPS : name.startsWith('core') ? AROUND_CORE : [];
-    const crowd = offsets.map(([x, dz], k) => makeUnit(game, 1000 + index * 50 + k, enemySide, (name === 'arc' ? enemy.x : 0) + x * direction, z + dz));
-    return { name, unit: makeUnit(game, index * 2 + 1, side, (-gap / 2) * direction, z), enemy, crowd };
+    const crowd = offsets.map(([x, dz], k) => makeUnit(1000 + index * 50 + k, enemySide, 'shooter', (name === 'arc' ? enemy.x : 0) + x * direction, z + dz));
+    return { name, unit: makeUnit(index * 2 + 1, side, role, (-gap / 2) * direction, z), enemy, crowd };
   });
 
   const core: Core = { x: 0, z: 0, towardsEnemy: side === 'robots' ? 1 : -1 };

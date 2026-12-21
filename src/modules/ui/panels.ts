@@ -77,20 +77,28 @@ export function createResult(): Panel {
   let shown: HudView['winner'] = null;
   return {
     element,
-    update({ winner, localSide, played, sides }) {
+    update({ winner, localSide, played, clock, sides }) {
       if (winner === shown) return;
       shown = winner;
       element.hidden = !winner;
       if (!winner) return;
       const sigil = part(element, 'sigil');
+      sigil.hidden = winner === 'draw';
+      if (winner === 'draw') {
+        setText(part(element, 'title'), 'Draw');
+        setText(part(element, 'reason'), 'Neither side came out ahead');
+        return;
+      }
       sigil.dataset.side = winner;
       sigil.innerHTML = SIGIL[winner];
       setText(part(element, 'title'), winner === localSide ? 'Victory' : 'Defeat');
       const [loser, name] = winner === 'robots' ? (['nature', 'nature'] as const) : (['robots', 'robot'] as const);
       const reason =
-        sides[loser].hp <= 0
+        sides[loser].shields === 0
           ? `The ${name} core fell at ${formatTime(played)}`
-          : `${winner === 'robots' ? 'Robots' : 'Nature'} held more land when time ran out`;
+          : clock > 0
+            ? `The ${name} side gave up at ${formatTime(played)}`
+            : `${winner === 'robots' ? 'Robots' : 'Nature'} had more shields or land when time ran out`;
       setText(part(element, 'reason'), reason);
     },
   };
