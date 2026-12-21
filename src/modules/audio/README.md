@@ -33,6 +33,7 @@ that ever changes, write each file's source and licence here.
 
 - **Buttons and sliders** in any overlay already click by themselves.
 - For anything else on the interface, call `game.audio.play('ui-refused')`. The names are in `src/contracts/services.ts`.
+- **Attacks out of view** come from `controls.onAlert`, and are heard from their side of the screen.
 - **Selecting, ordering and refused orders** come from `controls.onFeedback`.
 - **Battles** need no call. A new match event gets its sound in `battle.ts`. Please ask here.
 - Browsers allow sound only after a click or key press, so nothing plays before that.
