@@ -56,6 +56,13 @@ export const gorgeEdgeX = (z: number, bank: -1 | 1): number => {
 };
 /** The river's surface. */
 export const RIVER_Y = -8;
+/** The road's posts stand on both curbs in the middle of every second strip, from each end of the bridge outwards. */
+export const ROAD_POST_Z = FIELD.laneHalfWidth + 0.95;
+export function roadPostXs(reach: number): number[] {
+  const xs: number[] = [];
+  for (let x = ((LAND.bridgeStrips + 1) / 2) * LAND.stripWidth; x < reach; x += 2 * LAND.stripWidth) xs.push(-x, x);
+  return xs;
+}
 /** Centre of a plot. */
 export const plotPosition = (plot: number): { x: number; z: number } => ({
   x: stripCentreX(plotStrip(plot)),

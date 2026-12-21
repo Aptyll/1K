@@ -213,6 +213,32 @@ def post_near():
     banners(1.05, (1.0, 1.1), 1.1, 0.08, 0.35)
 
 
+def inlay(outline, color, top):
+    """Enamel set into the flat top of one half of the road's curb post, `field-post` in tools/art/stone_road.py.
+
+    That top lies at 1.05 m, and a rim of its stone stays free around the enamel.
+    """
+    solid([[(x, y, z) for x, y in outline] for z in (top, 1.0)], color, 0.02)
+
+
+def cap_robots():
+    """The chevron of the robots' banner."""
+    inlay([(-0.62, -0.47), (-0.1, -0.47), (-0.1, 0.47), (-0.62, 0.47)], ORANGE, 1.08)
+    inlay([(-0.54, 0.32), (-0.36, 0.32), (-0.17, 0), (-0.36, -0.32), (-0.54, -0.32), (-0.35, 0)], PEARL, 1.11)
+
+
+def cap_nature():
+    """The leaf of nature's banner."""
+    turns = [math.pi * (i / 10 - 0.5) for i in range(11)]
+    inlay([(0.1 + 0.53 * math.cos(t), 0.48 * math.sin(t)) for t in turns], JADE, 1.08)
+    sides = [i / 6 for i in range(7)]
+    width = [0.17 * math.sin(math.pi * t**0.8) for t in sides]
+    points = [(w, 0.36 - 0.72 * t) for t, w in zip(sides, width)] + [(-w, 0.36 - 0.72 * t) for t, w in list(zip(sides, width))[-2:0:-1]]
+    lean = -0.35
+    turned = [(x * math.cos(lean) - y * math.sin(lean), x * math.sin(lean) + y * math.cos(lean)) for x, y in points]
+    inlay([(0.31 + x, y) for x, y in turned], TIP, 1.11)
+
+
 def build(name, make):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     make()
@@ -220,6 +246,13 @@ def build(name, make):
 
 
 if __name__ == "__main__":
-    for each, maker in (("field-gorge", gorge), ("field-post-far", post_far), ("field-post-near", post_near)):
+    MODELS = {
+        "field-gorge": gorge,
+        "field-post-far": post_far,
+        "field-post-near": post_near,
+        "field-cap-robots": cap_robots,
+        "field-cap-nature": cap_nature,
+    }
+    for each, maker in MODELS.items():
         if len(sys.argv) < 2 or each in sys.argv[1:]:
             build(each, maker)
