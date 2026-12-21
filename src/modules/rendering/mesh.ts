@@ -1,5 +1,5 @@
 import type { ShapePart, Vec3 } from '@contracts';
-import { DEFAULT_MATERIAL, drawKey } from './material';
+import { DEFAULT_MATERIAL, HEART_MATERIAL, drawKey } from './material';
 import type { Material } from './material';
 import { fromEuler, multiply, normalize } from './matrix';
 import type { Mat4 } from './matrix';
@@ -28,6 +28,8 @@ export interface Mesh {
   groups: readonly { first: number; count: number; material: number }[];
   /** Around the model's origin, in metres. */
   radius: number;
+  /** Centre and radius of the glowing heart, or zeros. */
+  heart: readonly [x: number, y: number, z: number, radius: number];
 }
 
 export function positionOf({ vertices }: Mesh, vertex: number): Vec3 {
@@ -126,7 +128,10 @@ export class MeshBuilder {
     const whole = new Uint32Array(vertices);
     const allOrigins = new Uint32Array(this.count);
     let radius = 0;
+    const low = [Infinity, Infinity, Infinity];
+    const high = [-Infinity, -Infinity, -Infinity];
     for (const { positions, normals, tangents, origins, firstOrigin, firstVertex, source } of this.chunks) {
+      const isHeart = this.materials[source.material]!.name === HEART_MATERIAL;
       const channels = source.colors ? source.colors.length / (source.positions.length / 3) : 0;
       for (let i = 0; i < origins.length; i++) {
         const from = origins[i]!;
@@ -134,6 +139,10 @@ export class MeshBuilder {
         allOrigins[firstVertex + i] = firstOrigin + from;
         for (let k = 0; k < 3; k++) {
           floats[word + k] = positions[from * 3 + k]!;
+          if (isHeart) {
+            low[k] = Math.min(low[k]!, positions[from * 3 + k]!);
+            high[k] = Math.max(high[k]!, positions[from * 3 + k]!);
+          }
           signed[word * 2 + 6 + k] = Math.round(normals[from * 3 + k]! * 32767);
         }
         radius = Math.max(radius, Math.hypot(positions[from * 3]!, positions[from * 3 + 1]!, positions[from * 3 + 2]!));
@@ -157,7 +166,9 @@ export class MeshBuilder {
       groups.push({ first, count: group.indices.length, material: group.material });
       first += group.indices.length;
     }
-    return { vertices, indices, origins: allOrigins, groups, radius };
+    const middle = (k: number) => (low[k]! + high[k]!) / 2;
+    const heart = high[0]! < low[0]! ? ([0, 0, 0, 0] as const) : ([middle(0), middle(1), middle(2), (high[0]! - low[0]!) / 2] as const);
+    return { vertices, indices, origins: allOrigins, groups, radius, heart };
   }
 }
 

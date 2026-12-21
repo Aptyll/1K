@@ -1,18 +1,22 @@
 import type { CameraView, DrawItem, LightingState, Renderer, SettingsStore, ShapePart, Vec3, VisualKind } from '@contracts';
+import { planesOf, touches } from './cull';
 import { createFinishPass } from './finish';
 import { itemMatrix, viewProjection } from './matrix';
+import type { Mat4 } from './matrix';
 import { modelFromParts } from './mesh';
-import { createModelStore } from './models';
+import { createModelLayout, createModelStore } from './models';
 import type { GpuModel } from './models';
+import { fitShadow } from './shadow-fit';
+import { SHADOW_RESOLUTION, createShadowPass } from './shadows';
 import { Poser } from './skeleton/poser';
-import { DEPTH_FORMAT, PICTURE_FORMAT, SAMPLES, createSurfacePipelines } from './surface';
+import { DEPTH_FORMAT, PACKED_FEATURE, SAMPLES, createSurfacePipelines, pictureFormat } from './surface';
 
 /** Matches `Instance` in frame.wgsl. */
 const FLOATS_PER_INSTANCE = 20;
 /** Where `firstJoint` is in an instance. */
 const FIRST_JOINT = 19;
 /** Matches `Frame` in frame.wgsl. */
-const FRAME_FLOATS = 56;
+const FRAME_FLOATS = 72;
 const MISSING = 'missing';
 const MISSING_PARTS: ShapePart[] = [{ shape: 'box', size: [1, 1, 1], at: [0, 0.5, 0], color: '#ff00ff', glow: 1 }];
 const STAND_IN = 'stand-in';
@@ -30,32 +34,59 @@ function createCopy(item: DrawItem): Copy {
   return { item, data };
 }
 
+/** Some copies of one part of a model. */
+interface Draw {
+  model: GpuModel;
+  group: GpuModel['groups'][number];
+  firstCopy: number;
+  copies: number;
+}
+
+function draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, { model, group, firstCopy, copies }: Draw): void {
+  pass.setPipeline(pipeline);
+  pass.setVertexBuffer(0, model.vertices);
+  if (model.skeleton) pass.setVertexBuffer(1, model.skeleton.influences);
+  pass.setIndexBuffer(model.indices, 'uint32');
+  pass.setBindGroup(1, group.bindings);
+  pass.drawIndexed(group.count, copies, group.first, 0, firstCopy);
+}
+
 const distanceSquared = (a: Vec3, b: Vec3): number => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 
 /**
- * Draws the world in one lit pass into an HDR picture, then converts it to
- * display colours. Copies of a visual are drawn together.
+ * Draws the shadow map, then the world in one lit pass into an HDR picture,
+ * then converts it to display colours. Copies of a visual are drawn together.
  */
 export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { settings: SettingsStore }): Promise<Renderer> {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This device or browser does not offer WebGPU. Try a current version of Chrome or Edge.');
-  const device = await adapter.requestDevice();
+  const device = await adapter.requestDevice({ requiredFeatures: adapter.features.has(PACKED_FEATURE) ? [PACKED_FEATURE] : [] });
   device.addEventListener('uncapturederror', (event) => console.error(event.error.message));
+  let lost: string | undefined;
+  void device.lost.then(({ message }) => (lost = message));
 
   const context = canvas.getContext('webgpu')!;
   const format = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device, format });
 
+  const frameEntries: GPUBindGroupLayoutEntry[] = [
+    { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+  ];
+  // The shadow pass cannot read the map that it is drawing.
+  const casterLayout = device.createBindGroupLayout({ entries: frameEntries });
   const frameLayout = device.createBindGroupLayout({
     entries: [
-      { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
-      { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+      ...frameEntries,
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'depth' } },
+      { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' } },
     ],
   });
+  const modelLayout = createModelLayout(device);
   const poser = await Poser.create(device);
-  const store = createModelStore(device, poser);
-  const [pipelineFor, finish] = await Promise.all([
-    createSurfacePipelines(device, [frameLayout, store.layout, poser.layout]),
+  const store = createModelStore(device, modelLayout, createSurfacePipelines(device, [frameLayout, modelLayout, poser.layout]), poser);
+  const [shadows, finish] = await Promise.all([
+    createShadowPass(device, [casterLayout, modelLayout, poser.layout]),
     createFinishPass(device, format),
   ]);
 
@@ -73,6 +104,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
   let instances = new Float32Array(0);
   let instanceBuffer: GPUBuffer | undefined;
   let frameGroup: GPUBindGroup | undefined;
+  let casterGroup: GPUBindGroup | undefined;
   let targets: { color: GPUTexture; depth: GPUTexture } | undefined;
 
   /** The model to draw for a visual, or null to leave it out while it loads. */
@@ -90,13 +122,12 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     instances = new Float32Array(Math.max(256, count * 2) * FLOATS_PER_INSTANCE);
     instanceBuffer?.destroy();
     instanceBuffer = device.createBuffer({ size: instances.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-    frameGroup = device.createBindGroup({
-      layout: frameLayout,
-      entries: [
-        { binding: 0, resource: { buffer: frameBuffer } },
-        { binding: 1, resource: { buffer: instanceBuffer } },
-      ],
-    });
+    const entries: GPUBindGroupEntry[] = [
+      { binding: 0, resource: { buffer: frameBuffer } },
+      { binding: 1, resource: { buffer: instanceBuffer } },
+    ];
+    casterGroup = device.createBindGroup({ layout: casterLayout, entries });
+    frameGroup = device.createBindGroup({ layout: frameLayout, entries: [...entries, ...shadows.bindings] });
   }
 
   function fitToCanvas(): NonNullable<typeof targets> {
@@ -111,14 +142,18 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     canvas.height = height;
     const create = (textureFormat: GPUTextureFormat, usage: number) =>
       device.createTexture({ size: [width, height], sampleCount: SAMPLES, format: textureFormat, usage: usage | GPUTextureUsage.RENDER_ATTACHMENT });
-    return (targets = { color: create(PICTURE_FORMAT, GPUTextureUsage.TEXTURE_BINDING), depth: create(DEPTH_FORMAT, 0) });
+    return (targets = { color: create(pictureFormat(device), GPUTextureUsage.TEXTURE_BINDING), depth: create(DEPTH_FORMAT, 0) });
   }
 
-  function writeFrame(view: CameraView, light: LightingState): void {
+  /** Uploads the camera and the light, and returns the two projections. */
+  function writeFrame(view: CameraView, light: LightingState): { camera: Mat4; sun: Mat4 } {
     const data = new Float32Array(FRAME_FLOATS);
-    data.set(viewProjection(view, canvas.width / canvas.height));
+    const aspect = canvas.width / canvas.height;
+    const shadow = fitShadow(view, aspect, light.sunDirection, SHADOW_RESOLUTION);
+    const camera = viewProjection(view, aspect);
+    data.set(camera);
     data.set([...view.eye, (performance.now() - startedAt) / 1000], 16);
-    data.set(light.sunDirection, 20);
+    data.set([...light.sunDirection, shadow.texel], 20);
     data.set(light.sunColor, 24);
     data.set(light.skyColor, 28);
     data.set(light.groundColor, 32);
@@ -127,7 +162,9 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     data.set(light.fill?.color ?? [0, 0, 0], 44);
     data.set(light.rim?.direction ?? [0, 1, 0], 48);
     data.set(light.rim?.color ?? [0, 0, 0], 52);
+    data.set(shadow.matrix, 56);
     device.queue.writeBuffer(frameBuffer, 0, data);
+    return { camera, sun: shadow.matrix };
   }
 
   return {
@@ -158,12 +195,21 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     },
 
     render(view, light) {
+      // Otherwise the game would go on over a blank field. The app shows this to the player.
+      if (lost !== undefined) throw new Error(`The graphics card stopped answering. Reload the page to go on.\n\n${lost}`);
+      const { color, depth } = fitToCanvas();
+      const { camera, sun } = writeFrame(view, light);
+      const [seen, casting] = [planesOf(camera), planesOf(sun)];
       const batches = new Map<string, Copy[]>();
       let count = 0;
       for (const group of [...statics, drawn]) {
         for (const copy of group) {
-          const id = modelIdFor(copy.item.visual);
+          const { visual, position, scale = 1 } = copy.item;
+          const id = modelIdFor(visual);
           if (!id) continue;
+          const radius = models.get(id)!.radius * scale;
+          // A copy outside the view still matters if its shadow may fall into it.
+          if (!touches(seen, position, radius) && !touches(casting, position, radius)) continue;
           const batch = batches.get(id);
           if (batch) batch.push(copy);
           else batches.set(id, [copy]);
@@ -173,8 +219,8 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
       drawn = [];
       reserveInstances(count);
 
-      const solid: { model: GpuModel; group: GpuModel['groups'][number]; firstCopy: number; copies: number }[] = [];
-      const seeThrough: ((typeof solid)[number] & { distance: number })[] = [];
+      const solid: Draw[] = [];
+      const seeThrough: (Draw & { distance: number })[] = [];
       let copyIndex = 0;
       for (const [id, batch] of batches) {
         const model = models.get(id)!;
@@ -194,10 +240,17 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
       seeThrough.sort((a, b) => b.distance - a.distance);
       device.queue.writeBuffer(instanceBuffer!, 0, instances, 0, count * FLOATS_PER_INSTANCE);
 
-      const { color, depth } = fitToCanvas();
-      writeFrame(view, light);
       const encoder = device.createCommandEncoder();
       poser.encode(encoder);
+      const shadowPass = shadows.begin(encoder);
+      shadowPass.setBindGroup(0, casterGroup!);
+      shadowPass.setBindGroup(2, poser.bindGroup);
+      for (const item of solid) {
+        const pipeline = shadows.pipelineFor(item.group.material, !!item.model.skeleton);
+        if (pipeline && item.model.castsShadow) draw(shadowPass, pipeline, item);
+      }
+      shadowPass.end();
+
       const [r, g, b] = light.fogColor;
       const picture = color.createView();
       const pass = encoder.beginRenderPass({
@@ -206,14 +259,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
       });
       pass.setBindGroup(0, frameGroup!);
       pass.setBindGroup(2, poser.bindGroup);
-      for (const { model, group, firstCopy, copies } of [...solid, ...seeThrough]) {
-        pass.setPipeline(pipelineFor(group.material, !!model.skeleton));
-        pass.setVertexBuffer(0, model.vertices);
-        if (model.skeleton) pass.setVertexBuffer(1, model.skeleton.influences);
-        pass.setIndexBuffer(model.indices, 'uint32');
-        pass.setBindGroup(1, group.bindings);
-        pass.drawIndexed(group.count, copies, group.first, 0, firstCopy);
-      }
+      for (const item of [...solid, ...seeThrough]) draw(pass, item.group.pipeline, item);
       pass.end();
       finish.run(encoder, picture, context.getCurrentTexture().createView(), light.exposure ?? 1);
       device.queue.submit([encoder.finish()]);

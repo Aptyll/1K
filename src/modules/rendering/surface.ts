@@ -1,56 +1,66 @@
 import frameSource from './frame.wgsl?raw';
 import lightingSource from './lighting.wgsl?raw';
-import type { Blending, Material } from './material';
+import { TEXTURE_SLOTS } from './material';
+import type { Material, TextureSlot } from './material';
 import { VERTEX_LAYOUT } from './mesh';
+import shadowSource from './receive-shadow.wgsl?raw';
 import { Poser } from './skeleton/poser';
 import skinSource from './skeleton/skin.wgsl?raw';
 import standardLook from './standard-look.wgsl?raw';
 import surfaceSource from './surface.wgsl?raw';
 
-/** What the main pass draws into. Tone mapping comes later, so colours are linear and may go above 1. */
-export const PICTURE_FORMAT: GPUTextureFormat = 'rgba16float';
+/** Ask for this when creating the device, where it is offered. It halves the memory traffic of the picture. */
+export const PACKED_FEATURE: GPUFeatureName = 'rg11b10ufloat-renderable';
 export const DEPTH_FORMAT: GPUTextureFormat = 'depth24plus';
 export const SAMPLES = 4;
 
-const PREMULTIPLIED: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
+/** What the main pass draws into. Tone mapping comes later, so colours are linear and may go above 1. It may have no alpha. */
+export const pictureFormat = (device: GPUDevice): GPUTextureFormat =>
+  device.features.has(PACKED_FEATURE) ? 'rg11b10ufloat' : 'rgba16float';
 
-/** Prepares every pipeline the main pass needs, and picks the one for a material on a still or a skinned model. */
-export async function createSurfacePipelines(
+const PREMULTIPLIED: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
+const ENTRY_POINTS = { opaque: 'opaqueMain', cutout: 'cutoutMain', blended: 'blendedMain' } as const;
+const MAP_SWITCHES: Record<TextureSlot, string> = {
+  color: 'COLOR_MAP',
+  surface: 'SURFACE_MAP',
+  normal: 'NORMAL_MAP',
+  emission: 'EMISSION_MAP',
+  occlusion: 'OCCLUSION_MAP',
+};
+
+/** Makes the pipeline for a material on a still or a skinned model. Materials with the same kinds of maps and blending share one. */
+export function createSurfacePipelines(
   device: GPUDevice,
   layouts: GPUBindGroupLayout[],
-): Promise<(material: Material, skinned: boolean) => GPURenderPipeline> {
-  const module = device.createShaderModule({ code: [frameSource, lightingSource, standardLook, surfaceSource, skinSource].join('\n') });
+): (material: Material, skinned: boolean) => Promise<GPURenderPipeline> {
+  const module = device.createShaderModule({ code: [frameSource, shadowSource, lightingSource, standardLook, surfaceSource, skinSource].join('\n') });
   const layout = device.createPipelineLayout({ bindGroupLayouts: layouts });
+  const format = pictureFormat(device);
+  const pipelines = new Map<string, Promise<GPURenderPipeline>>();
 
-  const create = (blending: Blending, doubleSided: boolean, skinned: boolean) =>
-    device.createRenderPipelineAsync({
-      label: `${blending}${doubleSided ? ' double-sided' : ''}${skinned ? ' skinned' : ''}`,
-      layout,
-      vertex: skinned
-        ? { module, entryPoint: 'vertexSkinned', buffers: [VERTEX_LAYOUT, Poser.vertexLayout] }
-        : { module, entryPoint: 'vertexMain', buffers: [VERTEX_LAYOUT] },
-      fragment: {
-        module,
-        entryPoint: 'fragmentMain',
-        constants: { CUTOUT: Number(blending === 'cutout'), BLENDED: Number(blending === 'blended') },
-        targets: [{ format: PICTURE_FORMAT, ...(blending === 'blended' && { blend: { color: PREMULTIPLIED, alpha: PREMULTIPLIED } }) }],
-      },
-      primitive: { topology: 'triangle-list', cullMode: doubleSided ? 'none' : 'back' },
-      depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: blending !== 'blended', depthCompare: 'less' },
-      multisample: { count: SAMPLES, alphaToCoverageEnabled: blending === 'cutout' },
-    });
-
-  const keyOf = (blending: Blending, doubleSided: boolean, skinned: boolean) => `${blending} ${doubleSided} ${skinned}`;
-  const pipelines = new Map(
-    await Promise.all(
-      (['opaque', 'cutout', 'blended'] as const).flatMap((blending) =>
-        [false, true].flatMap((doubleSided) =>
-          [false, true].map(
-            async (skinned) => [keyOf(blending, doubleSided, skinned), await create(blending, doubleSided, skinned)] as const,
-          ),
-        ),
-      ),
-    ),
-  );
-  return ({ blending, doubleSided }, skinned) => pipelines.get(keyOf(blending, doubleSided, skinned))!;
+  return ({ blending, doubleSided, textures }, skinned) => {
+    const maps = TEXTURE_SLOTS.filter((slot) => textures[slot]);
+    const label = [blending, ...(doubleSided ? ['double-sided'] : []), ...(skinned ? ['skinned'] : []), ...maps].join(' ');
+    let pipeline = pipelines.get(label);
+    if (!pipeline) {
+      pipeline = device.createRenderPipelineAsync({
+        label,
+        layout,
+        vertex: skinned
+          ? { module, entryPoint: 'vertexSkinned', buffers: [VERTEX_LAYOUT, Poser.vertexLayout] }
+          : { module, entryPoint: 'vertexMain', buffers: [VERTEX_LAYOUT] },
+        fragment: {
+          module,
+          entryPoint: ENTRY_POINTS[blending],
+          constants: { PACKED: Number(format === 'rg11b10ufloat'), ...Object.fromEntries(maps.map((slot) => [MAP_SWITCHES[slot], 1])) },
+          targets: [{ format, ...(blending === 'blended' && { blend: { color: PREMULTIPLIED, alpha: PREMULTIPLIED } }) }],
+        },
+        primitive: { topology: 'triangle-list', cullMode: doubleSided ? 'none' : 'back' },
+        depthStencil: { format: DEPTH_FORMAT, depthWriteEnabled: blending !== 'blended', depthCompare: 'less' },
+        multisample: { count: SAMPLES },
+      });
+      pipelines.set(label, pipeline);
+    }
+    return pipeline;
+  };
 }
