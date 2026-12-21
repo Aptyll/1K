@@ -58,6 +58,13 @@ export function createSimulation(setup: MatchSetup): Simulation {
   function apply(command: Command): void {
     const player = state.players.find(({ id }) => id === command.playerId);
     if (player && command.type === 'build') build(player, command.building, command.slot);
+    if (player && command.type === 'surrender') win(enemyOf(player.side));
+  }
+
+  function win(side: Side): void {
+    if (state.winner) return;
+    state.winner = side;
+    events.push({ type: 'match-won', side });
   }
 
   function runBot(player: PlayerState): void {
@@ -159,9 +166,7 @@ export function createSimulation(setup: MatchSetup): Simulation {
       for (const unit of state.units) if (unit.hp > 0) updateUnit(unit);
       removeDead();
       for (const side of ['robots', 'nature'] as const) {
-        if (state.bases[side].hp > 0 || state.winner) continue;
-        state.winner = enemyOf(side);
-        events.push({ type: 'match-won', side: state.winner });
+        if (state.bases[side].hp <= 0) win(enemyOf(side));
       }
       return events;
     },

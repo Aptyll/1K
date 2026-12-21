@@ -1,5 +1,8 @@
-import type { MatchSession } from '@contracts';
-import type { Access, Lobby, Mode } from './rules';
+import type { MatchSession, lobbyRules } from '@contracts';
+
+type Lobby = lobbyRules.Lobby;
+type Mode = lobbyRules.Mode;
+type Access = lobbyRules.Access;
 
 export interface Person {
   id: string;

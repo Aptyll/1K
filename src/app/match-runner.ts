@@ -4,6 +4,11 @@ import type { MatchEvent, MatchSession, Simulation, UnitView } from '@contracts'
 const TICK = 1 / TICKS_PER_SECOND;
 /** After a stall, catch up by at most this many ticks per frame. */
 const MAX_TICKS_PER_FRAME = 5;
+/** Hurry when this far behind the other players, and stop hurrying this close to them. */
+const BEHIND_TICKS = 10;
+const CAUGHT_UP_TICKS = 2;
+/** How long catching up may hold up one frame, so that the page keeps responding. */
+const CATCH_UP_MS = 8;
 
 /** Steps a simulation at its fixed rate and smooths unit positions between ticks. */
 export class MatchRunner {
@@ -12,7 +17,11 @@ export class MatchRunner {
   private pendingTime = 0;
   private previous = new Map<number, { x: number; z: number }>();
 
-  constructor(session: MatchSession, createSimulation: (setup: MatchSession['setup']) => Simulation) {
+  constructor(
+    session: MatchSession,
+    createSimulation: (setup: MatchSession['setup']) => Simulation,
+    private readonly clock: () => number = () => performance.now(),
+  ) {
     this.session = session;
     this.simulation = createSimulation(session.setup);
   }
@@ -37,11 +46,27 @@ export class MatchRunner {
       events.push(...this.simulation.step(commands));
       this.pendingTime -= TICK;
     }
+    events.push(...this.catchUp());
     const blend = Math.min(this.pendingTime / TICK, 1);
     const units = state.units.map((unit) => {
       const from = this.previous.get(unit.id) ?? unit;
       return { state: unit, x: from.x + (unit.x - from.x) * blend, z: from.z + (unit.z - from.z) * blend };
     });
     return { units, events };
+  }
+  /** Nobody sees these ticks, so of their events only the end of the match counts. */
+  private catchUp(): MatchEvent[] {
+    const { commands } = this.session;
+    const { state } = this.simulation;
+    if ((commands.ready?.(state.tick) ?? 0) < BEHIND_TICKS) return [];
+    const events: MatchEvent[] = [];
+    const stopAt = this.clock() + CATCH_UP_MS;
+    do {
+      const next = commands.poll(state.tick);
+      if (!next) break;
+      events.push(...this.simulation.step(next).filter(({ type }) => type === 'match-won'));
+    } while (commands.ready!(state.tick) > CAUGHT_UP_TICKS && this.clock() < stopAt);
+    this.previous.clear();
+    return events;
   }
 }

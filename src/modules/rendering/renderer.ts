@@ -1,4 +1,4 @@
-import type { CameraView, DrawItem, LightingState, Renderer, ShapePart, Vec3, VisualKind } from '@contracts';
+import type { CameraView, DrawItem, LightingState, Renderer, SettingsStore, ShapePart, Vec3, VisualKind } from '@contracts';
 import { createFinishPass } from './finish';
 import { itemMatrix, viewProjection } from './matrix';
 import { modelFromParts } from './mesh';
@@ -35,7 +35,7 @@ const distanceSquared = (a: Vec3, b: Vec3): number => (a[0] - b[0]) ** 2 + (a[1]
  * Draws the world in one lit pass into an HDR picture, then converts it to
  * display colours. Copies of a visual are drawn together.
  */
-export async function createRenderer(canvas: HTMLCanvasElement): Promise<Renderer> {
+export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { settings: SettingsStore }): Promise<Renderer> {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('This device or browser does not offer WebGPU. Try a current version of Chrome or Edge.');
   const device = await adapter.requestDevice();
@@ -100,8 +100,9 @@ export async function createRenderer(canvas: HTMLCanvasElement): Promise<Rendere
 
   function fitToCanvas(): NonNullable<typeof targets> {
     const limit = device.limits.maxTextureDimension2D;
-    const width = Math.min(limit, Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio)));
-    const height = Math.min(limit, Math.max(1, Math.round(canvas.clientHeight * devicePixelRatio)));
+    const density = devicePixelRatio * settings.current.graphics.resolution;
+    const width = Math.min(limit, Math.max(1, Math.round(canvas.clientWidth * density)));
+    const height = Math.min(limit, Math.max(1, Math.round(canvas.clientHeight * density)));
     if (targets?.color.width === width && targets.color.height === height) return targets;
     targets?.color.destroy();
     targets?.depth.destroy();
