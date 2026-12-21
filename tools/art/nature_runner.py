@@ -70,7 +70,7 @@ def build():
         # The outer edge cuts, so only that edge is lit. Both blades tilt towards the camera.
         runner.bone = "blade" + ("_L" if s > 0 else "_R")
         runner.leaf(BLADE * (1, s, 1), 0.36, (0, 0.12 * s, 1), outline=scythe, thickness=0.075, cup=-0.16, rings=12,
-                    green=(-0.4, 0.1), tip=0.5, glow=(0.12, 0.97), glow_side=-s)
+                    green=(-0.4, 0.1), tip=0.78, glow=(0.12, 0.97), glow_side=-s)
         runner.move, runner.bone = head, "head"
         # Set into the mask, dark round the light, so both eyes show from above.
         runner.horn([(0.90, 0.21 * s, 1.785), (1.08, 0.16 * s, 1.745), (1.32, 0.06 * s, 1.63)], [0.03, 0.075, 0.008], 7, 6, end=PLUM)
