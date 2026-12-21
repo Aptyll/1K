@@ -75,7 +75,7 @@ fn heartGlow(p: MaterialPoint, foot: Footprint) -> vec4f {
 // Solid light in any colour, for blades, nodes, eyes and lamps: pale where it faces the eye, full colour at the edge.
 fn lampGlow(p: MaterialPoint) -> vec4f {
   let nv = clamp(dot(p.normal, p.view), 0.0, 1.0);
-  let core = mix(p.baseColor, vec3f(1.0), 0.45 * smoothstep(0.35, 0.95, nv));
+  let core = mix(p.baseColor, vec3f(1.0), 0.25 * smoothstep(0.35, 0.95, nv));
   return vec4f(core * mix(0.85, 1.25, nv), 1.0);
 }
 

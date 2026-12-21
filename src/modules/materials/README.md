@@ -47,7 +47,7 @@ Drawn, not measured. Halfway to realistic is what makes a surface look cheap, so
 
 - light and shadow meet at a clear border, with a richer band of the surface's own colour along it;
 - the lit side turns warm and the shadow side turns cool, but each keeps its brightness;
-- the edge light has a designed width instead of fading out;
+- the edge light has a designed width instead of fading out, and shows only in light presets that have a rim light;
 - a heart is three clear steps: pale core, golden body, red-orange edge.
 
 The road has none of this. It fills the screen, so it is the calmest look and the cheapest.
