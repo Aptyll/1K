@@ -83,6 +83,9 @@ export class OnlinePlatform implements Platform {
   ignoreRequest(): void {}
   findByFriendCode = (): { error: string } => ({ error: 'Friends are not ready yet.' });
 
+  /** The match for which the player was told it went out of step, because once is enough. */
+  private warnedChannel: RemoteChannel | null = null;
+
   private act(action: LobbyAction): void {
     if (this.send({ type: 'lobby', action })) return;
     if (action.type === 'start') {
@@ -160,6 +163,8 @@ export class OnlinePlatform implements Platform {
       case 'ticks':
         return this.channel?.receive(message.closedTicks, message.commands);
       case 'out-of-sync':
+        if (this.warnedChannel === this.channel) return;
+        this.warnedChannel = this.channel;
         console.error(`The players' machines disagree about tick ${message.tick}.`);
         return this.listener?.notice('This match went out of step with the other players. That is a bug in the game.');
     }
@@ -175,6 +180,7 @@ export class OnlinePlatform implements Platform {
         this.channel = null;
         this.send({ type: 'match-left' });
       },
+      (tick, value) => this.send({ type: 'checksum', tick, value }),
     );
     channel.receive(closedTicks, log);
     this.channel = channel;

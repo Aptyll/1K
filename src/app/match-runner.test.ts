@@ -10,6 +10,8 @@ function createFakeSimulation(): Simulation {
   return {
     state,
     buildOptions: [],
+    checksum: () => 0,
+    previewBuild: () => ({ problem: null, fits: true, linksTo: [], strength: 1, pay: 0 }),
     step() {
       state.tick++;
       state.units[0]!.x += 1;
@@ -37,7 +39,7 @@ test('the match waits while commands are late', () => {
 
 test('a local command is delivered once', () => {
   const channel = createLocalChannel();
-  const command: Command = { type: 'build', playerId: 'a', building: 'b', slot: 0 };
+  const command: Command = { type: 'build', playerId: 'a', building: 'b', plot: 0 };
   channel.send(command);
   expect(channel.poll(0)).toEqual([command]);
   expect(channel.poll(1)).toEqual([]);
@@ -68,4 +70,12 @@ test('a player who is only slightly behind keeps normal speed', () => {
   const runner = new MatchRunner(createRemoteSession(8), createFakeSimulation, () => 0);
   runner.advance(0.05);
   expect(runner.simulation.state.tick).toBe(1);
+});
+
+test('the checksum is reported every five seconds, also while catching up', () => {
+  const reported: number[] = [];
+  const session = createRemoteSession(250);
+  const commands = { ...session.commands, report: (tick: number) => void reported.push(tick) };
+  new MatchRunner({ ...session, commands }, createFakeSimulation, () => 0).advance(0.05);
+  expect(reported).toEqual([100, 200]);
 });

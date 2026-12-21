@@ -12,8 +12,8 @@ function setUp() {
     room,
     player,
     act: (id: string, action: LobbyAction) => room.receive(id, { type: 'lobby', action }),
-    build: (playerId: string, slot: number) =>
-      room.receive(playerId, { type: 'command', command: { type: 'build', playerId, building: 'robot-foundry', slot } }),
+    build: (playerId: string, plot: number) =>
+      room.receive(playerId, { type: 'command', command: { type: 'build', playerId, building: 'robot-foundry', plot } }),
     last: <T extends ServerMessage['type']>(id: string, type: T) =>
       inbox[id]?.findLast((m): m is Extract<ServerMessage, { type: T }> => m.type === type),
     pass(ms: number) {
@@ -125,9 +125,9 @@ test('a removed player is told, and cannot act any more', () => {
 
 test('messages are rebuilt, so nobody can act for somebody else or send rubbish', () => {
   const read = (message: unknown) => readMessage(JSON.stringify(message), 'ann-ann-ann');
-  const command = { type: 'build', playerId: 'bob', building: 'b', slot: 1, extra: 1 };
+  const command = { type: 'build', playerId: 'bob', building: 'b', plot: 1, extra: 1 };
   expect(read({ type: 'command', command })).toEqual({
-    type: 'command', command: { type: 'build', playerId: 'ann-ann-ann', building: 'b', slot: 1 },
+    type: 'command', command: { type: 'build', playerId: 'ann-ann-ann', building: 'b', plot: 1 },
   } satisfies ClientMessage);
   for (const good of [
     { type: 'order', playerId: 'ann-ann-ann', unitIds: [1, 2], order: 'attack', x: 3, z: -4.5 },
@@ -137,7 +137,7 @@ test('messages are rebuilt, so nobody can act for somebody else or send rubbish'
   ]) expect(read({ type: 'command', command: good })).toEqual({ type: 'command', command: good });
   for (const bad of [
     null, [], 'x', { type: 'nope' }, { type: 'command' },
-    { type: 'command', command: { ...command, slot: 'x' } },
+    { type: 'command', command: { ...command, plot: 'x' } },
     { type: 'command', command: { type: 'order', unitIds: null, order: 'move' } },
     { type: 'command', command: { type: 'order', unitIds: [1], order: 'attack', x: 1e9, z: 0 } },
     { type: 'command', command: { type: 'set-control', playerId: 'bob', control: 'bot' } },

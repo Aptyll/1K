@@ -22,8 +22,8 @@ function readCommand(value: unknown, playerId: string): Command | null {
   if (!isFields(value)) return null;
   switch (value.type) {
     case 'build':
-      return isText(value.building, 40) && isWhole(value.slot, 1000)
-        ? { type: 'build', playerId, building: value.building, slot: value.slot }
+      return isText(value.building, 40) && isWhole(value.plot, 1000)
+        ? { type: 'build', playerId, building: value.building, plot: value.plot }
         : null;
     case 'upgrade':
     case 'sell':

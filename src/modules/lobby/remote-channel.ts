@@ -2,6 +2,8 @@ import type { Command, CommandChannel, LoggedCommand } from '@contracts';
 
 /** Ticks to hold back at the start, so that a message arriving a little late does not stop the match. */
 const HEAD_START = 4;
+/** Older checksums are not worth sending: the server has forgotten what to compare them with. */
+const RECENT = 100;
 
 /** Commands in the order the server decided. A tick can be played once the server has closed it. */
 export class RemoteChannel implements CommandChannel {
@@ -11,6 +13,7 @@ export class RemoteChannel implements CommandChannel {
   constructor(
     readonly send: (command: Command) => void,
     readonly close: () => void,
+    private readonly sendChecksum: (tick: number, value: number) => void = () => {},
   ) {}
 
   receive(closedTicks: number, commands: readonly LoggedCommand[]): void {
@@ -27,5 +30,9 @@ export class RemoteChannel implements CommandChannel {
 
   ready(tick: number): number {
     return this.closedTicks - tick;
+  }
+
+  report(tick: number, checksum: number): void {
+    if (this.closedTicks - tick < RECENT) this.sendChecksum(tick, checksum);
   }
 }

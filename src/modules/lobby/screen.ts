@@ -155,7 +155,9 @@ export function createScreen(
     const access = $<HTMLSelectElement>('access');
     access.value = lobby.access;
     access.disabled = !isHost();
-    $('access-note').textContent = online ? rules.ACCESS[lobby.access].note
+    // Until there are friends or a list of open lobbies, the link is the only way in.
+    access.hidden = !platform.hasFriends;
+    $('access-note').textContent = online ? (platform.hasFriends ? rules.ACCESS[lobby.access].note : 'Anyone with the link or code can join.')
       : platform.connection === 'connecting' ? 'Connecting...'
       : 'No connection. You can still play against the computer.';
 
