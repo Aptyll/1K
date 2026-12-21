@@ -8,7 +8,7 @@ What a player reads during a match. It takes the mouse only on the minimap, the 
 | --- | --- |
 | Top centre | Core health, clock, and the lane as one line with the border on it |
 | Under it | One warning or hint at a time. Larger for 5 seconds when a shield breaks, with what it means for you |
-| Middle | The result, with "Play again" and "Back to lobby", once the match is over |
+| Middle | The result, with "Play again" and "Back to lobby", once the match is over. After a win against the computer alone, also the next harder level |
 | Top right | Your gold and income |
 | Top left | Teammates and their gold, only when you have some |
 | Left or right edge | "Fighting", when a fight is out of view. A click moves the camera there |
