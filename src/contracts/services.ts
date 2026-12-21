@@ -69,6 +69,20 @@ export interface Renderer {
   render(view: CameraView, lighting: LightingState): void;
 }
 
+/** Sounds for buttons and orders. Battles make their own from the match events. */
+export type InterfaceSound =
+  /** Buttons, tabs, tick boxes and sliders in any overlay already do these two by themselves. */
+  | 'ui-click' | 'ui-tick'
+  | 'ui-open' | 'ui-close'
+  | 'ui-select' | 'ui-order' | 'ui-attack-order'
+  /** Not possible now, such as too little gold. */
+  | 'ui-refused';
+
+export interface Audio {
+  /** Silent until the player's first click or key press, because browsers require one. */
+  play(sound: InterfaceSound): void;
+}
+
 /** Jobs that exactly one module does. */
 export interface ServiceFactories {
   settings(): SettingsStore;
@@ -76,5 +90,6 @@ export interface ServiceFactories {
   renderer(canvas: HTMLCanvasElement, needs: { settings: SettingsStore }): Promise<Renderer>;
   camera(canvas: HTMLCanvasElement, needs: { controls: Controls; settings: SettingsStore }): CameraRig;
   lighting(): LightingRig;
+  audio(): Audio;
   simulation(setup: MatchSetup): Simulation;
 }

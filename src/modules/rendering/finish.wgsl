@@ -2,10 +2,13 @@
 
 struct Finish {
   exposure: f32,
+  bloom: f32,
 }
 
 @group(0) @binding(0) var<uniform> finish: Finish;
 @group(0) @binding(1) var picture: texture_multisampled_2d<f32>;
+@group(0) @binding(2) var glow: texture_2d<f32>;
+@group(0) @binding(3) var linearSampler: sampler;
 
 @vertex
 fn vertexMain(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
@@ -34,15 +37,26 @@ fn encodeSrgb(color: vec3f) -> vec3f {
   return select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3f(0.0031308));
 }
 
+fn load(pixel: vec2i, sample: i32) -> vec3f {
+  return max(textureLoad(picture, pixel, sample).rgb, vec3f(0.0)) * finish.exposure;
+}
+
 @fragment
 fn fragmentMain(@builtin(position) position: vec4f) -> @location(0) vec4f {
   let pixel = vec2i(position.xy);
   // Each sample is converted before they are averaged, so edges against bright glows stay smooth.
-  var sum = vec3f(0.0);
-  for (var i = 0; i < 4; i++) {
-    sum += neutral(max(textureLoad(picture, pixel, i).rgb, vec3f(0.0)) * finish.exposure);
+  // Away from edges all four are the same, and one is enough.
+  var added = vec3f(0.0);
+  if (finish.bloom > 0.0) {
+    let uv = position.xy / vec2f(textureDimensions(picture));
+    added = textureSampleLevel(glow, linearSampler, uv, 0.0).rgb * finish.bloom;
+  }
+  let samples = array(load(pixel, 0) + added, load(pixel, 1) + added, load(pixel, 2) + added, load(pixel, 3) + added);
+  var color = neutral(samples[0]);
+  if (any(samples[1] != samples[0]) || any(samples[2] != samples[0]) || any(samples[3] != samples[0])) {
+    color = (color + neutral(samples[1]) + neutral(samples[2]) + neutral(samples[3])) / 4.0;
   }
   // A little noise hides the steps between the 256 levels of a display.
   let noise = fract(52.9829189 * fract(dot(position.xy, vec2f(0.06711056, 0.00583715)))) - 0.5;
-  return vec4f(encodeSrgb(sum / 4.0) + noise / 255.0, 1.0);
+  return vec4f(encodeSrgb(color) + noise / 255.0, 1.0);
 }

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { itemMatrix, multiply, viewProjection } from './matrix';
-import { SHAPES, VERTEX_LAYOUT, modelFromParts } from './mesh';
+import { identity, itemMatrix, multiply, viewProjection } from './matrix';
+import { DEFAULT_MATERIAL, HEART_MATERIAL, encodeMaterials } from './material';
+import { MeshBuilder, SHAPES, VERTEX_LAYOUT, modelFromParts } from './mesh';
 import { computeTangents } from './tangents';
 
 const point = (m: Float32Array, [x, y, z]: number[]) =>
@@ -27,8 +28,8 @@ test('on screen, +X is right, +Y is up, and nearer is a smaller depth', () => {
   expect(screen([0, 0, 1])[2]).toBeLessThan(screen([0, 0, -1])[2]);
 });
 
-test.each(Object.keys(SHAPES) as (keyof typeof SHAPES)[])('every %s triangle faces outwards', (shape) => {
-  const { vertices, indices } = modelFromParts([{ shape, size: [1, 2, 3], at: [0, 0, 0], color: '#ffffff' }]).mesh;
+test.each(Object.keys(SHAPES) as (keyof typeof SHAPES)[])('every %s triangle faces outwards, also when turned', (shape) => {
+  const { vertices, indices } = modelFromParts([{ shape, size: [1, 2, 3], at: [0, 0, 0], rotate: [1.1, 0.4, -0.7], color: '#ffffff' }]).mesh;
   const stride = VERTEX_LAYOUT.arrayStride;
   const read = (index: number) => [...new Float32Array(vertices, index * stride, 3)] as [number, number, number];
   const normalOf = (index: number) => new Int16Array(vertices, index * stride + 12, 3);
@@ -61,4 +62,18 @@ test('a vertex between normal and mirrored texture areas is split for the normal
   // Each side points along its own u, and green stays up on both.
   expect([...tangents.slice(0, 4)]).toEqual([1, 0, 0, 1]);
   expect([...tangents.slice(16, 20)].map((value) => value + 0)).toEqual([-1, 0, 0, -1]);
+});
+
+test('the glowing heart is measured and written to every material', () => {
+  const materials = [DEFAULT_MATERIAL, { ...DEFAULT_MATERIAL, name: HEART_MATERIAL }];
+  const builder = new MeshBuilder(materials);
+  const raised = identity();
+  raised[13] = 1.5;
+  builder.add({ ...SHAPES.box, material: 0 }, identity());
+  builder.add({ ...SHAPES.sphere, material: 1 }, raised);
+  const { heart } = builder.build();
+  expect(heart.map((value) => Math.round(value * 1000) / 1000 + 0)).toEqual([0, 1.5, 0, 0.5]);
+  const table = encodeMaterials(materials, heart);
+  expect([...table.slice(16, 20)]).toEqual([...table.slice(36, 40)]);
+  expect(modelFromParts([{ shape: 'box', size: [1, 1, 1], at: [0, 0, 0], color: '#ffffff' }]).mesh.heart).toEqual([0, 0, 0, 0]);
 });

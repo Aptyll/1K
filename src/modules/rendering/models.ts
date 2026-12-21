@@ -10,12 +10,14 @@ import { createTextureLoader } from './textures';
 export interface GpuModel {
   vertices: GPUBuffer;
   indices: GPUBuffer;
+  /** Around the model's origin, in metres. */
+  radius: number;
+  castsShadow: boolean;
   /** One draw call each. */
-  groups: readonly { first: number; count: number; material: Material; bindings: GPUBindGroup }[];
+  groups: readonly { first: number; count: number; material: Material; pipeline: GPURenderPipeline; bindings: GPUBindGroup }[];
 }
 
 export interface ModelStore {
-  readonly layout: GPUBindGroupLayout;
   fetch(visual: VisualDef): Promise<GpuModel>;
   upload(model: Model): Promise<GpuModel>;
 }
@@ -27,15 +29,22 @@ async function readModel(visual: VisualDef): Promise<Model> {
   return modelFromGlb(await response.arrayBuffer());
 }
 
-export function createModelStore(device: GPUDevice): ModelStore {
-  const textures = createTextureLoader(device);
-  const layout = device.createBindGroupLayout({
+/** Bind group 1. */
+export const createModelLayout = (device: GPUDevice): GPUBindGroupLayout =>
+  device.createBindGroupLayout({
     entries: [
-      { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
+      { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
       { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
       ...TEXTURE_SLOTS.map((_, i) => ({ binding: i + 2, visibility: GPUShaderStage.FRAGMENT, texture: {} })),
     ],
   });
+
+export function createModelStore(
+  device: GPUDevice,
+  layout: GPUBindGroupLayout,
+  pipelineFor: (material: Material) => Promise<GPURenderPipeline>,
+): ModelStore {
+  const textures = createTextureLoader(device);
 
   function createBuffer(data: ArrayBuffer | ArrayBufferView<ArrayBuffer>, usage: number): GPUBuffer {
     const buffer = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
@@ -44,19 +53,25 @@ export function createModelStore(device: GPUDevice): ModelStore {
   }
 
   const store: ModelStore = {
-    layout,
-    fetch: async (visual) => store.upload(await readModel(visual)),
+    // Sparks and flashes give light, so they throw no shadow.
+    fetch: async (visual) => ({ ...(await store.upload(await readModel(visual))), castsShadow: visual.kind !== 'effect' }),
     async upload(model) {
       const { mesh, materials } = model;
-      const loaded = await textures.load(model);
-      const table = createBuffer(encodeMaterials(materials), GPUBufferUsage.STORAGE);
+      const [loaded, pipelines] = await Promise.all([
+        textures.load(model),
+        Promise.all(mesh.groups.map(({ material }) => pipelineFor(materials[material]!))),
+      ]);
+      const table = createBuffer(encodeMaterials(materials, mesh.heart), GPUBufferUsage.STORAGE);
       return {
         vertices: createBuffer(mesh.vertices, GPUBufferUsage.VERTEX),
         indices: createBuffer(mesh.indices, GPUBufferUsage.INDEX),
-        groups: mesh.groups.map(({ first, count, material }) => ({
+        radius: mesh.radius,
+        castsShadow: true,
+        groups: mesh.groups.map(({ first, count, material }, i) => ({
           first,
           count,
           material: materials[material]!,
+          pipeline: pipelines[i]!,
           bindings: device.createBindGroup({
             layout,
             entries: [{ binding: 0, resource: { buffer: table } }, ...loaded.bindingsFor(materials[material]!)],

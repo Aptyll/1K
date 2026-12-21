@@ -52,6 +52,7 @@ async function start(): Promise<void> {
     visuals,
     settings,
     controls,
+    audio: services.audio(),
     get session() {
       return match.session;
     },

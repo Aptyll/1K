@@ -1,8 +1,9 @@
 # Nature units
 
-Owner: thread "Design plant units, sleek modern style" (nature look lead). Giant: thread "Model a polished nature character"
+Owner: threads "Design plant units, sleek modern style" (tank, runner, shooter) and "Model a polished nature character" (giant), each for the content folders it creates
 
-How nature units look. One folder per unit in `content/`, with ids that start with `nature-`.
+How nature units look. One folder per unit in `content/`, with ids that start with `nature-`. The first four are
+`nature-tank`, `nature-runner`, `nature-shooter` and `nature-giant`. The art guide is `docs/art/GUIDE.md`.
 
 | Id | Name | Job | Built by |
 | --- | --- | --- | --- |
@@ -22,4 +23,7 @@ in the vertex colours, and `nature-light` for blossom pink. There are no texture
 - Push the pose and one oversized shape: the ram's horns, the sickleleaf's blades, the burrsling's burr.
 - Light only what matters: eyes, and the edge that does the unit's job.
 
-Next: skeletons and clips, with the animation threads.
+Each unit script also lists its bones. The four-legged ones use the names of the shared four-legged motion, and leaves follow
+one bone each. In the shooter, `burr` is a bone of its own, so it can be hidden while the burr is in the air.
+
+Next: clips, from the animation thread.
