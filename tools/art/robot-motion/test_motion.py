@@ -4,6 +4,7 @@ import os
 
 import numpy as np
 
+import glint as g
 import keystone as k
 import motion as m
 
@@ -95,6 +96,38 @@ def check_keystone(clip):
     return bad
 
 
+def check_glint(clip):
+    """Legs and arms reach, planted feet do not slide, nothing sinks into the ground, and loops close."""
+    length, loops, _ = g.CLIPS[clip]
+    bad, before = [], None
+    for i in range(round(length * m.FPS) + 1):
+        t = min(i / m.FPS, length - 1e-6)
+        c = g.sample(clip, t)
+        W = g.solve(c)
+        if g.lowest(W) < -0.02:
+            bad.append(f"t={t:.2f} {-g.lowest(W) * 100:.1f} cm underground")
+        for s in "LR":
+            fore, blade = W["fore." + s], W["blade"]
+            hand = fore[1] + fore[0] @ (g.GRIP[s] - g.JOINTS["fore." + s])
+            grip = blade[1] + blade[0] @ (g.GRIP[s] - g.JOINTS["blade"])
+            if clip != "death" and np.linalg.norm(hand - grip) > 0.025:
+                bad.append(f"t={t:.2f} hand {s} leaves the blade")
+            k_ = s.lower()
+            ankle = np.array([g.TOE, 0, 0]) + g.ry(c[k_ + "p"]) @ np.array([-g.TOE, 0, g.SOLE])
+            ankle += [c[k_ + "x"], c[k_ + "y"], c[k_ + "z"]]
+            if clip != "death" and np.linalg.norm(W["foot." + s][1] - ankle) > 0.012:
+                bad.append(f"t={t:.2f} leg {s} is {np.linalg.norm(W['foot.' + s][1] - ankle) * 100:.1f} cm too short")
+            if clip == "move" and before and c[k_ + "z"] == c[k_ + "p"] == before[0][k_ + "z"] == before[0][k_ + "p"] == 0:
+                if abs(W["foot." + s][1][0] - before[1]["foot." + s][1][0] + g.SPEED * (t - before[2])) > 0.003:
+                    bad.append(f"t={t:.2f} foot {s} slides")
+        before = (c, W, t)
+    if loops or clip == "hit":
+        a, b = g.solve(g.sample(clip, 0)), g.solve(g.sample(clip, length - 1e-6))
+        if max(np.abs(a[j][1] - b[j][1]).max() for j in a) > 0.004:
+            bad.append("does not close")
+    return bad
+
+
 if __name__ == "__main__":
     failed = False
     for clip in m.CLIPS:
@@ -107,6 +140,12 @@ if __name__ == "__main__":
         problems = check_keystone(clip)
         failed |= bool(problems)
         print("keystone", clip, "ok" if not problems else "")
+        for b in problems[:12]:
+            print("   ", b)
+    for clip in g.CLIPS:
+        problems = check_glint(clip)
+        failed |= bool(problems)
+        print("glint", clip, "ok" if not problems else "")
         for b in problems[:12]:
             print("   ", b)
     raise SystemExit(failed)

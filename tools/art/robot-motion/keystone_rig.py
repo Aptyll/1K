@@ -1,4 +1,4 @@
-"""Loads the Keystone model and drives its rig with keystone.py."""
+"""Loads a robot model and drives its rig with keystone.py, or with the motion of another robot."""
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -9,8 +9,9 @@ import keystone
 C = np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1.0]])
 
 
-class Keystone:
-    def __init__(self, blend=None, like=None):
+class Robot:
+    def __init__(self, blend=None, like=None, motion=keystone):
+        self.motion = motion
         sc = bpy.context.scene
         if like:
             self.rig = like.rig.copy()
@@ -32,12 +33,12 @@ class Keystone:
         self.rig = next(o for o in col.all_objects if o.type == "ARMATURE")
         meshes = [o for o in col.all_objects if o.type == "MESH"]
         self.J = {b.name: C.T @ np.array(b.head_local) for b in self.rig.data.bones}
-        if not any(o.name.startswith("ramrod") for o in meshes):
+        if "gate" in self.J and not any(o.name.startswith("ramrod") for o in meshes):
             meshes += _rods(col, self.rig, meshes)
         self.parts = _join(meshes, self.rig)
 
     def pose(self, channels, x=0.0, y=0.0):
-        W = keystone.solve(channels, self.J)
+        W = self.motion.solve(channels, self.J)
         M = {}
         for b in self.rig.data.bones:
             R, P = W[b.name]
@@ -97,7 +98,8 @@ def _join(meshes, rig):
         o.data = me
         o.select_set(True)
     bpy.context.view_layer.objects.active = meshes[0]
-    bpy.ops.object.join()
+    if len(meshes) > 1:
+        bpy.ops.object.join()
     body = bpy.context.view_layer.objects.active
     mod = body.modifiers.new("rig", "ARMATURE")
     mod.object = rig

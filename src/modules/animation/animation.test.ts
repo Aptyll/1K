@@ -72,6 +72,23 @@ describe('unit memory', () => {
   });
 });
 
+describe('the runner', () => {
+  it('has its own stride and blow', () => {
+    const run = (seconds: number, over: Partial<UnitState>) => {
+      const memories = new Memories();
+      const at = (x: number) => robot({ type: 'robot-runner', role: 'runner', ...over }, x);
+      memories.update({ dt: 0.1, units: [at(0)], events: [] });
+      memories.update({ dt: seconds, units: [at(over.action === 'attack' ? 0 : 4.6 * seconds)], events: [] });
+      return poseRobot(at(0), memories.of(at(0))).seconds;
+    };
+    const stride = run(0.2, { action: 'move' }) - run(0, { action: 'move' });
+    expect((stride + 0.5) % 0.5).toBeCloseTo(0.2);
+    // The first update already counts 0.1 s, and the first blow lands after 0.5 s.
+    expect(run(0.15, { action: 'attack' })).toBeCloseTo(0.16);
+    expect(run(0.4, { action: 'attack' })).toBeCloseTo(0.32);
+  });
+});
+
 describe('the strike', () => {
   it('moves through every moment up to the hit, with no jump as it lands', () => {
     const interval = 1.5;

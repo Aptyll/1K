@@ -2,7 +2,7 @@
 
 Owner: thread "Animate robot unit movement and attacks"
 
-Next: hit clips, and motion for the other robot units.
+Next: hit clips between blows, and motion for the robot shooter and giant.
 
 Draws every unit in the match, and decides its pose from what it is doing. This is the only module that draws units.
 

@@ -12,3 +12,6 @@ How robot units look. One folder per unit in `content/`, with ids that start wit
 | `robot-giant` | Meridian: huge pearl fists and crest on a cool gray body, with the heart on its back | `lod.py meridian` |
 
 Sources and notes: `/mnt/project-files/robots-luminous-arcane/src/`.
+
+`robot-runner.glb` is exported with its motion by [`tools/art/robot-motion/`](../../../tools/art/robot-motion/README.md),
+so do not overwrite it with the static model.
