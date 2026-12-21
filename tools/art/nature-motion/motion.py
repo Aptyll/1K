@@ -1,4 +1,4 @@
-"""Motion for four-legged nature units: idle, move, attack, hit and death.
+"""Motion for nature units: idle, move, attack, hit and death. This file has the shared maths and the two big units.
 
 This file only does maths, so the same motion can go on any model that has these bones, whatever their
 exact lengths. rig.py reads a model's bones, calls `bake`, and writes the clips to its armature.
@@ -20,44 +20,58 @@ FPS = 30
 SUBSTEPS = 8
 
 # Which bone moves which. A model may parent them differently, because clips are written from final positions.
-PARENTS = {
+FOUR_LEGS = {
     "root": None, "hips": "root", "spine": "hips", "chest": "spine", "neck": "chest", "head": "neck", "jaw": "head",
-    "tail_1": "hips", "tail_2": "tail_1", "tail_3": "tail_2",
+    "tail_1": "hips", "tail_2": "tail_1", "tail_3": "tail_2", "hand": "tail_3", "burr": "hand",
     "mane_1": "neck", "mane_2": "neck", "mane_3": "neck", "mane_4": "chest",
 }
-LEGS = {}
-for _leg, _parent in (("front", "chest"), ("back", "hips")):
-    for _side in "LR":
-        _names = [f"{_leg}_{_part}_{_side}" for _part in ("upper", "lower", "foot")]
-        LEGS[f"{_leg}_{_side}"] = _names
-        PARENTS.update(zip(_names, [_parent] + _names[:2]))
+TWO_LEGS = {
+    "root": None, "hips": "root", "chest": "hips", "head": "chest", "tail": "hips",
+    **{f"{part}_{side}": f"{parent}_{side}" if parent != "chest" else parent
+       for side in "LR" for part, parent in (("arm_upper", "chest"), ("arm_lower", "arm_upper"), ("blade", "arm_lower"))},
+}
+OPTIONAL = {"jaw", "hand", "burr", "mane_1", "mane_2", "mane_3", "mane_4"}
+
+
+def plan(bones):
+    """Which bone moves which, and the three bones of each leg, for a model with two or four legs."""
+    four = "front_upper_L" in bones
+    parents, legs = dict(FOUR_LEGS if four else TWO_LEGS), {}
+    for leg, parent in (("front", "chest"), ("back", "hips")) if four else (("leg", "hips"),):
+        for side in "LR":
+            names = [f"{leg}_{part}_{side}" for part in ("upper", "lower", "foot")]
+            legs[f"{leg}_{side}"] = names
+            parents.update(zip(names, [parent] + names[:2]))
+    return parents, legs
 
 
 class Skeleton:
     """The rest pose of one model. `bones` gives (parent, start, end) for each name."""
 
     def __init__(self, bones):
-        missing = set(PARENTS) - set(bones) - {"jaw"}
+        parents, self.legs = plan(bones)
+        missing = set(parents) - set(bones) - OPTIONAL
         if missing:
             raise ValueError(f"the model has no bones called {', '.join(sorted(missing))}")
-        self.bones = [b for b in PARENTS if b in bones]
+        self.bones = [b for b in parents if b in bones]
         # Clips are written for a chest this high. Other sizes are scaled to it and back.
         self.size = bones["chest"][1][2] / 1.5
         self.head = {b: Vector(bones[b][1]) / self.size for b in self.bones}
         self.tail = {b: Vector(bones[b][2]) / self.size for b in self.bones}
         # A model may be built in mid-step, with its head turned. Motion starts from an even stance, looking ahead.
         self.ball = {}
-        for leg, (_, _, foot) in LEGS.items():
+        for leg, (_, _, foot) in self.legs.items():
             left, right = (self.tail[foot[:-1] + side] for side in "LR")
             out = 1 if leg.endswith("L") else -1
             self.ball[leg] = Vector((out * (left.x - right.x) / 2, (left.y + right.y) / 2, (left.z + right.z) / 2))
         face = self.tail["head"] - self.head["head"]
         self.head_yaw = math.degrees(math.atan2(face.x, -face.y))
         # Mane leaves grow in different places on each model.
-        self.parents = {b: bones[b][0] if b.startswith("mane") else PARENTS[b] for b in self.bones}
+        self.parents = {b: bones[b][0] if b.startswith("mane") else parents[b] for b in self.bones}
 
 
-SPRINGS = {  # bone: (stiffness, damping, how much of the body's own movement it ignores)
+SPRINGS = {  # bone: (stiffness, damping, how much of the body's own movement it ignores). A clip may bring its own.
+    "tail": (260, 17, 0.4),
     "tail_1": (240, 18, 0.35),
     "tail_2": (190, 16, 0.45),
     "tail_3": (160, 14, 0.5),
@@ -150,7 +164,7 @@ def _frame(along, side):
 
 
 def solve_leg(pose, leg, ball, heel_up, foot_yaw, splay, report):
-    upper, lower, foot = LEGS[leg]
+    upper, lower, foot = pose.skeleton.legs[leg]
     front = leg.startswith("front")
     head, tail = pose.skeleton.head, pose.skeleton.tail
     pose.follow(upper)
@@ -166,7 +180,7 @@ def solve_leg(pose, leg, ball, heel_up, foot_yaw, splay, report):
         reach *= limit / d
         ankle, d = hip + reach, limit
     d = max(d, abs(a - b) * 1.05)
-    body = pose.turned[PARENTS[upper]]
+    body = pose.turned[pose.skeleton.parents[upper]]
     # Elbows point back and knees point forward, until a collapsing body pushes them out to the side.
     out = 1 if leg.endswith("L") else -1
     bend = body @ Vector((out * (0.18 + splay), (1 if front else -1) * (1 - 0.8 * splay), 0.8 * splay))
@@ -180,14 +194,39 @@ def solve_leg(pose, leg, ball, heel_up, foot_yaw, splay, report):
 
 
 # ------------------------------------------------------------------ clips
-# A clip gives `length`, `loop`, `body(t)` and `foot(leg, t)`.
-#   body: {bone: (pitch, yaw, roll)} plus "shift": (x, y, z) of the hips
-#   foot: (offset x, y, z of the ball from its rest place, heel_up, yaw)
+class Clip:
+    """What every clip gives. Times are for a model whose chest is 1.5 m high.
+
+    body(t)     {bone: (pitch, yaw, roll)}, added to the model's own pose, plus "shift": (x, y, z) of the hips
+    foot(leg, t)  (offset x, y, z of the ball from its rest place, heel_up, yaw)
+    """
+
+    loop = False
+    springs = SPRINGS
+    events = {}  # moments the game or the effects may want, by name
+    sizes = {}  # bone: a curve of its size, for something that is thrown away and grows back
+
+    def foot(self, leg, t):
+        return (0, 0, 0, 0, 0)
+
+    def splay(self, t):
+        """How far the knees are pushed out to the side, from 0 to 1."""
+        return 0
+
+    def wilt(self, t):
+        """How limp the springs are, from 0 to 1."""
+        return 0
+
+    def clock(self, t):
+        """The moment of the curves to show at time `t`."""
+        return t
+
+
 def channels(**curves):
     return lambda t: {k: tuple(c(t) for c in v) if isinstance(v, tuple) else v(t) for k, v in curves.items()}
 
 
-class Move:
+class Move(Clip):
     """A heavy, rolling walk. The bend travels from the shoulders to the tail, and each front step lands with weight."""
 
     name, length, loop = "move", 1.0, True
@@ -240,6 +279,15 @@ class Trot(Move):
     stride, planted = 2.3, 0.44
     lands = {"back_L": 0.0, "front_R": 0.03, "back_R": 0.5, "front_L": 0.53}
 
+    def __init__(self):
+        super().__init__()
+        # The front feet skim forward and reach, so the leg stays in sight below the horn.
+        k = 1 - self.planted
+        half = self.stride * self.planted / 2
+        self.reach_y = curve((0, half), (0.14 * k, half + 0.03), (0.70 * k, -half - 0.22), (k, -half))
+        self.reach_z = curve((0, 0), (0.35 * k, 0.20), (0.70 * k, 0.24), (k, 0))
+        self.reach_heel = curve((0, 38), (0.25 * k, 30), (0.65 * k, -8), (0.86 * k, -18), (k, 0))
+
     def body(self, t):
         wave = lambda lag, amount: amount * math.sin(2 * math.pi * (t - lag))
         # The front feet land a moment after the back ones, so the body rocks a little as it bounces.
@@ -250,12 +298,20 @@ class Trot(Move):
             "hips": (pitch + 3.0, wave(0.40, 9), wave(0.05, 4)),
             "spine": (3 * back, wave(0.14, 6), wave(0.12, 2)),
             "chest": (-2 * front, wave(0.18, 10), wave(0.5, 4)),
-            "neck": (-1 - 3 * self.back(t - 0.09), wave(0.68, 8), wave(0.5, -3)),
-            "head": (-5 - 4 * self.back(t - 0.12), wave(0.68, 8), wave(0.55, -4)),
+            # Nose down, as if it means to go through whatever is in the way.
+            "neck": (5 - 3 * self.back(t - 0.09), wave(0.68, 8), wave(0.5, -3)),
+            "head": (2 - 4 * self.back(t - 0.12), wave(0.68, 8), wave(0.55, -4)),
         }
 
+    def foot(self, leg, t):
+        p = (t - self.lands[leg]) % 1.0 - self.planted
+        if p < 0 or leg.startswith("back"):
+            return super().foot(leg, t)
+        out = 0.10 * math.sin(math.pi * p / (1 - self.planted)) * (1 if leg.endswith("L") else -1)
+        return (out, 0.07 + self.reach_y(p), self.reach_z(p), self.reach_heel(p), 0)
 
-class Idle:
+
+class Idle(Clip):
     """Slow breathing, a shift of weight from side to side, and one lazy look around."""
 
     name, length, loop = "idle", 3.0, True
@@ -273,28 +329,36 @@ class Idle:
             "head": (-5 + 2.2 * math.sin(2 * w * t - 1.0), 6 * math.sin(w * t - 1.0), 3 * look),
         }
 
-    def foot(self, leg, t):
-        return (0, 0, 0, 0, 0)
-
 
 REST = Idle().body(0)
 
 
-def from_rest(**curves):
+def from_rest(rest=REST, **curves):
     """Curves for a clip that starts from the idle pose. Values are added to it."""
     parts = {"jaw": curves["jaw"]} if "jaw" in curves else {}
-    for name in REST:
+    for name in rest:
         given = curves.get(name, (zero, zero, zero))
-        parts[name] = tuple((lambda t, base=base, c=c: base + c(t)) for base, c in zip(REST[name], given))
+        parts[name] = tuple((lambda t, base=base, c=c: base + c(t)) for base, c in zip(rest[name], given))
     return channels(**parts)
 
 
-class Attack:
+class Attack(Clip):
     """Rocks back and coils, then throws its whole weight through the horns and hooks them up."""
 
     name, length, loop = "attack", 1.4, False
     strike = 0.50  # when the horns land
     bite = 0.08  # how long the body nearly stops as the horns land, so the hit has weight. The mane keeps flying.
+    events = {"contact": strike, "slam": 0.64}
+
+    def clock(self, t):
+        """The curves pause at the strike, and catch up afterwards."""
+        start, end = self.strike, self.strike + self.bite
+        crept = 0.12 * self.bite
+        if t <= start:
+            return t
+        if t <= end:
+            return start + (t - start) * 0.12
+        return start + crept + (t - end) * (self.length - start - crept) / (self.length - end)
 
     def __init__(self):
         c = curve
@@ -349,17 +413,6 @@ class Attack:
         return (0, 0, 0, self.heel(t), 0)
 
 
-def held(t):
-    """The moment of the attack's curves to show at time `t`: they pause at the strike, and catch up afterwards."""
-    start, end = Attack.strike, Attack.strike + Attack.bite
-    crept = 0.12 * Attack.bite
-    if t <= start:
-        return t
-    if t <= end:
-        return start + (t - start) * 0.12
-    return start + crept + (t - end) * (Attack.length - start - crept) / (Attack.length - end)
-
-
 class Sweep(Attack):
     """The same coil and lunge, wound up to one side. The horns cut a wide arc across the lane, one joint after another."""
 
@@ -405,11 +458,19 @@ class Sweep(Attack):
 
 
 class Shove(Attack):
-    """The same coil, but the head stays down and the weight goes through the forehead and neck shield."""
+    """The head stays down, and the whole body goes through the forehead and neck shield: it sinks onto its back legs,
+    then drives forward until one back leg is stretched straight behind it.
+    """
 
     def __init__(self):
         super().__init__()
-        hook = self.body
+        hook, c = self.body, curve
+        self.drive = c((0, 0), (0.08, -0.05), (0.34, 0.42), (0.42, 0.46), (0.50, -0.62), (0.58, -0.86), (0.74, -0.80), (1.04, 0.06), (1.24, 0))
+        self.sink = c((0, 0), (0.10, 0.04), (0.34, -0.32), (0.42, -0.36), (0.50, -0.10), (0.62, -0.15), (0.78, -0.10), (1.02, -0.07), (1.2, 0.015), (1.4, 0))
+        self.rear = c((0, 0), (0.34, -9), (0.42, -11), (0.50, 2), (0.62, 5), (0.80, 3), (1.18, -1), (1.4, 0))
+        # The right back foot steps up under the body during the coil and pushes. The left one stays and stretches.
+        self.step_y = c((0.12, 0), (0.30, -0.34), (0.86, -0.34), (1.06, 0))
+        self.step_z = c((0.12, 0), (0.21, 0.16), (0.30, 0), (0.86, 0), (0.96, 0.14), (1.06, 0))
 
         def body(t):
             pose = hook(t)
@@ -417,18 +478,20 @@ class Shove(Attack):
                 pitch, yaw, roll = pose[bone]
                 rest = REST[bone][0]
                 pose[bone] = (rest + (pitch - rest) * (kept if pitch < rest else 0.7), yaw, roll)
-            x, y, z = pose["shift"]
-            pose["shift"] = (x, y * (0.7 if y < 0 else 0.85), z)
+            pose["hips"] = (REST["hips"][0] + self.rear(t), *pose["hips"][1:])
+            pose["shift"] = (pose["shift"][0], REST["shift"][1] + self.drive(t), REST["shift"][2] + self.sink(t))
             return pose
 
         self.body = body
 
     def foot(self, leg, t):
         x, y, z, heel_up, yaw = super().foot(leg, t)
-        return (x, y * (0.95 if leg.endswith("L") else 1.2), z, heel_up, yaw)
+        if leg == "back_R":
+            return (x, self.step_y(t), self.step_z(t), 0.5 * heel_up, yaw)
+        return (x, y * 1.25, z, heel_up, yaw)
 
 
-class Hit:
+class Hit(Clip):
     """A shove from the front: gone in two frames, then the legs catch it and the neck swings back last."""
 
     name, length, loop = "hit", 0.6, False
@@ -449,14 +512,12 @@ class Hit:
             head=(c((0, 0), (0.05, 8), (0.13, -22), (0.40, 8), (0.6, 0)), c((0, 0), (0.11, 12), (0.40, -4), (0.6, 0)), c((0, 0), (0.11, -12), (0.40, 3), (0.6, 0))),
         )
 
-    def foot(self, leg, t):
-        return (0, 0, 0, 0, 0)
 
-
-class Death:
+class Death(Clip):
     """Rears from the last blow, the front legs give way, the chest hits the ground, then the hips follow and it wilts."""
 
     name, length, loop = "death", 1.9, False
+    events = {"chest_lands": 0.60, "hips_land": 0.88}
 
     def __init__(self):
         c = curve
@@ -499,28 +560,26 @@ class Death:
         return tuple(f(t) for f in self.feet[leg])
 
 
-CLIPS = {c.name: c for c in (Idle, Move, Attack, Hit, Death)}
-GAITS = {"walk": Move, "trot": Trot}
-ATTACKS = {"hook": Attack, "sweep": Sweep, "shove": Shove}
-UNITS = {  # march, attack, and how many degrees to hold the head up so that low horns clear the ground
-    "nature-giant": ("walk", "sweep", 0),
-    "nature-tank": ("trot", "shove", 14),
-}
+CLIPS = {}
 
 
-def use(gait, attack, head_up=0):
-    """Picks the march, the attack and the head height for the clips baked after this call."""
+def use(clips, head_up=0):
+    """Picks the clips baked after this call, and how many degrees to hold the head up so that low horns clear the ground."""
     global HEAD_UP
     HEAD_UP = head_up
-    CLIPS["move"], CLIPS["attack"] = GAITS[gait], ATTACKS[attack]
+    CLIPS.clear()
+    CLIPS.update({clip.name: clip for clip in clips})
 
 
 # ------------------------------------------------------------------ baking
 def _body_pose(skeleton, clip, t, report):
     pose = Pose(skeleton)
     values = clip.body(t)
-    for bone in ("hips", "spine", "chest", "neck", "head"):
-        pitch, yaw, roll = values[bone]
+    legs = {bone for names in skeleton.legs.values() for bone in names}
+    for bone in skeleton.bones:
+        if bone == "root" or bone in legs or skeleton.parents[bone] not in pose.turned or bone in clip.springs:
+            continue
+        pitch, yaw, roll = values.get(bone, (0, 0, 0)) if bone != "jaw" else (values.get("jaw", 0), 0, 0)
         if bone in ("neck", "head"):
             pitch -= HEAD_UP * (1.2 if clip.name == "death" else 0.5)
         if bone == "head":
@@ -528,24 +587,29 @@ def _body_pose(skeleton, clip, t, report):
         pose.follow(bone, turn(pitch, yaw, roll))
         if bone == "hips":
             pose.at[bone] = pose.at[bone] + Vector(values["shift"])
-    if "jaw" in skeleton.head:
-        pose.follow("jaw", turn(values.get("jaw", 0)))
-    for leg in LEGS:
+    for leg in skeleton.legs:
         x, y, z, heel_up, yaw = clip.foot(leg, t)
-        solve_leg(pose, leg, skeleton.ball[leg] + Vector((x, y, z)), heel_up, yaw, clip.splay(t) if hasattr(clip, "splay") else 0, report)
-    return pose
+        solve_leg(pose, leg, skeleton.ball[leg] + Vector((x, y, z)), heel_up, yaw, clip.splay(t), report)
+    return pose, values
 
 
 class Springs:
     def __init__(self):
         self.tip, self.speed, self.base = {}, {}, {}
 
-    def step(self, pose, dt, wilt):
-        for bone, (stiffness, damping, loose) in SPRINGS.items():
+    def step(self, pose, values, springs, dt, wilt):
+        """Moves each spring on, then the bones that hang from them. Values given for a spring move the place it returns to."""
+        for bone in pose.skeleton.bones:
+            if bone in pose.turned:
+                continue
+            if bone not in springs:
+                pose.follow(bone, turn(*values.get(bone, (0, 0, 0))))
+                continue
+            stiffness, damping, loose = springs[bone]
             parent = pose.skeleton.parents[bone]
             pose.follow(bone)
             start, rest = pose.at[bone], pose.skeleton.tail[bone] - pose.skeleton.head[bone]
-            goal = start + pose.turned[parent] @ rest
+            goal = start + pose.turned[parent] @ turn(*values.get(bone, (0, 0, 0))) @ rest
             if wilt:
                 stiffness *= 1 - 0.8 * wilt
             if bone not in self.tip:
@@ -579,7 +643,6 @@ def describe(skeleton):
     """What the game needs to know to play the clips in step with the match."""
     march = CLIPS["move"]
     steps = {f"step_{leg.lower()}": t * march.length for leg, t in march.lands.items()}
-    events = {"move": steps, "attack": {"contact": Attack.strike, "slam": 0.64}, "death": {"chest_lands": 0.60, "hips_land": 0.88}}
     return {
         "fps": FPS,
         "stride": round(march.stride * skeleton.size, 3),
@@ -587,7 +650,7 @@ def describe(skeleton):
             name: {
                 "length": round(seconds(name, skeleton), 3),
                 "loops": clip.loop,
-                "events": {event: round(seconds(name, skeleton, t), 3) for event, t in events.get(name, {}).items()},
+                "events": {event: round(seconds(name, skeleton, t), 3) for event, t in (steps if name == "move" else clip.events).items()},
             }
             for name, clip in CLIPS.items()
         },
@@ -611,8 +674,8 @@ def bake(name, skeleton):
     for i in range(-lead * SUBSTEPS, count * SUBSTEPS + 1):
         t = i * dt
         t = t % clip.length if clip.loop else max(t, 0)
-        pose = _body_pose(skeleton, clip, held(t) if name == "attack" else t, report if i >= 0 else [])
-        springs.step(pose, dt, clip.wilt(t) if hasattr(clip, "wilt") else 0)
+        pose, values = _body_pose(skeleton, clip, clip.clock(t), report if i >= 0 else [])
+        springs.step(pose, values, clip.springs, dt, clip.wilt(t))
         if i >= 0 and i % SUBSTEPS == 0:
             frames.append({bone: (pose.at[bone] * size, pose.turned[bone]) for bone in skeleton.bones})
     return frames, report
