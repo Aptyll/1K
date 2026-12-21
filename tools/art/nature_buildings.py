@@ -18,7 +18,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bases import (CONTENT, JADE, JADE_DEEP, JADE_LIGHT, LIME, PINK, PLUM, PLUM_LIGHT, TAU, Piece,  # noqa: E402
-                   build, frame, fused, materials, polar, ramp, rgb, shade, tube_rings)
+                   build, frame, fused, materials, polar, ramp, rgb, tube_rings)
 from export_glb import export  # noqa: E402
 
 UP = Vector((0, 0, 1))
@@ -82,26 +82,73 @@ def sickle(piece, turn, radius, sweep, width, rise, foot=Vector()):
     piece.lens(spine, sides, normals, widths, .09, .25, lambda t, s: ramp(stops, t).lerp(rgb(PALE), .75 if s < -.9 and t > .15 else 0), "leaf", half=2)
 
 
+def spiky(piece, centre, radius):
+    """A burr: a pink ball under thick pale spikes."""
+    n, count = 14, 26
+    ball = [centre + polar(radius * math.sin(math.pi * j / 9), TAU * i / n, radius * math.cos(math.pi * j / 9)) for j in range(1, 9) for i in range(n)]
+    faces = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(7) for i in range(n)]
+    faces += [tuple(range(n)), tuple(range(8 * n - 1, 7 * n - 1, -1))]
+    piece.add(ball, faces, [ramp([(0, "#A31C66"), (1, PINK)], (p.z - centre.z) / radius / 2 + .5) for p in ball], "leaf")
+    for i in range(count):
+        z = 1 - 2 * (i + .5) / count
+        d = Vector((math.sqrt(1 - z * z) * math.cos(i * 2.39996), math.sqrt(1 - z * z) * math.sin(i * 2.39996), z)) * radius
+        grown(piece, [centre + d * .83, centre + d * 1.2, centre + d * 1.7], [radius * .28, radius * .18, .015], [(0, PINK), (.4, "#FF9CCB"), (1, PALE)], 6, 2)
+
+
+def bud(piece, seed, radius):
+    """A glowing seed that a nest of leaves holds."""
+    n, face = 16, Vector((0, -.67, .74))
+    ball = [seed + polar(radius * math.sin(math.pi * j / 9), TAU * i / n, -1.15 * radius * math.cos(math.pi * j / 9)) for j in range(1, 9) for i in range(n)]
+    faces = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(7) for i in range(n)]
+    faces += [tuple(range(n - 1, -1, -1)), tuple(range(7 * n, 8 * n))]
+    piece.add(ball, faces, PINK, "glow-seed", uvs=[(min(.98, max(.02, (p - seed).normalized().dot(face))), .25) for p in ball])
+    for i in range(6):
+        d = polar(1, TAU * i / 6, 0)
+        piece.leaf(2 * radius, .7 * radius, frame(Vector((seed.x, seed.y, .06)) + d * .5 * radius, d + UP * .35, UP), 0, .9, cup=.3, thickness=.05, rows=6)
+
+
+def cup(piece, foot, size):
+    """A green cup full of nectar."""
+    at = Matrix.Translation(foot) @ Matrix.Scale(size, 4)
+    piece.revolve([(.001, 0), (.3, .02), (.6, .28), (.68, .6), (.74, .72), (.6, .74), (.52, .6), (.001, .56)], JADE_LIGHT, "leaf", segments=16, at=at)
+    piece.revolve([(.001, .5), (.54, .5), (.56, .62), (.36, .72), (.001, .76)], "#C9E03A", "glow-nectar", segments=16, at=at)
+
+
 def tank_grove():
     """A leafy hump that carries the ram's two great curled horns."""
     b = Piece("nature-tank-grove")
     hump = ([Vector(p) for p in ((0, 1.5, .3), (0, .9, 1.15), (0, .05, 1.5), (0, -.8, 1.25), (0, -1.35, .45))], [.55, .95, 1.05, .85, .4])
-    brow = ([Vector((s * .82, -.75, 2.5 - .06 * abs(s))) for s in (-1, -.35, .35, 1)], [.5, .58, .58, .5])  # the horns grow out of it
-    skin = wood(b, [hump, brow, *roots((0, .1, 0), (-150, -118, -62, -30, 15, 60, 120, 165), 2.1, .3)], 2000, 2.4)
+    brow = ([Vector((s * .82, -.75, 2.5 - .06 * abs(s))) for s in (-1, -.35, .35, 1)], [.44, .48, .48, .44])  # the horns grow out of it
+    skin = wood(b, [hump, brow, *roots((0, -.3, 0), (-155, -122, -90, -58, -25, 15, 60, 120, 165), 2.1, .42, 1.1)], 2000, 2.4)
     for s in (-1, 1):
         points, radii = [], []
         for i in range(17):
             t = i / 16
             a = math.radians(125 - 430 * t)
-            r = 1.02 * (1 - t) ** .75 + .2
-            points.append(Vector((s * (1.12 + .4 * t + r * math.cos(a) * (1 + .25 * (t < .1))), -.75 - .75 * t, 1.55 + r * math.sin(a))))
-            radii.append(.46 * (1 - t) ** .7 + .03)
-        grown(b, points, radii, [(0, "#6E8F4A"), (.3, "#B5CC68"), (1, "#F3F5C0")], 12, 3)
+            r = .8 * (1 - t) ** .75 + .18
+            points.append(Vector((s * (1.0 + .35 * t + r * math.cos(a) * (1 + .25 * (t < .1))), -.75 - .75 * t, 1.55 + r * math.sin(a))))
+            radii.append(.4 * (1 - t) ** .7 + .03)
+        grown(b, points, radii, [(0, "#2A6B44"), (.42, "#5C9A4C"), (.68, "#BDD274"), (1, "#F3F5C0")], 12, 3)
     # a thatch of big leaves, front to back, so each row covers the roots of the one behind it
     for row, y in enumerate((-1.15, -.6, 0, .6, 1.15)):
         for k in (-.62, 0, .62) if row % 2 else (-.85, -.3, .3, .85):
             thatch(b, skin, k * (.75 if row in (0, 4) else 1), y, (k * .7, 1, 0), (.85, 1.1, 1.25, 1.2, .95)[row], .42)
-    return b, Vector((0, -3, 2)), LIME, .1
+    # a shaggy fringe over the brow, so that it is a head of leaves and not a pot
+    for k in range(5):
+        x = (k - 2) * .36
+        b.leaf((1.5, 1.75, 2.0, 1.75, 1.5)[k], .42, frame(Vector((x, -.8, 3.02)), (x * .5, -1, -.25), (0, -.25, 1)), 0, -1.5, cup=-.25, thickness=.06, rows=7)
+    # level 2: a fan of great leaves behind the brow
+    two = Piece(f"{b.name}-2")
+    for k in range(5):
+        a = math.radians(90 + (k - 2) * 34)
+        d = Vector((math.cos(a), .35, math.sin(a)))
+        two.leaf((1.7, 2.0, 2.2, 2.0, 1.7)[k], .5, frame(Vector((d.x * .5, .75, 1.7 + d.z * .4)), d, (0, -1, .4)), 0, -.35, cup=-.25, thickness=.07, rows=8)
+    # level 3: a second pair of horns, below the first
+    three = Piece(f"{b.name}-3")
+    for s in (-1, 1):
+        grown(three, [Vector((s * .6, -.7, 1.15)), Vector((s * 1.2, -1.2, .7)), Vector((s * 1.7, -1.75, .55)), Vector((s * 1.75, -2.2, .95)), Vector((s * 1.45, -2.35, 1.4))],
+              [.36, .34, .27, .17, .03], [(0, "#2A6B44"), (.42, "#5C9A4C"), (.68, "#BDD274"), (1, "#F3F5C0")], 12, 4)
+    return b, two, three
 
 
 def runner_grove():
@@ -117,7 +164,14 @@ def runner_grove():
         root = Vector((0, 0, .7)) + d * .36
         grown(b, [root, root + d * .16 + UP * .35, root + d * .2 + UP * .75, root + d * .08 + UP * 1.2], [.2, .36, .3, .03],
               [(0, JADE), (.5, LIME), (1, PALE)], 10, 4)
-    return b, Vector((0, 0, 3)), LIME, .1
+    # three great blades more for each level, wider and higher than the wheel
+    more = []
+    for level in (2, 3):
+        extra = Piece(f"{b.name}-{level}")
+        for k in range(3):
+            sickle(extra, TAU * (k + .5 * (level - 2) + .1) / 3, 2.3, 1.1, .5, 2.5, Vector((0, 0, .1)))
+        more.append(extra)
+    return b, *more
 
 
 def shooter_grove():
@@ -134,37 +188,35 @@ def shooter_grove():
         grown(b, [Vector((s * 1.22, -.36, 2.5)), Vector((s * 1.0, .1, 2.2)), burr + Vector((s * .55, .1, -.1)), burr + Vector((0, .5, -.35))], [.17, .12, .14, .2], [(0, JADE_LIGHT), (1, JADE)], 8, 4)
         for k, z in enumerate((1.9, 2.55)):
             b.leaf(1.0 - .2 * k, .32, frame(Vector((s * 1.3, -.2, z)), (s, .15, .5), (0, -.3, 1)), 0, -.9, cup=-.25, thickness=.05, rows=6)
-    n = 14
-    ball = [burr + polar(.6 * math.sin(math.pi * j / 9), TAU * i / n, .6 * math.cos(math.pi * j / 9)) for j in range(1, 9) for i in range(n)]
-    faces = [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(7) for i in range(n)]
-    faces += [tuple(range(n)), tuple(range(8 * n - 1, 7 * n - 1, -1))]
-    b.add(ball, faces, [ramp([(0, "#A31C66"), (1, PINK)], (p.z - burr.z) / 1.2 + .5) for p in ball], "leaf")
-    count = 26
-    for i in range(count):
-        z = 1 - 2 * (i + .5) / count
-        d = Vector((math.sqrt(1 - z * z) * math.cos(i * 2.39996), math.sqrt(1 - z * z) * math.sin(i * 2.39996), z))
-        grown(b, [burr + d * .5, burr + d * .72, burr + d * 1.02], [.17, .11, .015], [(0, PINK), (.4, "#FF9CCB"), (1, PALE)], 6, 2)
-    return b, burr + Vector((0, 0, 3)), PINK, .1
+    spiky(b, burr, .6)
+    # one smaller burr for each level, waiting at the foot
+    more = []
+    for level, s in ((2, -1), (3, 1)):
+        extra = Piece(f"{b.name}-{level}")
+        spiky(extra, Vector((s * 1.35, -1.15, .62)), .46)
+        for k in range(4):
+            d = polar(1, TAU * k / 4 + .5, 0)
+            extra.leaf(.95, .32, frame(Vector((s * 1.35, -1.15, .06)) + d * .15, d + UP * .3, UP), .1, .5, cup=.3, thickness=.05, rows=6)
+        more.append(extra)
+    return b, *more
 
 
 def giant_grove():
-    """A den shaped like the giant: a maned arch, two planted paws, and something awake inside."""
+    """A den shaped like the giant's mane: a rooted arch under great leaves, with something awake inside."""
     b = Piece("nature-giant-grove")
     arch = [Vector((1.3 * math.cos(a), -.55 - .1 * math.sin(a), .35 + 1.75 * math.sin(a))) for a in (math.pi * i / 8 for i in range(9))]
     tubes = [(arch, [.5, .5, .48, .5, .55, .5, .48, .5, .5]),
              ([Vector((0, .35, 1.15)), Vector((0, .9, 1.15)), Vector((0, 1.5, .75)), Vector((0, 1.9, .15))], [1.15, 1.2, .95, .45])]
     for s in (-1, 1):
-        tubes.append(([Vector((s * 1.45, -.4, .9)), Vector((s * 1.65, -.95, .6)), Vector((s * 1.6, -1.5, .3))], [.52, .46, .4]))
-        for k in (-1, 0, 1):
-            tubes.append(([Vector((s * 1.6 + k * .2, -1.4, .32)), Vector((s * 1.6 + k * .28, -1.8, .26)), Vector((s * 1.6 + k * .3, -2.05, .02))], [.24, .22, .06]))
+        tubes += roots((s * 1.4, -.55, 0), (-90 + s * 78, -90 + s * 32, -90 - s * 14), 1.35, .3, .9)
     tubes += roots((0, .7, 0), (15, 50, 130, 165), 2.0, .3)
 
     def hollow(v, c):
         inside = math.hypot(v.x, v.z - .6) < 1.15 and v.y > -.75
         return rgb("#2A1530") if inside and v.y < .3 else c
     skin = wood(b, tubes, 3600, 2.6, hollow)
-    n = 13
-    for ring, (length, wide, push, back) in enumerate(((1.5, .44, .1, .95), (1.05, .36, -.3, .35))):
+    n = 8
+    for ring, (length, wide, push, back) in enumerate(((1.75, .72, .1, .95), (1.2, .56, -.3, .35))):
         for i in range(n - ring):
             a = math.pi * (i + .5 * ring + .15) / (n - .7)
             d = Vector((math.cos(a), 0, math.sin(a)))
@@ -174,15 +226,18 @@ def giant_grove():
     for row, y in enumerate((.35, .85, 1.35)):  # the mane thins out down the back
         for k in (-.7, 0, .7) if row % 2 else (-.36, .36):
             thatch(b, skin, k, y, (k * .6, 1, 0), 1.1 - .12 * row, .42)
-    seed, n = Vector((0, -.95, .62)), 16
-    ball = [seed + polar(.36 * math.sin(math.pi * j / 9), TAU * i / n, -.42 * math.cos(math.pi * j / 9)) for j in range(1, 9) for i in range(n)]
-    faces = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(7) for i in range(n)]
-    faces += [tuple(range(n - 1, -1, -1)), tuple(range(7 * n, 8 * n))]
-    b.add(ball, faces, PINK, "glow-seed", uvs=[(min(.98, max(.02, (p - seed).normalized().dot(Vector((0, -.67, .74))))), .25) for p in ball])
-    for i in range(6):  # a nest of leaves holds it
-        d = polar(1, TAU * i / 6, 0)
-        b.leaf(.75, .26, frame(Vector((0, -.95, .06)) + d * .2, d + UP * .35, UP), 0, .9, cup=.3, thickness=.05, rows=6)
-    return b, seed + Vector((0, -.3, 0)), PINK, 1.3
+    bud(b, Vector((0, -.95, .62)), .38)
+    # level 2: a higher mane behind the first
+    two = Piece(f"{b.name}-2")
+    for k in range(5):
+        a = math.radians(90 + (k - 2) * 30)
+        d = Vector((math.cos(a), .55, math.sin(a)))
+        two.leaf((2.0, 2.3, 2.5, 2.3, 2.0)[k], .68, frame(Vector((d.x * 1.2, .2, .9 + d.z * 1.2)), d, (0, -1, .5)), 0, -.35, cup=-.25, thickness=.07, rows=8)
+    # level 3: two more buds, one at each foot
+    three = Piece(f"{b.name}-3")
+    for s in (-1, 1):
+        bud(three, Vector((s * 1.95, -1.75, .5)), .3)
+    return b, two, three
 
 
 def harvester():
@@ -193,30 +248,30 @@ def harvester():
         b.leaf((2.0, 1.65)[k % 2], (.68, .5)[k % 2], frame(d * .1 + UP * (.1 + .08 * (k % 2)), d + UP * .25, UP), .1, -.5, cup=.3, thickness=.05, rows=7)
     for k, size in enumerate((1.0, .84, .92)):
         c = polar(.78, TAU * k / 3 - TAU / 4 + .3, .12)
-        at = Matrix.Translation(c) @ Matrix.Scale(size, 4)
-        b.revolve([(.001, 0), (.3, .02), (.6, .28), (.68, .6), (.74, .72), (.6, .74), (.52, .6), (.001, .56)], JADE_LIGHT, "leaf", segments=16, at=at)
-        b.revolve([(.001, .5), (.54, .5), (.56, .62), (.36, .72), (.001, .76)], LIME, "glow-nectar", segments=16, at=at)
-    return b, Vector((0, 0, .8)), LIME, 1.6
+        cup(b, c, size)
+    # two more cups for each level, outside the first three
+    more = []
+    for level in (2, 3):
+        extra = Piece(f"{b.name}-{level}")
+        for k in (0, 1):
+            cup(extra, polar(1.95, TAU * (k / 2 + (level - 2) / 4) + .35, .1), .78)
+        more.append(extra)
+    return b, *more
 
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     made = materials()
-    objects = []
-    for piece, light, color, reach in (f() for f in (tank_grove, runner_grove, shooter_grove, giant_grove, harvester)):
-        shade([piece], [piece], light, color, reach)
-        objects.append(build(piece, made))
-    if "--blend" in sys.argv:
+    objects = [build(piece, made) for make in (tank_grove, runner_grove, shooter_grove, giant_grove, harvester) for piece in make()]
+    if "--blend" in sys.argv:  # one column for each building, one row for each level
         c = bpy.data.collections.new("nature-buildings")
-        for i, o in enumerate(objects):
+        for o in objects:
             c.objects.link(o)
-            o.location.x, o.rotation_euler.z = (i - 2) * 6.5, -.35
         bpy.data.libraries.write(sys.argv[sys.argv.index("--blend") + 1], {c}, fake_user=True)
     for o in objects:
         for other in objects:
             other.hide_render = other is not o
-        o.location, o.rotation_euler = (0, 0, 0), (0, 0, 0)
-        export(os.path.join(CONTENT, o.name, o.name + ".glb"))
+        export(os.path.join(CONTENT, o.name, o.name + ".glb"), "building")
 
 
 if __name__ == "__main__":
