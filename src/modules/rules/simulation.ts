@@ -1,4 +1,4 @@
-import { FIELD, LAND, TICKS_PER_SECOND, plotPosition, plotStrip } from '@contracts';
+import { FIELD, LAND, TICKS_PER_SECOND, plotPosition } from '@contracts';
 import type {
   BaseState, BuildingState, Command, MatchEvent, MatchSetup, MatchState, PlayerState, Side, Simulation, UnitState,
 } from '@contracts';
@@ -8,7 +8,7 @@ import { buildingType, createBuildOptions, unitType } from './catalog';
 import { checksumOf } from './checksum';
 import { Combat, capturingSide, corePosition } from './combat';
 import type { Fighter } from './combat';
-import { SIDES, enemyOf, forwardOf, incomeOf, landHeld, linkedNeighbours, previewPlot } from './land';
+import { SIDES, depthOf, enemyOf, forwardOf, incomeOf, isHome, landHeld, linkedNeighbours, previewPlot } from './land';
 import { findTarget, giveOrder } from './orders';
 import { createRandom } from './random';
 import { TUNING } from './tuning';
@@ -94,6 +94,7 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
     const hp = TUNING.buildingHp[option.role];
     const building: BuildingState = {
       id: nextId++, type: buildingType(player.side, option.role), role: option.role, side: player.side, ownerId: player.id, plot,
+      shielded: isHome(plot, player.side),
       hp, maxHp: hp, level: 1, rally: null, links: [], growth: 0, strength: 1, upgradeCost: null, sellValue: 0,
     };
     state.buildings.push(building);
@@ -191,7 +192,7 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
       };
       fighters.push({
         unit, stats, power: building.strength, laneZ: (random() * 2 - 1) * (FIELD.laneHalfWidth - 1),
-        wait: random() * 0.3, lastFight: -1000, target: null,
+        wait: random() * 0.3, lastFight: -1000, lastInRange: -1000, target: null,
       });
       state.units.push(unit);
       emit({ type: 'unit-spawned', unit, buildingId: building.id });
@@ -226,12 +227,9 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
       for (const player of state.players) if (player.side === side) player.gold += TUNING.core.rebuildGold;
       const core = corePosition(side);
       for (const unit of state.units) if (unit.side !== side && Math.abs(unit.x - core.x) < blastRadius) unit.hp = 0;
-      // Win back strips until one still holds an enemy building.
-      while (landHeld(state, side) < TUNING.core.blastStrips) {
-        const strip = side === 'robots' ? state.land.border : state.land.border - 1;
-        if (state.buildings.some((b) => b.side !== side && plotStrip(b.plot) === strip)) break;
-        takeStrip(side);
-      }
+      const cleared = (b: BuildingState) => b.side !== side && depthOf(b.plot, side) < TUNING.core.blastStrips;
+      removeBuildings(cleared, TUNING.destroyedRefund, 'building-destroyed');
+      while (landHeld(state, side) < TUNING.core.blastStrips) takeStrip(side);
     }
   }
 
@@ -265,8 +263,9 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
   function checkEnd(): void {
     const lost = (side: Side) => state.bases[side].shields === 0;
     const gaveUp = (side: Side) => {
-      const team = state.players.filter((player) => player.side === side);
-      return team.length > 0 && team.every((player) => player.surrendered);
+      // Computer teammates never give up, so only the people decide.
+      const people = state.players.filter((player) => player.side === side && !bots.has(player.id));
+      return people.length > 0 && people.every((player) => player.surrendered);
     };
     const end = (side: Side | 'draw', reason: 'core' | 'time' | 'surrender') => {
       state.winner = side;
@@ -291,7 +290,7 @@ export function createSimulation(setup: MatchSetup, botStyles: Record<string, Bo
     previewBuild(playerId, type, plot) {
       const player = state.players.find(({ id }) => id === playerId);
       const option = buildOptions.find((o) => o.building === type && o.side === player?.side);
-      if (!player || !option) return { problem: 'Not available', fits: false, linksTo: [], strength: 1, pay: 0 };
+      if (!player || !option) return { problem: 'Not available', fits: false, linksTo: [], shielded: false, strength: 1, pay: 0 };
       return previewPlot(state, player, option.role, plot);
     },
     step(commands) {
