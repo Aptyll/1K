@@ -218,8 +218,6 @@
   & .result button:hover { filter: brightness(1.15); }
   & .result button:focus-visible { outline: 2px solid var(--hud-text); outline-offset: 2px; }
 
-  & .build-placeholder { position: absolute; bottom: 20px; width: 100%; display: flex; gap: 8px; justify-content: center; }
-  & .build-placeholder button { pointer-events: auto; padding: 10px 18px; font-size: 16px; }
 
   /* In a narrow window the side panels move below the scoreboard. */
   @media (max-width: 1180px) {

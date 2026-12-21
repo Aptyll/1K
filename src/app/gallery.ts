@@ -1,4 +1,4 @@
-import type { LightingRig, Renderer, VisualDef } from '@contracts';
+import type { ClipName, LightingRig, Renderer, VisualDef } from '@contracts';
 
 /**
  * Shows visuals without a match, for looking at art.
@@ -6,6 +6,7 @@ import type { LightingRig, Renderer, VisualDef } from '@contracts';
  *   ?view=gallery                     every visual, in a grid
  *   ?view=gallery&only=<id>           one visual, close up
  *   &heading=<degrees>&distance=<m>   turn it, and move the camera
+ *   &clip=<name>&at=<seconds>         play a clip, or freeze it at one moment
  */
 export function createGallery(
   visuals: ReadonlyMap<string, VisualDef>,
@@ -24,6 +25,9 @@ export function createGallery(
   const closeUp = only && visuals.get(only)?.kind !== 'building' ? 7 : 20;
   const distance = Number(query.get('distance') ?? (only ? closeUp : Math.max(columns, rows * 2) * spacing));
 
+  const clip = query.get('clip') as ClipName | null;
+  const at = query.get('at');
+
   const caption = document.createElement('p');
   caption.textContent = ids.join('  ·  ');
   caption.style.margin = '12px';
@@ -31,11 +35,20 @@ export function createGallery(
   layer.append(caption);
   document.querySelector('#overlays')?.append(layer);
 
+  /** Starts a clip that plays once again after a short hold on its last pose. */
+  const replayed = (time: number, visual: string, name: ClipName): number =>
+    name === 'idle' || name === 'move' ? time : time % ((renderer.scene.clipLength(visual, name) ?? 0) + 0.6);
+
   return (time) => {
     ids.forEach((visual, index) => {
       const x = ((index % columns) - (columns - 1) / 2) * spacing;
       const z = (Math.floor(index / columns) - (rows - 1) / 2) * spacing;
-      renderer.scene.draw({ visual, position: only ? [0, 0, 0] : [x, 0, z], heading });
+      renderer.scene.draw({
+        visual,
+        position: only ? [0, 0, 0] : [x, 0, z],
+        heading,
+        ...(clip && { clip: { name: clip, seconds: at === null ? replayed(time, visual, clip) : Number(at) } }),
+      });
     });
     const height = only ? distance * 0.12 : 0;
     renderer.render(

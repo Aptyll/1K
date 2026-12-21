@@ -3,6 +3,7 @@ import { DEFAULT_MATERIAL, HEART_MATERIAL, drawKey } from './material';
 import type { Material } from './material';
 import { fromEuler, multiply, normalize } from './matrix';
 import type { Mat4 } from './matrix';
+import type { Skeleton } from './skeleton/rig';
 import { computeTangents } from './tangents';
 
 /** Matches `Vertex` in surface.wgsl, at shader locations 0 to 5. */
@@ -31,11 +32,18 @@ export interface Mesh {
   heart: readonly [x: number, y: number, z: number, radius: number];
 }
 
+export function positionOf({ vertices }: Mesh, vertex: number): Vec3 {
+  const [x, y, z] = new Float32Array(vertices, vertex * VERTEX_LAYOUT.arrayStride, 3);
+  return [x!, y!, z!];
+}
+
 /** A mesh with the materials it points to. */
 export interface Model {
   mesh: Mesh;
   materials: readonly Material[];
   images: readonly { bytes: Uint8Array<ArrayBuffer>; type: string }[];
+  /** Only on models that can move. */
+  skeleton?: Skeleton;
 }
 
 export interface Geometry {
@@ -89,9 +97,9 @@ export class MeshBuilder {
       positions[i + 2] = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
       normals.set(
         normalize([
-          sign * (c[0] * nx + c[1] * ny + c[2] * nz),
-          sign * (c[3] * nx + c[4] * ny + c[5] * nz),
-          sign * (c[6] * nx + c[7] * ny + c[8] * nz),
+          sign * (c[0] * nx + c[3] * ny + c[6] * nz),
+          sign * (c[1] * nx + c[4] * ny + c[7] * nz),
+          sign * (c[2] * nx + c[5] * ny + c[8] * nz),
         ]),
         i,
       );

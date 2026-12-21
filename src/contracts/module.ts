@@ -1,6 +1,6 @@
 import type { Controls } from './controls';
 import type { Command, MatchEvent, MatchSession, MatchState, Simulation, UnitState } from './match';
-import type { Scene, ServiceFactories } from './services';
+import type { Audio, Scene, ServiceFactories } from './services';
 import type { SettingsStore } from './settings';
 import type { VisualDef } from './visuals';
 
@@ -27,6 +27,7 @@ export interface Game {
   readonly visuals: ReadonlyMap<string, VisualDef>;
   readonly settings: SettingsStore;
   readonly controls: Controls;
+  readonly audio: Audio;
   /** The current match. Read these when needed, because a new match replaces them. */
   readonly session: MatchSession;
   readonly simulation: Simulation;

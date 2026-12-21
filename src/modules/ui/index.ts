@@ -3,7 +3,6 @@ import './hud.css';
 import { MatchView } from './match-view';
 import { createMinimap } from './minimap';
 import { createNotice, createResult, createTeam, createWallet } from './panels';
-import { createBuildButtons } from './placeholder-build';
 import { createScoreboard } from './scoreboard';
 
 /** The in-match HUD. It only reads the match, and takes the mouse only on the minimap and the end screen. */
@@ -23,8 +22,6 @@ export default {
     game.settings.subscribe(showClock);
     showClock();
     layer.append(scoreboard.element, minimap.element, ...panels.map(({ element }) => element));
-    const refreshBuildButtons = createBuildButtons(game, layer);
-    refreshBuildButtons();
     const newMatchView = () => new MatchView(game.session, game.simulation.buildOptions);
     let matchView = newMatchView();
 
@@ -32,7 +29,6 @@ export default {
       matchStarted() {
         matchView = newMatchView();
         scoreboard.reset();
-        refreshBuildButtons();
       },
       frame({ match, events, dt }) {
         const view = matchView.read(match, events);
