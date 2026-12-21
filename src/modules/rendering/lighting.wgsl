@@ -20,6 +20,8 @@ struct MaterialPoint {
   emission: vec3f,
   occlusion: f32,
   time: f32,
+  // Centre of the model's glowing heart in the world, and its radius. Zeros if it has none.
+  heart: vec4f,
 }
 
 struct MaterialLight {
@@ -71,10 +73,11 @@ fn ambientLight(p: MaterialPoint, sky: vec3f, ground: vec3f) -> vec3f {
   return (matte + surroundings * (mirrorColor(p) * scale.x + scale.y)) * p.occlusion;
 }
 
-// Outlines units against the ground: strong where the surface turns away from the eye.
+// Outlines units: strong where the surface turns away from the eye. Flat ground
+// is left out, or a low camera would see all of it glow.
 fn rimLight(p: MaterialPoint, direction: vec3f, color: vec3f) -> vec3f {
   let edge = 1.0 - saturate(dot(p.normal, p.view));
-  return color * edge * edge * edge * saturate(dot(p.normal, direction)) * p.occlusion;
+  return color * edge * edge * edge * saturate(dot(p.normal, direction)) * p.occlusion * (1.0 - smoothstep(0.8, 0.98, p.normal.y));
 }
 
 // The standard look, physically based.

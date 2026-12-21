@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { itemMatrix, multiply, viewProjection } from './matrix';
-import { SHAPES, VERTEX_LAYOUT, modelFromParts } from './mesh';
+import { identity, itemMatrix, multiply, viewProjection } from './matrix';
+import { DEFAULT_MATERIAL, HEART_MATERIAL, encodeMaterials } from './material';
+import { MeshBuilder, SHAPES, VERTEX_LAYOUT, modelFromParts } from './mesh';
 import { computeTangents } from './tangents';
 
 const point = (m: Float32Array, [x, y, z]: number[]) =>
@@ -61,4 +62,18 @@ test('a vertex between normal and mirrored texture areas is split for the normal
   // Each side points along its own u, and green stays up on both.
   expect([...tangents.slice(0, 4)]).toEqual([1, 0, 0, 1]);
   expect([...tangents.slice(16, 20)].map((value) => value + 0)).toEqual([-1, 0, 0, -1]);
+});
+
+test('the glowing heart is measured and written to every material', () => {
+  const materials = [DEFAULT_MATERIAL, { ...DEFAULT_MATERIAL, name: HEART_MATERIAL }];
+  const builder = new MeshBuilder(materials);
+  const raised = identity();
+  raised[13] = 1.5;
+  builder.add({ ...SHAPES.box, material: 0 }, identity());
+  builder.add({ ...SHAPES.sphere, material: 1 }, raised);
+  const { heart } = builder.build();
+  expect(heart.map((value) => Math.round(value * 1000) / 1000 + 0)).toEqual([0, 1.5, 0, 0.5]);
+  const table = encodeMaterials(materials, heart);
+  expect([...table.slice(16, 20)]).toEqual([...table.slice(36, 40)]);
+  expect(modelFromParts([{ shape: 'box', size: [1, 1, 1], at: [0, 0, 0], color: '#ffffff' }]).mesh.heart).toEqual([0, 0, 0, 0]);
 });
