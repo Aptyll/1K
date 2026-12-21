@@ -1,9 +1,8 @@
 import { expect, test } from 'vitest';
 import type { BuildingState, DrawItem, Scene, Sprite, UnitState } from '@contracts';
-import { fallInWave, showEvent } from './index';
+import { showEvent } from './index';
 import { tossed } from './motion';
 import { createPlayer } from './player';
-import { waveArrives, waveReach } from './side';
 
 function createFakeScene() {
   const sprites: Sprite[] = [];
@@ -62,29 +61,4 @@ test.each(['robots', 'nature'] as const)('every %s effect draws only real number
 test('thrown pieces never sink into the ground, and come to rest', () => {
   for (let age = 0; age < 4; age += 0.01) expect(tossed([0, 1, 0], [1, 4, 0], age, 0.1).position[1]).toBeGreaterThanOrEqual(0.0999);
   expect(tossed([0, 1, 0], [1, 4, 0], 4, 0.1).resting).toBe(true);
-});
-
-test('the blast wave passes a place exactly when it says it will', () => {
-  for (const distance of [3, 10, 20, 34]) expect(waveReach(waveArrives(distance, 35), 35)).toBeCloseTo(distance);
-});
-
-test('attackers stand until the wave reaches them, and the nearest fall first', () => {
-  const { scene, solids } = createFakeScene();
-  const player = createPlayer(scene);
-  const blasts = new Map([['robots', 35]] as const);
-  // A tinted one is already collapsing.
-  const standing = () => {
-    solids.length = 0;
-    player.frame(0.05, []);
-    return ['near', 'far', 'safe', 'grove'].filter((type) => solids.some(({ visual, tint }) => visual === type && !tint));
-  };
-  const grove = { type: 'grove', side: 'nature', plot: 3, level: 1 } as BuildingState;
-  expect(fallInWave(player, { type: 'unit-died', unit: { ...unit, type: 'near', side: 'nature', x: -48 } }, blasts)).toBe(true);
-  expect(fallInWave(player, { type: 'unit-died', unit: { ...unit, type: 'far', side: 'nature', x: -20 } }, blasts)).toBe(true);
-  expect(fallInWave(player, { type: 'unit-died', unit: { ...unit, type: 'safe', side: 'nature', x: 10 } }, blasts)).toBe(false);
-  expect(fallInWave(player, { type: 'building-destroyed', building: grove }, blasts)).toBe(true);
-  const seen = Array.from({ length: 24 }, standing);
-  expect(seen[0]).toEqual(['near', 'far', 'grove']);
-  expect(seen).toContainEqual(['far']);
-  expect(seen[23]).toEqual([]);
 });

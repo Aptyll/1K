@@ -39,5 +39,6 @@ player.play({
   the cannon, a death and the core's blast stand out. Ground marks are for heavy hits only, as outlines.
 - Nothing lasts longer than about 1 s.
 - Robots: straight lines, right angles, hard mechanical timing. Violet is working light (shots, shields), amber is hearts and power. Nature: curves, blossom pink, soft growth.
-- When a shield breaks, the rules destroy the attackers and their buildings at once. `fallInWave` keeps each one standing until the wave reaches it.
+- The animation module draws bodies, also of units that died. An effect only adds light and loose parts.
+- When a shield breaks, the rules destroy everything at once. `blastDelay` in `src/contracts/blast.ts` says how long to wait for the wave.
 - A projectile lands within `LONGEST_FLIGHT`, because the rules apply its damage at once.

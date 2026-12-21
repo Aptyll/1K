@@ -6,19 +6,20 @@ import { AMBER, AMBER_HOT, sizeOf } from './palette';
 
 const LIFE = 0.95;
 
-/** The heart flares and goes out, and the shells it held together drop, slide and vanish. */
+/** The heart flares and goes out, and a couple of loose parts fly off. The animation module lets the body itself fall. */
 export function robotDeath(player: EffectPlayer, unit: Readonly<UnitState>): void {
-  fallApart(player, unit, sizeOf(unit));
+  const size = sizeOf(unit);
+  fallApart(player, unit, size, 2 * player.detail() * Math.sqrt(size));
 }
 
-/** A building goes the same way, only bigger. */
+/** Nothing is left of a building, so it breaks up completely. */
 export function robotBuildingLost(player: EffectPlayer, { side, plot }: Readonly<BuildingState>): void {
-  fallApart(player, { ...plotPosition(plot), dirX: -sideSign(side), dirZ: 0 }, 2.8, 1.6);
+  fallApart(player, { ...plotPosition(plot), dirX: -sideSign(side), dirZ: 0 }, 2.8, 10, 1.6);
 }
 
 /** `width` is how far from the middle the pieces start, for something wider than a unit. */
-function fallApart(player: EffectPlayer, unit: Pick<UnitState, 'x' | 'z' | 'dirX' | 'dirZ'>, size: number, width = 0.25): void {
-  const count = Math.max(3, Math.round(6 * player.detail() * Math.sqrt(size)));
+function fallApart(player: EffectPlayer, unit: Pick<UnitState, 'x' | 'z' | 'dirX' | 'dirZ'>, size: number, parts: number, width = 0.25): void {
+  const count = Math.max(1, Math.round(parts));
   const turn = player.random(0, Math.PI * 2);
   const pieces = Array.from({ length: count }, (_, i) => {
     const angle = turn + (i / count) * Math.PI * 2 + player.random(-0.3, 0.3);

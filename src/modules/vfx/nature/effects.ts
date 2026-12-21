@@ -1,7 +1,8 @@
+import { BLAST, waveReach } from '@contracts';
 import type { DrawItem, Vec3 } from '@contracts';
 import type { Effect, Paint } from '../player';
 import { clamp01, easeIn, easeOut, mix, snapIn, span } from '../motion';
-import { BLAST, LONGEST_FLIGHT, waveReach } from '../side';
+import { LONGEST_FLIGHT } from '../side';
 import { BLUSH, LIME, PINK, SHADE, TAU, easeInOut, lifeSize, pick, pickBetween } from './growth';
 
 /**
@@ -385,12 +386,12 @@ export function bud(at: Vec3, size: number, seed: number, detail: number): Effec
   };
 }
 
-/** The unit comes apart into wilted leaves that drift down, and one flower grows where it stood. */
+/** Wilted leaves come off the falling body, which the animation module draws, and one flower grows where it stood. */
 export function fall(at: Vec3, size: number, seed: number, detail: number): Effect {
   return {
     life: 1.3,
     draw(age, paint) {
-      const leaves = some(7, detail);
+      const leaves = some(5, detail);
       for (let i = 0; i < leaves; i++) {
         const life = pickBetween(seed, i, 0.7, 1.05);
         if (age >= life) continue;
@@ -410,7 +411,7 @@ export function fall(at: Vec3, size: number, seed: number, detail: number): Effe
           scale: size * 1.05 * Math.min(1, 0.5 + age * 10) * (1 - easeIn(t)),
         });
       }
-      const grown = lifeSize(age, 0.12, 0.42, 0.95, 1.3);
+      const grown = lifeSize(age, 0.35, 0.65, 1, 1.3);
       if (grown > 0) {
         paint.solid({
           visual: 'fx-nature-bloom',
