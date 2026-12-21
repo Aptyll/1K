@@ -15,8 +15,8 @@ import { Selection, choose } from './selection';
 import { BASE_RADIUS, Targets, basePosition } from './targets';
 
 const DOUBLE_MS = 350;
-/** Radius as a share of what it goes around, so that it sits outside the side ring. */
-const SELECTION_RING = 1.35;
+/** Radius of the selection ring, as a share of what it goes around. */
+const SELECTION_RING = 1.2;
 /** Upper face of every ring, just above the field's tiles. */
 const RING_TOP = 0.1;
 const MARKER_SECONDS = 0.45;
@@ -485,15 +485,15 @@ export class ControlsService implements Controls {
     this.chosen.keepOnly((id) => this.targets!.byId.has(id));
     if (match.winner) this.stopTargeting();
 
-    for (const { x, z, radius, kind, side } of this.all()) {
-      if (kind === 'unit' && this.settings.current.gameplay.sideRings) this.ring(`controls-side-${side}`, x, z, radius);
+    const chosen = new Set(this.chosen.ids);
+    for (const { id, x, z, radius, kind, side } of this.settings.current.gameplay.sideRings ? this.all() : []) {
+      if (kind === 'unit' && !chosen.has(id)) this.ring(`controls-side-${side}`, x, z, radius);
     }
     this.drawSelection(dt);
 
     const { healthBars } = this.settings.current.gameplay;
     const all = healthBars === 'always' || this.isHeld('health-bars');
     const [own, enemy] = [this.isHeld('health-bars-own'), this.isHeld('health-bars-enemy')];
-    const chosen = new Set(this.chosen.ids);
     this.draw!({
       projection: this.projection(),
       targets: this.all(),

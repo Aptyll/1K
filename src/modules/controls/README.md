@@ -49,7 +49,7 @@ Sources, read on 2026-12-21: [StarCraft 2](https://starcraft.fandom.com/wiki/Hot
 ## Marks on the ground
 
 Agreed with the art director. Every unit has a thin ring in its side's own shape: broken for robots, leafy for nature.
-Shape carries the side, because the colours look alike to some colourblind players. The selection ring goes outside it,
+Shape carries the side, because the colours look alike to some colourblind players. The selection ring takes its place,
 in the player's marker colour, with dark edges that keep it apart from any ground.
 
 ## Using it from another module

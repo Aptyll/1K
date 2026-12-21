@@ -6,7 +6,7 @@ export default {
   id: 'controls-ring',
   kind: 'effect',
   parts: [
-    ...arc({ radius: 1, width: 0.21, top: 0.09, color: '#0b0d11', segments: 40 }),
-    ...arc({ radius: 1, width: 0.1, top: 0.1, color: '#ffffff', glow: 1, segments: 40 }),
+    ...arc({ radius: 1, width: 0.27, top: 0.09, color: '#0b0d11', segments: 40 }),
+    ...arc({ radius: 1, width: 0.15, top: 0.1, color: '#ffffff', glow: 1, segments: 40 }),
   ],
 } satisfies VisualDef;
