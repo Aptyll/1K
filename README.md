@@ -9,7 +9,7 @@ Everything here is placeholder content on a small custom WebGPU renderer, with n
     npm run dev      # play it, in a current Chrome or Edge
     npm run check    # everything the pull request check runs
 
-Move the camera with A and D, zoom with the wheel, and use the button to build.
+Move the camera with the left and right arrows, zoom with the wheel, and use the button to build.
 Open `?view=gallery` to look at every model, or `?view=gallery&only=robot-scout` for one.
 
 **Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing anything.**
