@@ -1,6 +1,6 @@
 import type { Audio, ControlFeedback, Game, InterfaceSound, ModuleInstance, Side } from '@contracts';
 import { LAND, TICKS_PER_SECOND } from '@contracts';
-import { Heat, cuesFor, hear } from './battle';
+import { Heat, cuesFor, hear, warningAt } from './battle';
 import type { Cue } from './battle';
 import { Conductor } from './conductor';
 import { Library } from './library';
@@ -66,6 +66,11 @@ export class AudioPlayer implements Audio {
     game.controls.onFeedback((feedback) => {
       const sound = FEEDBACK[feedback];
       if (sound) this.play(sound);
+    });
+    game.controls.onAlert((at) => {
+      const warning = warningAt(at, this.ownSide());
+      // Only the direction counts. A distant fight must not make its own warning faint.
+      if (warning) this.sound(warning.sound, warning.side, { pan: this.heardAt(at).pan });
     });
     // One place for every module's buttons, so that none of them has to ask.
     document.addEventListener('click', ({ target }) => {
@@ -150,12 +155,16 @@ export class AudioPlayer implements Audio {
     return this.localPlayer()?.control !== 'human';
   }
 
+  private heardAt(at: { x: number; z: number }) {
+    return hear(this.game!.controls.view, at, innerWidth / innerHeight);
+  }
+
   private cue({ sound, side, at, gain = 1, delay = 0 }: Cue): void {
     if (!at) {
       if (!this.isBackdrop()) this.sound(sound, side, { gain, delay });
       return;
     }
-    const heard = hear(this.game!.controls.view, at, innerWidth / innerHeight);
+    const heard = this.heardAt(at);
     this.sound(sound, side, { gain: gain * heard.gain, pan: heard.pan, delay: delay + Math.random() * SPREAD });
   }
 
