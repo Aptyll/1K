@@ -8,7 +8,7 @@ def specs():
     import pieces as h
     return dict(tree_large=(h.crook, {}), tree_medium=(h.crook, dict(H=4.3, R=1.08, r0=.29, lean=.5, fronds=8, seed=2, roots=5)),
         boulder=(h.boulder, dict(size=(2.6, 2.0, 1.7), seed=11)), outcrop=(h.outcrop, {}), curb=(h.curb, {}), sprouts=(h.sprouts, dict(seed=1)), bush=(h.bush, dict(size=.85, seed=1)), cluster=(h.cluster, dict(seed=3)), grass=(h.tuft, dict(seed=1)),
-        bank=(h.bank, {}), lane=(h.lane_sheet, {}), yard=(h.yard_sheet, {}))
+        bank=(h.bank, {}), road=(h.road, {}), road_b=(h.road, dict(variant=1)), yard_far=(h.yard, {}), yard_near=(h.yard, dict(y=-13.)), moss=(h.moss, {}), moss_long=(h.moss, dict(L=13, W=3.5, bend=-1.8, tail=.62)))
 # game budgets in triangles; ground pieces are cut light to begin with
 BUDGET = dict(tree_large=8500, tree_medium=6000, boulder=900, outcrop=1800, curb=1500, sprouts=1300, bush=2000, cluster=4600, bank=5000, grass=280)
 def light(o, k):
@@ -42,8 +42,5 @@ def meshes(names=None):
     names = names or list(specs())
     with ProcessPoolExecutor(3) as ex: R = list(ex.map(one, names))
     print({n: round(t, 1) for n, _, t in R if t}, flush=True); M = {n: m for n, m, _ in R}
-    import pieces as h
-    if "lane" in M: M["road"] = h.cut(M.pop("lane"), 0, 12, 16, 72, 0)
-    if "yard" in M: s = M.pop("yard"); M["yard_far"] = h.cut(s, 0, 12, 22, 40, 13); M["yard_near"] = h.cut(s, 0, 12, 22, 40, -13)
     return M
 if __name__ == "__main__": meshes()

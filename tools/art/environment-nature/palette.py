@@ -7,7 +7,7 @@ PAL = {k: h(v) for k, v in dict(
     leaf_cool="1d4142", leaf_mid="3a6a3e", leaf_warm="5f8540", leaf_tip="9cab58", leaf_under="1b3540",
     frond_dark="1c3f2b", frond_light="72894a",
     moss_dark="2a3829", moss_light="556542",
-    ground="33493a", ground_hi="42593b", ground_low="284239", deep="16303a",
+    ground="33493a", ground_hi="42603c", ground_edge="5f7a49", ground_low="284239", deep="16303a",
     stone_dark="3b393f", stone_light="827f7a",
-    flag_dark="3a4438", flag_light="4b5546",).items()}
+    flag_gap="2c262d", flag_dark="41393d", flag_light="54494a", flag_edge="6c5e59",).items()}
 MATS = {"bark": (.66, 0), "foliage": (.52, .08), "stone": (.62, .1), "ground-moss": (.85, 0)}

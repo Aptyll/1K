@@ -118,37 +118,44 @@ def curb(step=.025):
         return shade(lerp(g, ms, m[:, None]), edge, ao)
     v, fa, co = sculpt(f, (-3.7, -.5, -.12), (3.7, .5, .68), step, paint, ao=(.04, .1, .2, .4), crop=8); M = Mesh(); M.add(v, fa, co, "bark"); M.add([[-3.5, -.58, -.07], [3.5, -.58, -.07], [3.5, .58, -.07], [-3.5, .58, -.07]], [(3, 2, 1, 0)], col("ground") * .6, "ground-moss"); M.open = True; return M
 
-# ---------------- ground as one continuous sheet, cut into tiles ----------------
-def pnoise(X, Y, L, f, seed):
-    r = np.random.default_rng(seed); o = 0
-    for _ in range(9): a, b = r.integers(-f, f + 1, 2); o = o + np.sin(2 * np.pi * (a * X + b * Y) / L + r.uniform(0, 6.28))
-    return o / 4
-STRANDS = np.array([1.5, 1.95, 1.55, 2.05, 1.6, 1.85, 1.5]); STRANDS = STRANDS / STRANDS.sum() * 12
-STRAND_MID = np.cumsum(STRANDS) - STRANDS / 2 - 6
-def lane_sheet(L=12., n=360):
-    """The road the forest grew: broad flat roots lying side by side along the marching direction, worn smooth and skinned with moss. Joints are soft dips, not lines."""
-    g = np.arange(n) * L / n; X, Y = np.meshgrid(g, g); P = lambda f, s: pnoise(X, Y, L, f, s); ed = np.r_[0, np.cumsum(STRANDS)]; w = 2 * np.pi / L
-    d = np.full(X.shape, 9.); sid = np.zeros(X.shape, int)
-    for k, e in enumerate(ed): y = e + (.10 * np.sin(w * X + k * 1.9) + .03 * np.sin(2 * w * X + k * 2.7)) * (0 < k < len(ed) - 1); d = np.minimum(d, np.abs(Y - y)); sid += (Y > y)
-    sid = np.clip(sid - 1, 0, len(STRANDS) - 1); tint = np.random.default_rng(5).uniform(-1, 1, len(STRANDS))[sid]; dip = np.exp(-(d / .24) ** 2); side = smooth(3.4, 6, np.abs(Y - 6))
-    h = .016 * smooth(0, .8, d) - .026 * dip + .006 * P(3, 4); moss = np.clip(.15 + .75 * side + .55 * smooth(-.1, .7, P(4, 8) + .3 * P(9, 13)) + .30 * dip, 0, 1)
-    fib = np.sin(2 * np.pi * (Y * 2.6 + .35 * np.sin(w * X + sid) + .2 * np.sin(2 * w * X)))  # faint grain that follows the roots
-    base = lerp(col("flag_dark"), col("flag_light"), np.clip(.52 + .10 * tint + .035 * fib + .10 * P(3, 2), 0, 1)[..., None]); c = lerp(base, lerp(col("moss_dark"), col("moss_light"), .42), (.70 * moss)[..., None]) * (1 - .24 * dip)[..., None]
-    return h, c, L, n
-
-def yard_sheet(L=12., n=300, seed=5):
-    """Moss in two flat tones: long sweeping shapes with one clear edge, a little higher where lighter."""
-    g = np.arange(n) * L / n; X, Y = np.meshgrid(g, g); w = 2 * np.pi / L
-    q = np.sin(w * (Y + 1.5 * np.sin(w * X + .6)) + 1.0) + .42 * np.sin(w * (2 * X - Y) + 2.2) + .22 * np.sin(w * (X + 3 * Y) + seed); k = smooth(.32, .56, q); m = smooth(-1.04, -.80, q)
-    return .07 * smooth(.25, .85, q) - .03, lerp(lerp(col("ground_low"), col("ground"), m[..., None]), col("ground_hi"), k[..., None]), L, n
-
+# ---------------- ground: drawn shapes with real edges, so they stay crisp at any distance ----------------
+STRANDS = np.array([1.9, 2.5, 1.6, 2.4, 1.5, 2.1]); STRANDS = STRANDS / STRANDS.sum() * 12
+STRAND_EDGE = np.r_[0, np.cumsum(STRANDS)] - 6
+STRAND_MID = STRAND_EDGE[:-1] + STRANDS / 2
 STRIP = 7.0
-def cut(sheet, y0, h, nx, ny, y):
-    """One 7 m strip of a sheet as a light mesh, h deep and centred on y. The sheet's 12 m are squeezed into the strip, so it joins itself exactly."""
-    H, C, L, n = sheet; k = L / STRIP; gx, gy = np.linspace(0, STRIP, nx + 1), np.linspace(0, h, ny + 1); X, Y = np.meshgrid(gx, gy); uv = np.array([(Y.ravel() + y0) / L * n, X.ravel() * k / L * n])
-    S = lambda A: map_coordinates(A, uv, order=1, mode="grid-wrap"); e = L / n; dx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * e) * k; dy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * e)
-    M = Mesh(); m = nx + 1; a = (np.arange(ny)[:, None] * m + np.arange(nx)).ravel(); V = np.c_[X.ravel() - STRIP / 2, Y.ravel() - h / 2 + y, S(H)]; c = np.c_[S(C[..., 0]), S(C[..., 1]), S(C[..., 2])]; M.add(V, np.c_[a, a + 1, a + m + 1, a + m], c, "ground-moss")
-    M.normals = unit(np.c_[-S(dx), -S(dy), np.ones(len(V))]); return M
+def bands(M, normals, x, lines, tones):
+    """Flat bands between neighbouring lines (y, z along x). Each band has its own vertices, so its colours end in a hard edge."""
+    m = len(x); a = np.arange(m - 1)
+    for (y0, z0), (y1, z1), (c0, c1) in zip(lines[:-1], lines[1:], tones):
+        M.add(np.r_[np.c_[x, y0, z0], np.c_[x, y1, z1]], np.c_[a, a + 1, a + m + 1, a + m], np.r_[np.tile(c0, (m, 1)), np.tile(c1, (m, 1))], "ground-moss")
+        slope = (z1 - z0) / np.maximum(np.abs(y1 - y0), 1e-3); n = unit(np.c_[0 * x, -np.clip(slope, -.5, .5), 0 * x + 1]); normals += [n, n]
+
+def road(variant=0, nx=28):
+    """The road the forest grew: flat roots lying side by side, each lapping over the next, with one lit edge. Both variants join each other."""
+    x = np.linspace(-STRIP / 2, STRIP / 2, nx + 1); w = 2 * np.pi / STRIP; win = np.cos(np.pi * x / STRIP) ** 2; r = np.random.default_rng(20 + variant); share = np.random.default_rng(4); E = []
+    for k, e in enumerate(STRAND_EDGE):
+        inner = 0 < k < len(STRANDS); E.append(e + inner * (.09 * np.sin(w * x + share.uniform(0, 6.28)) + win * ((-1) ** (k + variant) * r.uniform(.3, .62) + .14 * np.sin(w * x + r.uniform(0, 6.28)))))
+    M = Mesh(); N = []; tint = np.array([-.5, .5, -.1, .9, .1, -.6])
+    for k in range(len(STRANDS)):
+        lo, hi = E[k], E[k + 1]; W = hi - lo; body = lerp(col("flag_dark"), col("flag_light"), .5 + .3 * tint[k]); z = lambda v: np.full(len(x), v)
+        lip = .075 + .025 * np.sin(w * x + k * 2)
+        lines = [(lo, z(-.03)), (lo + .10, z(-.005)), (lo + .38 * W, z(.02)), (hi - lip, z(.035)), (hi, z(.028))]
+        bands(M, N, x, lines, [(col("flag_gap"), col("flag_gap")), (body * .86, body), (body, body * 1.05), (col("flag_edge"), col("flag_edge"))])
+    M.normals = np.concatenate(N); return M
+
+def yard(y=13., d=12.):
+    """The floor of the valley: one calm tone. The moss shapes on it are pieces of their own."""
+    x = np.linspace(-STRIP / 2, STRIP / 2, 3); M = Mesh(); N = []; bands(M, N, x, [(0 * x + y - d / 2, 0 * x - .03), (0 * x + y + d / 2, 0 * x - .03)], [(col("ground"), col("ground"))]); M.normals = np.concatenate(N); return M
+
+def moss(L=10.5, W=4.6, bend=1.7, tail=.5, n=56):
+    """One broad sweep of moss: a fat round head that thins along a curve, with a drawn edge. Same gesture as the leaves."""
+    t = np.linspace(0, 1, n); P = np.c_[(t - .5) * L, bend * (np.sin(np.pi * t) - .6) + .5 * bend * t ** 2, 0 * t]; T = unit(np.gradient(P, axis=0)); S = np.c_[-T[:, 1], T[:, 0], 0 * t]
+    half = W / 2 * np.sqrt(np.clip(1 - (1 - np.clip(t / .3, 0, 1)) ** 2, 0, 1)) * (1 - (1 - tail) * smooth(.3, 1, t)) * np.sqrt(np.clip(1 - (1 - np.clip((1 - t) / .16, 0, 1)) ** 2, 0, 1)); wob = 1 + .07 * np.sin(9 * t + 1)
+    up = P + S * (half * wob)[:, None]; dn = P - S * (half * (2 - wob))[:, None]; mid = lambda k, z: np.c_[lerp(dn, up, k)[:, :2], np.full(n, z)]
+    rim = np.minimum(.13 / np.maximum(2 * half, .3), .4)[:, None]; M = Mesh(); N = []; a = np.arange(n - 1)
+    rows = [(mid(0, -.035), mid(rim * .8, .035), "ground_low", .8, -.5), (mid(rim * .8, .035), mid(1 - rim, .05), "ground_hi", 1., 0), (mid(1 - rim, .05), mid(1, .04), "ground_edge", 1., .2), (mid(1, .04), mid(1, -.035), "ground_low", .8, .5)]
+    for p, q, c, k, lean in rows: M.add(np.r_[p, q], np.c_[a, a + 1, a + n + 1, a + n], col(c) * k, "ground-moss"); v = unit(S * lean + [0, 0, 1]); N += [v, v]
+    M.normals = np.concatenate(N); return M
 
 # ---------------- supporting plants and set pieces ----------------
 from geo import tube

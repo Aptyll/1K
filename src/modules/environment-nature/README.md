@@ -5,10 +5,13 @@ Owner: thread "Build nature-side environment art"
 The ground, curbs, plants and rocks on every strip of land that nature holds, out to |z| = `FIELD.halfWidth`. It follows
 the border.
 
-- `nature-strip` is one 7 m strip with yards, `nature-bridge` the bare road of a bridge strip, and `nature-bank` the cliff
-  where the valley floor ends at the gorge. Each repeats without a visible seam.
-- The road is grown, not paved: flat roots lying side by side. It is the calmest thing on screen.
-- Plants are one family: big leaves laid along a curl. `plants.json` says where they stand, per strip and in turn. They keep
+- `nature-strip` and `nature-strip-b` take turns as 7 m strips with yards, `nature-bridge` is the bare road of a bridge
+  strip, and `nature-bank` the cliff where the valley floor ends at the gorge.
+- The road is grown, not paved: flat roots lapping over each other, bark brown so the lane stands apart from the green yard.
+- `nature-moss` and `nature-moss-long` are broad sweeps on the yard, laid over the joint between two strips to hide it.
+- Ground colours end in real edges of the mesh, never in a blend, so they stay crisp. Keep the heading of moss near 0: its
+  lit edge belongs on the far side.
+- Plants are one family: big leaves laid along a curl. `plants.json` says where they stand: `strips` per strip, `joints` across the joint with the strip before, in turn. They keep
   off the building plots, and nothing near the camera is taller than 1.2 m.
 - No scenery glows. Pink light means the core or a creature.
 - `tools/art/environment-nature/export.py` builds every `.glb`. Colours are in its `palette.py`. The vertex colour alpha of
