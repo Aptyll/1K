@@ -51,6 +51,13 @@ export const plotPosition = (plot: number): { x: number; z: number } => ({
   x: stripCentreX(plotStrip(plot)),
   z: PLOT_Z[plot % LAND.plotsPerStrip] ?? 0,
 });
+/** Kept small enough that a full base never hides the row behind it, or outshines the units. */
+const BUILDING_SCALE = { 1: 0.78, 2: 0.86, 3: 0.94 } as const;
+/** How a building stands on its plot: open towards the lane and the camera, turned a little towards the enemy. */
+export function buildingPose(side: Side, plot: number, level: 1 | 2 | 3): { position: Vec3; heading: number; scale: number } {
+  const { x, z } = plotPosition(plot);
+  return { position: [x, 0, z], heading: -sideSign(side) * 0.35, scale: BUILDING_SCALE[level] };
+}
 /** X of the border when robots hold this many strips. */
 export const borderX = (robotStrips: number): number => (robotStrips - LAND.strips / 2) * LAND.stripWidth;
 
