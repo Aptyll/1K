@@ -1,0 +1,43 @@
+# Takes a picture of the running game for every pull request, with its size and speed.
+name: preview
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Not in package.json, because cloud sessions already have it.
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps --only-shell chromium
+      - name: Picture of a match, and the size budgets
+        shell: bash
+        run: |
+          {
+            echo '## The game with this change'
+            echo
+            npm run --silent budgets || true
+            echo
+            echo 'One minute into a match between two bots. There is no graphics card here, so only the script time is meaningful.'
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          npm run --silent screenshot -- screenshots/match.png "seed=5&demo=60&stats=1" 6 --built | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        id: picture
+        with:
+          path: screenshots/match.png
+          archive: false
+      - run: echo "[Open the picture](${{ steps.picture.outputs.artifact-url }})" >> "$GITHUB_STEP_SUMMARY"

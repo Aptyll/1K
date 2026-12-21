@@ -16,12 +16,12 @@ export const FIELD = {
   /** The field runs from x = -halfLength to +halfLength. */
   halfLength: 60,
   /** Units fight inside |z| <= laneHalfWidth. */
-  laneHalfWidth: 10,
+  laneHalfWidth: 6,
   /**
-   * The battlefield module dresses |z| <= halfWidth, and the environment
-   * modules dress everything beyond it on their own half (robots x < 0, nature x > 0).
+   * Each environment module dresses the lane and yards, |z| <= halfWidth, on its
+   * own half (robots x < 0, nature x > 0). The battlefield module dresses what lies beyond.
    */
-  halfWidth: 18,
+  halfWidth: 19,
   /** Bases stand at x = -baseX (robots) and x = +baseX (nature). */
   baseX: 50,
 } as const;
@@ -35,7 +35,7 @@ export const sideSign = (side: Side): -1 | 1 => (side === 'robots' ? -1 : 1);
 export function buildSlotPosition(side: Side, slot: number): { x: number; z: number } {
   const column = slot % 6;
   const nearCamera = slot >= 6;
-  return { x: sideSign(side) * (44 - column * 6), z: nearCamera ? 14 : -14 };
+  return { x: sideSign(side) * (44 - column * 6), z: nearCamera ? 10 : -10 };
 }
 
 /** Heading that faces a ground direction. */

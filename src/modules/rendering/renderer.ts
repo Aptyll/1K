@@ -1,4 +1,4 @@
-import type { CameraView, DrawItem, LightingState, Renderer, SettingsStore, ShapePart, VisualDef } from '@contracts';
+import type { CameraView, DrawItem, LightingState, Renderer, SettingsStore, ShapePart, VisualDef, VisualKind } from '@contracts';
 import { meshFromGlb } from './glb';
 import { itemMatrix, viewProjection } from './matrix';
 import { FLOATS_PER_VERTEX, meshFromParts } from './mesh';
@@ -12,6 +12,9 @@ const FLOATS_PER_INSTANCE = 20;
 const GLOBALS_FLOATS = 40;
 const MISSING = 'missing';
 const MISSING_PARTS: ShapePart[] = [{ shape: 'box', size: [1, 1, 1], at: [0, 0.5, 0], color: '#ff00ff', glow: 1 }];
+
+const STAND_IN = 'stand-in';
+const STAND_IN_PARTS: ShapePart[] = [{ shape: 'sphere', size: [0.9, 1.6, 0.9], at: [0, 0.8, 0], color: '#8a93a0' }];
 
 interface GpuMesh {
   vertices: GPUBuffer;
@@ -73,6 +76,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
   const statics = new Set<{ visual: string; data: Float32Array }[]>();
   let drawn: { visual: string; data: Float32Array }[] = [];
   const reported = new Set<string>();
+  const loading = new Map<string, VisualKind>();
 
   let instances = new Float32Array(0);
   let instanceBuffer: GPUBuffer | undefined;
@@ -92,9 +96,13 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     });
   }
   upload(MISSING, meshFromParts(MISSING_PARTS));
+  upload(STAND_IN, meshFromParts(STAND_IN_PARTS));
 
-  function meshIdFor(visual: string): string {
+  /** The mesh to draw for a visual, or null to leave it out while it loads. */
+  function meshIdFor(visual: string): string | null {
     if (meshes.has(visual)) return visual;
+    const kind = loading.get(visual);
+    if (kind) return kind === 'unit' || kind === 'building' ? STAND_IN : null;
     if (!reported.has(visual)) console.error(`No visual called "${visual}" is loaded`);
     reported.add(visual);
     return MISSING;
@@ -152,6 +160,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     },
 
     async load(visuals) {
+      for (const { id, kind } of visuals) loading.set(id, kind);
       await Promise.all(
         visuals.map(async (visual) => {
           try {
@@ -159,6 +168,8 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
           } catch (error) {
             reported.add(visual.id);
             console.error(`Could not load "${visual.id}":`, error);
+          } finally {
+            loading.delete(visual.id);
           }
         }),
       );
@@ -170,6 +181,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
       for (const group of [...statics, drawn]) {
         for (const { visual, data } of group) {
           const id = meshIdFor(visual);
+          if (!id) continue;
           const batch = batches.get(id);
           if (batch) batch.push(data);
           else batches.set(id, [data]);
