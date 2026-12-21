@@ -1,5 +1,6 @@
-import { FIELD, buildSlotPosition, sideSign } from '@contracts';
-import type { MatchState, Side } from '@contracts';
+import { FIELD, plotPosition, sideSign } from '@contracts';
+import type { Controls, MatchState, Side } from '@contracts';
+import { cameraCorners } from './camera-corners';
 import { fromHtml, part } from './dom';
 import type { HudView } from './match-view';
 
@@ -7,13 +8,15 @@ const SIDES = ['robots', 'nature'] as const;
 const LAND: Record<Side, string> = { robots: '#4a515d', nature: '#2c4a35' };
 const ROAD: Record<Side, string> = { robots: '#697180', nature: '#426a4a' };
 const MARK: Record<Side, string> = { robots: '#fff3dc', nature: '#74e08c' };
+const FRONT: Record<Side, string> = { robots: '#f0762f', nature: '#ff6db6' };
 const OUTLINE = '#12161c';
 
 /**
  * Bottom left: the whole field from above. Robots are squares and nature is
- * round, so the sides differ by more than colour.
+ * round, so the sides differ by more than colour. Left click or drag moves the
+ * camera, and other clicks go to the selection, as on the field.
  */
-export function createMinimap(): { element: HTMLElement; update(match: Readonly<MatchState>, view: HudView): void } {
+export function createMinimap(controls: Controls): { element: HTMLElement; update(match: Readonly<MatchState>, view: HudView): void } {
   const element = fromHtml(
     '<section class="minimap plate" aria-label="Minimap"><canvas data-part="map"></canvas></section>',
   );
@@ -27,6 +30,29 @@ export function createMinimap(): { element: HTMLElement; update(match: Readonly<
     width = Math.round(entry!.contentRect.width * devicePixelRatio);
     height = Math.round(entry!.contentRect.height * devicePixelRatio);
   }).observe(canvas);
+
+  const groundAt = ({ clientX, clientY }: PointerEvent): { x: number; z: number } => {
+    const box = canvas.getBoundingClientRect();
+    const across = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
+    const down = Math.min(1, Math.max(0, (clientY - box.top) / box.height));
+    return { x: (across * 2 - 1) * FIELD.halfLength, z: (down * 2 - 1) * FIELD.halfWidth };
+  };
+  let movingCamera = false;
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 && event.button !== 2) return;
+    const { x, z } = groundAt(event);
+    if (controls.clickGround(x, z, event.button === 0 ? 'left' : 'right', event.shiftKey)) return;
+    movingCamera = true;
+    canvas.setPointerCapture(event.pointerId);
+    controls.lookAt(x, z);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!movingCamera) return;
+    const { x, z } = groundAt(event);
+    controls.lookAt(x, z);
+  });
+  canvas.addEventListener('lostpointercapture', () => (movingCamera = false));
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
   /** Draws every mark of a side at once, with a dark edge that keeps a crowd readable. */
   function marks(side: Side, size: number, points: Iterable<{ x: number; z: number }>, edge: number): void {
@@ -49,7 +75,8 @@ export function createMinimap(): { element: HTMLElement; update(match: Readonly<
   return {
     element,
     update(match, { frontX, pushX, stripEdges }) {
-      const state = `${match.tick} ${width} ${height}`;
+      const { eye, target, fovY } = controls.view;
+      const state = [match.tick, width, height, ...eye, ...target, fovY].join();
       if (state === drawn || !width) return;
       drawn = state;
       if (canvas.width !== width || canvas.height !== height) {
@@ -71,13 +98,25 @@ export function createMinimap(): { element: HTMLElement; update(match: Readonly<
       for (const x of stripEdges) context.fillRect(x - 0.2, -FIELD.laneHalfWidth, 0.4, 2 * FIELD.laneHalfWidth);
       context.fillStyle = 'rgb(255 255 255 / 0.35)';
       context.fillRect(frontX, -FIELD.halfWidth, pushX - frontX, 2 * FIELD.halfWidth);
-      context.fillStyle = '#fff';
-      context.fillRect(frontX - 0.4, -FIELD.halfWidth, 0.8, 2 * FIELD.halfWidth);
+      // In the colours of the scoreboard's marker, so that it is not mistaken for the camera's outline.
+      context.fillStyle = FRONT.robots;
+      context.fillRect(frontX - 0.9, -FIELD.halfWidth, 0.9, 2 * FIELD.halfWidth);
+      context.fillStyle = FRONT.nature;
+      context.fillRect(frontX, -FIELD.halfWidth, 0.9, 2 * FIELD.halfWidth);
       for (const side of SIDES) {
         marks(side, 8, [{ x: sideSign(side) * FIELD.baseX, z: 0 }], 0.8);
-        marks(side, 3.4, match.buildings.filter((b) => b.side === side).map((b) => buildSlotPosition(side, b.slot)), 0.5);
+        marks(side, 3.4, match.buildings.filter((b) => b.side === side).map((b) => plotPosition(b.plot)), 0.5);
         marks(side, 2, match.units.filter((unit) => unit.side === side), 0.4);
       }
+      context.beginPath();
+      for (const { x, z } of cameraCorners(controls.view, innerWidth / innerHeight)) context.lineTo(x, z);
+      context.closePath();
+      context.lineWidth = 1.8;
+      context.strokeStyle = OUTLINE;
+      context.stroke();
+      context.lineWidth = 0.8;
+      context.strokeStyle = '#fff';
+      context.stroke();
     },
   };
 }
