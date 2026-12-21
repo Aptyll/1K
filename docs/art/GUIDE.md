@@ -17,7 +17,7 @@ Test every unit and building against one idea: robots are **assembled**, nature 
 | Meadow, lighter patches | `#586539`, `#606D3D` |
 | Rock | `#6E675E`, `#5C564F` |
 | Bushes | `#4D5A30`, `#586234` |
-| Tree crowns, trunks | `#695936` to `#7C6A42`, `#54443A` |
+| Tree crowns, trunks | `#6B5D2C`, `#776830` and `#837337`, `#54443A` |
 | Water | `#2F6470` |
 
 Nothing in the world is as light as a robot or as vivid as a creature. Trees are a muted ochre: golden enough that creatures never blend into them, dull enough that they never compete with a robot's heart. No scenery glows.
