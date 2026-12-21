@@ -1,10 +1,14 @@
-import type { Vec3 } from '@contracts';
+import type { UnitState, Vec3 } from '@contracts';
 
 /**
- * Linear RGB. The art guide allows robots one glow colour, amber.
- * Tone mapping pales anything much above 1, so only the hot core goes there.
+ * Linear RGB, from the art guide: violet is working light, such as shots and
+ * shields, and amber is hearts and power. Tone mapping pales anything much
+ * above 1, so only a hot core goes far beyond it.
  */
-export const HOT: Vec3 = [3.2, 2, 0.6];
-export const AMBER: Vec3 = [1.1, 0.36, 0.01];
-export const EMBER: Vec3 = [0.8, 0.12, 0.005];
-export const SMOKE: Vec3 = [0.03, 0.033, 0.04];
+export const VIOLET: Vec3 = [0.42, 0.28, 1.5];
+export const VIOLET_HOT: Vec3 = [3.4, 3, 5];
+export const AMBER: Vec3 = [1.2, 0.36, 0.01];
+export const AMBER_HOT: Vec3 = [3.4, 1.9, 0.5];
+
+/** 1 for a light unit, up to 2.4 for a giant. A stand-in until visuals say how big they are. */
+export const sizeOf = ({ maxHp }: Readonly<UnitState>): number => Math.min(2.4, Math.max(1, Math.sqrt(maxHp / 60)));

@@ -3,7 +3,7 @@ import { normalize, viewProjection } from './matrix';
 import shaderSource from './sprites.wgsl?raw';
 
 /** Same order as the shape numbers in sprites.wgsl. */
-const SHAPES: readonly SpriteShape[] = ['glow', 'disc', 'ring', 'arc', 'plate', 'frame', 'brackets', 'streak', 'spike', 'leaf'];
+const SHAPES: readonly SpriteShape[] = ['glow', 'disc', 'ring', 'arc', 'plate', 'band', 'frame', 'brackets', 'streak', 'spike', 'leaf'];
 const FACING = { camera: 0, along: 1, fixed: 2 } as const;
 export const FLOATS_PER_SPRITE = 28;
 const VIEW_FLOATS = 20;
