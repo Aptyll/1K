@@ -69,7 +69,7 @@ export interface HudView {
   coreUnderAttack: boolean;
   notice: Notice | null;
   winner: Side | 'draw' | null;
-  /** Once the match is over. Null too if part of it went by unseen. */
+  /** Once the match is over. Null too if it was very short, or if part of it went by unseen. */
   story: Story | null;
   /** The next harder computer, to offer after a win. Null if there is none, or if other people play too. */
   harder: Difficulty | null;

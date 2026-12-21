@@ -7,8 +7,10 @@ const UNSEEN = TICKS_PER_SECOND;
 const BLOW_COUNTS = 2;
 /** Leftover gold is worth a word from this share of all the player had, and this many of the dearest building. */
 const UNSPENT = { share: 0.2, buildings: 2 };
-/** So much more gold on one side decides a match on its own. */
-const RICHER = 1.25;
+/** So much more gold on one side decides a match on its own: this many times as much, and at least this much more. */
+const RICHER = { times: 1.25, by: 300 };
+/** A match that ends sooner, in seconds, was given up before there was anything to tell. */
+const TOO_SHORT = 120;
 
 const PLURAL: Record<Role, string> = { tank: 'tanks', runner: 'runners', shooter: 'shooters', giant: 'giants', harvester: 'harvesters' };
 const enemyOf = (side: Side): Side => (side === 'robots' ? 'nature' : 'robots');
@@ -80,9 +82,9 @@ export class MatchStory {
     }
   }
 
-  /** Null if part of the match went by unseen. */
+  /** Null if part of the match went by unseen, or if there was hardly a match. */
   tell({ tick, endsAtTick, winner, players }: Pick<MatchState, 'tick' | 'endsAtTick' | 'winner' | 'players'>): Story | null {
-    if (!this.complete || tick === 0) return null;
+    if (!this.complete || tick < TOO_SHORT * TICKS_PER_SECOND) return null;
     const facts = (side: Side): SideFacts => {
       const team = players.filter((player) => player.side === side);
       return {
@@ -111,14 +113,14 @@ export class MatchStory {
     if (winner === side) {
       const beaten = this.beaten(enemy);
       if (beaten) return `Your ${PLURAL[beaten.by]} took down most of their ${PLURAL[beaten.role]}`;
-      return facts[side].goldSpent > facts[enemy].goldSpent * RICHER ? 'You put more gold into your army than they did' : null;
+      return isRicher(facts[side], facts[enemy]) ? 'You put more gold into your army than they did' : null;
     }
     const spent = this.spentBy.get(id) ?? 0;
     const dearest = Math.max(...this.options.map(({ cost }) => cost));
     if (gold >= dearest * UNSPENT.buildings && gold >= (gold + spent) * UNSPENT.share) {
       return `You had ${number.format(Math.floor(gold))} gold unspent. Upgraded buildings send more units`;
     }
-    if (facts[enemy].goldSpent > facts[side].goldSpent * RICHER) {
+    if (isRicher(facts[enemy], facts[side])) {
       return `They spent ${number.format(facts[enemy].goldSpent - facts[side].goldSpent)} more gold than you. Harvesters pay every wave`;
     }
     const beaten = this.beaten(side);
@@ -143,6 +145,9 @@ export class MatchStory {
     return null;
   }
 }
+
+const isRicher = (one: SideFacts, other: SideFacts): boolean =>
+  one.goldSpent > other.goldSpent * RICHER.times && one.goldSpent - other.goldSpent >= RICHER.by;
 
 function add<Key>(counts: Map<Key, number>, key: Key): void {
   counts.set(key, (counts.get(key) ?? 0) + 1);

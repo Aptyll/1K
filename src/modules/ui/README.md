@@ -16,7 +16,7 @@ What a player reads during a match. It takes the mouse only on the minimap, the 
 | Bottom centre and right | Left free for `src/modules/build-panel/` |
 
 - **`match-view.ts`** turns the match into what the HUD shows. When the rules change, change only this file.
-- **`match-story.ts`** counts during the match, and picks the one reason to name at the end. What the player can change comes first.
+- **`match-story.ts`** counts during the match, and picks the one reason to name at the end. What the player can change comes first. Says nothing about a match of under two minutes.
 - **`hud.css`** sets the shared look on `:root`. Other interface modules may use the `--hud-*` variables.
   Size everything in multiples of `--hud-u`, which is 1 px on a 1080p screen.
 - **Telling sides apart:** robots are cream, square and cut at the corners. Nature is green, round and
