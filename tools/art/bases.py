@@ -29,7 +29,7 @@ JADE, JADE_DEEP, JADE_LIGHT, PLUM, PLUM_LIGHT, LIME, PINK = (
 
 # Roughness and glow of each material. Colour comes from the vertices.
 SURFACES = {"pearl": .28, "paint": .42, "graphite": .5, "leaf": .45, "wood": .7}
-GLOWS = {"glow-sun": 1.25, "glow-seed": 1.9, "glow-violet": 2.2}
+GLOWS = {"glow-sun": 1.25, "glow-seed": 1.9, "glow-violet": 2.2, "glow-nectar": 1.35}
 
 # Where the hearts are. src/modules/bases/layout.ts repeats these for effects.
 SUN, SUN_RADIUS, SUN_TILT = Vector((0, 0, 3.02)), .8, math.radians(36)
@@ -502,8 +502,8 @@ def materials():
             continue
         b.inputs["Base Color"].default_value = (0, 0, 0, 1)
         b.inputs["Emission Strength"].default_value = GLOWS[name]
-        if name == "glow-violet":
-            b.inputs["Emission Color"].default_value = (*rgb("#8A78F0"), 1)
+        if name in ("glow-violet", "glow-nectar"):
+            b.inputs["Emission Color"].default_value = (*rgb("#8A78F0" if name == "glow-violet" else "#D6EE4E"), 1)
             continue
         # lower strip: the heart, from its edge to its middle. Upper strip: what peels off it, from root to tip.
         strips = {"glow-sun": ([(0, "#E2480A"), (.3, "#FF7A12"), (.62, "#FFB52E"), (.88, "#FFE07A"), (1, "#FFF3C4")],

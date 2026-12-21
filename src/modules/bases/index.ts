@@ -1,4 +1,4 @@
-import { FIELD, plotPosition, headingOf, sideSign } from '@contracts';
+import { FIELD, plotPosition, sideSign } from '@contracts';
 import type { GameModule, Side, Vec3 } from '@contracts';
 import { ShieldTracker } from './shields';
 import { SUN_HEIGHT, sunPose } from './sun';
@@ -11,8 +11,8 @@ const CORES = {
 const SIDES = ['robots', 'nature'] as const;
 const corePosition = (side: Side): Vec3 => [sideSign(side) * FIELD.baseX, 0, 0];
 
-/** Everything else a side builds faces the enemy. */
-const facingEnemy = (side: Side): number => headingOf(-sideSign(side), 0);
+/** Buildings open towards the lane and the camera, turned a little towards the enemy. */
+const buildingHeading = (side: Side): number => -sideSign(side) * 0.35;
 
 /** Slow pulse while a core cannot be hurt. */
 const safeTint = (time: number): Vec3 => {
@@ -44,7 +44,7 @@ export default {
 
         for (const { type, side, plot, level } of match.buildings) {
           const { x, z } = plotPosition(plot);
-          scene.draw({ visual: type, position: [x, 0, z], heading: facingEnemy(side), scale: 0.8 + level * 0.1 });
+          scene.draw({ visual: type, position: [x, 0, z], heading: buildingHeading(side), scale: 0.8 + level * 0.1 });
         }
       },
     };
