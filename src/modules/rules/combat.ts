@@ -1,6 +1,7 @@
 import { FIELD, LAND, TICKS_PER_SECOND, borderX, plotPosition, sideSign } from '@contracts';
 import type { BuildingState, MatchEvent, MatchState, Side, UnitState } from '@contracts';
 import { enemyOf, forwardOf, SIDES } from './land';
+import { nextOrder } from './orders';
 import { TUNING } from './tuning';
 import type { UnitRole, UnitStats } from './tuning';
 
@@ -42,6 +43,7 @@ export const corePosition = (side: Side): Point => ({ x: sideSign(side) * FIELD.
 /** Moves every unit, resolves every attack and lets the cores shoot. */
 export class Combat {
   private buckets: Fighter[][] = [];
+  private byId = new Map<number, Fighter>();
   private coreWait: Record<Side, number> = { robots: 0, nature: 0 };
 
   constructor(
@@ -51,6 +53,7 @@ export class Combat {
 
   step(fighters: readonly Fighter[]): void {
     this.buckets = Array.from({ length: BUCKETS }, () => []);
+    this.byId = new Map(fighters.map((f) => [f.unit.id, f]));
     for (const f of fighters) this.buckets[cellOf(f.unit.x)]!.push(f);
     // Alternate the order, so that neither side gains from going first.
     const even = this.state.tick % 2 === 0;
@@ -82,12 +85,13 @@ export class Combat {
     unit.x = clamp(unit.x, MIN_X + 1, FIELD.halfLength - 1);
     unit.z = clamp(unit.z, -EDGE_Z, EDGE_Z);
 
-    if ((unit.order === 'move' || unit.order === 'march') && unit.goal && distance(unit, unit.goal) < 1) unit.order = 'guard';
+    if ((unit.order === 'move' || unit.order === 'march') && unit.goal && distance(unit, unit.goal) < 1) nextOrder(unit);
   }
 
   /** Attacks if it can. Returns where to walk, or null to stand still. */
   private fight(f: Fighter): Point | null {
     const { unit, stats } = f;
+    if (unit.order === 'focus') return this.focus(f);
     const post = unit.order === 'guard' ? unit.goal : null;
     const enemy = this.pickTarget(f);
     if (enemy) {
@@ -112,6 +116,27 @@ export class Combat {
     }
     if (unit.order === 'march') return unit.goal ?? { x: unit.x + forwardOf(unit.side) * 10, z: f.laneZ };
     return post && distance(unit, post) > 1.5 ? post : null;
+  }
+
+  /** Attacks the ordered target only, and walks after it. */
+  private focus(f: Fighter): Point | null {
+    const { unit, stats } = f;
+    const enemy = this.byId.get(unit.targetId!);
+    const building = enemy ? undefined : this.state.buildings.find(({ id }) => id === unit.targetId);
+    const hp = (enemy?.unit ?? building)?.hp ?? 0;
+    if (hp <= 0) {
+      nextOrder(unit);
+      return null;
+    }
+    const { x, z } = enemy ? enemy.unit : plotPosition(building!.plot);
+    unit.goal = { x, z };
+    if (distance(unit, unit.goal) > stats.range + stats.radius + (enemy ? enemy.stats.radius : BUILDING_RADIUS)) return unit.goal;
+    this.face(unit, unit.goal);
+    unit.action = 'attack';
+    if (f.wait > 0) return null;
+    if (enemy) this.attackUnit(f, enemy);
+    else this.attackSolid(f, { x, z, radius: BUILDING_RADIUS, building: building! });
+    return null;
   }
 
   private pickTarget(f: Fighter): Fighter | null {

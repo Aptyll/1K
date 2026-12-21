@@ -3,7 +3,7 @@ import type { ClientMessage, Command, LobbyAction, LoggedCommand, MatchSetup, Se
 
 /** How long somebody may be gone, for example to reload the page, and keep their seat. */
 export const AWAY_MS = 15_000;
-const MAX_MATCH_MS = 90 * 60_000;
+export const MAX_MATCH_MS = 90 * 60_000;
 const MAX_CHAT = 200;
 
 interface Match {
@@ -72,6 +72,9 @@ export class Room {
       match.present.add(who.id);
       this.setControl(who.id, 'human');
       this.send(who.id, { type: 'match', setup: match.setup, closedTicks: match.closedTicks, log: match.log });
+    } else {
+      // They may still be looking at a match that ended while they were away, or with a restart of the server.
+      this.send(who.id, { type: 'match-closed', reason: 'That match is no longer running.' });
     }
     return null;
   }
@@ -122,6 +125,9 @@ export class Room {
     if (!match) return;
     const now = this.clock();
     if (now - match.startedAt > MAX_MATCH_MS) {
+      for (const id of match.present) {
+        this.send(id, { type: 'match-closed', reason: 'The match was stopped after 90 minutes.' });
+      }
       this.match = null;
       return;
     }

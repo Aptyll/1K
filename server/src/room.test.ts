@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import type { ClientMessage, LobbyAction, ServerMessage } from '@contracts';
+import type { ClientMessage, Command, LobbyAction, ServerMessage } from '@contracts';
 import { readMessage } from './check';
-import { AWAY_MS, Room } from './room';
+import { AWAY_MS, MAX_MATCH_MS, Room } from './room';
 
 function setUp() {
   let now = 0;
@@ -123,23 +123,50 @@ test('a removed player is told, and cannot act any more', () => {
   expect(JSON.stringify(room.state)).not.toContain('Ghost');
 });
 
+test('every command a player can give arrives complete', () => {
+  const playerId = 'ann-ann-ann';
+  // The type check fails here when a command or an optional field is added, as a reminder to let it through in check.ts.
+  const commands: { [T in Exclude<Command['type'], 'set-control'>]: Required<Extract<Command, { type: T }>> } = {
+    build: { type: 'build', playerId, building: 'robot-foundry', plot: 3 },
+    upgrade: { type: 'upgrade', playerId, buildingId: 5 },
+    sell: { type: 'sell', playerId, buildingId: 5 },
+    order: { type: 'order', playerId, unitIds: [1, 2], order: 'attack', x: 3, z: -4.5, targetId: 9, queued: true },
+    rally: { type: 'rally', playerId, buildingIds: [5], point: { x: 1, z: 2 } },
+    surrender: { type: 'surrender', playerId },
+  };
+  const smaller: Command[] = [
+    { type: 'order', playerId, unitIds: [1], order: 'stop' },
+    { type: 'rally', playerId, buildingIds: [5], point: null },
+  ];
+  for (const command of [...Object.values(commands), ...smaller]) {
+    const message: ClientMessage = { type: 'command', command };
+    expect(readMessage(JSON.stringify(message), playerId)).toStrictEqual(message);
+  }
+});
+
+test('nobody is left in a match that the server stopped', () => {
+  const { room, player, last, pass } = setUpMatch();
+  pass(MAX_MATCH_MS + 1);
+  expect(room.playing).toBe(false);
+  expect(last('ann', 'match-closed')!.reason).toMatch(/90 minutes/);
+  room.dropped('bob');
+  room.enter(player('bob'));
+  expect(last('bob', 'match-closed')!.reason).toMatch(/no longer running/);
+});
+
 test('messages are rebuilt, so nobody can act for somebody else or send rubbish', () => {
   const read = (message: unknown) => readMessage(JSON.stringify(message), 'ann-ann-ann');
   const command = { type: 'build', playerId: 'bob', building: 'b', plot: 1, extra: 1 };
   expect(read({ type: 'command', command })).toEqual({
     type: 'command', command: { type: 'build', playerId: 'ann-ann-ann', building: 'b', plot: 1 },
   } satisfies ClientMessage);
-  for (const good of [
-    { type: 'order', playerId: 'ann-ann-ann', unitIds: [1, 2], order: 'attack', x: 3, z: -4.5 },
-    { type: 'order', playerId: 'ann-ann-ann', unitIds: [1], order: 'stop' },
-    { type: 'rally', playerId: 'ann-ann-ann', buildingIds: [5], point: null },
-    { type: 'sell', playerId: 'ann-ann-ann', buildingId: 5 },
-  ]) expect(read({ type: 'command', command: good })).toEqual({ type: 'command', command: good });
   for (const bad of [
     null, [], 'x', { type: 'nope' }, { type: 'command' },
     { type: 'command', command: { ...command, plot: 'x' } },
     { type: 'command', command: { type: 'order', unitIds: null, order: 'move' } },
     { type: 'command', command: { type: 'order', unitIds: [1], order: 'attack', x: 1e9, z: 0 } },
+    { type: 'command', command: { type: 'order', unitIds: [1], order: 'attack', targetId: 1.5 } },
+    { type: 'command', command: { type: 'order', unitIds: [1], order: 'stop', queued: 'yes' } },
     { type: 'command', command: { type: 'set-control', playerId: 'bob', control: 'bot' } },
     { type: 'lobby', action: { type: 'mode', mode: 'toString' } },
     { type: 'hello', version: 1, id: 'computer-1', secret: 'x'.repeat(30), name: 'a' },

@@ -1,6 +1,6 @@
-import { PLOT_COUNT, headingOf, plotPosition, sideSign } from '@contracts';
+import { PLOT_COUNT, plotPosition } from '@contracts';
 import type {
-  ActionId, CameraInput, CameraView, Command, ControlFeedback, Controls, Frame, Game, PointerMode, SettingsStore, Side, Vec3,
+  ActionId, CameraInput, CameraView, Command, ControlFeedback, Controls, Frame, Game, PointerMode, SettingsStore, Vec3,
 } from '@contracts';
 import { ACTIONS, buildingActions } from './actions';
 import { Bindings } from './bindings';
@@ -278,7 +278,7 @@ export class ControlsService implements Controls {
     const projection = this.projection();
     if (this.mode.type !== 'select') {
       const ground = projection.toGround(x, y);
-      if (ground) this.confirm(ground, event.shiftKey);
+      if (ground) this.confirm(ground, event.shiftKey, projection.pick(this.all(), x, y));
       return;
     }
     const target = projection.pick(this.all(), x, y);
@@ -300,7 +300,7 @@ export class ControlsService implements Controls {
   }
 
   /** The left click that finishes an order or places a building. */
-  private confirm(ground: Point, more: boolean): void {
+  private confirm(ground: Point, more: boolean, target: Target | null = null): void {
     const { mode } = this;
     if (mode.type === 'place') {
       const player = this.player();
@@ -311,21 +311,22 @@ export class ControlsService implements Controls {
       this.send({ type: 'build', building, plot });
       this.say('place');
     } else if (mode.type !== 'select') {
-      this.order(mode.type === 'move' ? 'move' : 'attack', ground);
+      const enemy = mode.type === 'attack-move' && target && !target.friendly ? target : null;
+      this.order(mode.type === 'move' ? 'move' : 'attack', enemy ?? ground, { target: enemy, queued: more });
     }
     if (!more) this.setMode({ type: 'select' });
   }
 
-  private rightClick(x: number, y: number, _event: PointerEvent): void {
+  private rightClick(x: number, y: number, event: PointerEvent): void {
     if (this.stopTargeting()) return;
     const projection = this.projection();
     const ground = projection.toGround(x, y);
-    if (ground) this.contextOrder(ground, projection.pick(this.all(), x, y));
+    if (ground) this.contextOrder(ground, projection.pick(this.all(), x, y), event.shiftKey);
   }
 
   clickGround(x: number, z: number, button: 'left' | 'right', queued: boolean): boolean {
     if (button === 'right') {
-      if (!this.stopTargeting()) this.contextOrder({ x, z }, null);
+      if (!this.stopTargeting()) this.contextOrder({ x, z }, null, queued);
       return true;
     }
     if (this.mode.type === 'select') return false;
@@ -334,10 +335,10 @@ export class ControlsService implements Controls {
   }
 
   /** What a right click means: attack an enemy, move to the ground, or set where new units gather. */
-  private contextOrder(ground: Point, target: Target | null): void {
+  private contextOrder(ground: Point, target: Target | null, queued: boolean): void {
     if (this.ownUnits().length) {
-      const enemy = target && !target.friendly;
-      return this.order(enemy ? 'attack' : 'move', enemy ? target : ground);
+      const enemy = target && !target.friendly ? target : null;
+      return this.order(enemy || this.isEnemyBase(ground) ? 'attack' : 'move', enemy ?? ground, { target: enemy, queued });
     }
     const buildings = this.ownBuildings().map(({ id }) => id);
     if (!buildings.length) return;
@@ -374,15 +375,23 @@ export class ControlsService implements Controls {
     if (player) this.game!.send({ ...command, playerId: player.id } as Command);
   }
 
-  private order(order: 'move' | 'attack' | 'hold' | 'stop', at?: Point): void {
+  private order(
+    order: 'move' | 'attack' | 'hold' | 'stop',
+    at?: Point,
+    { target = null, queued = false }: { target?: Target | null; queued?: boolean } = {},
+  ): void {
     const unitIds = this.ownUnits().map(({ id }) => id);
     if (!unitIds.length) return;
     this.say(order === 'attack' ? 'attack' : 'order');
     if (!at) return this.send({ type: 'order', unitIds, order });
-    const enemyBase = basePosition(this.player()!.side === 'robots' ? 'nature' : 'robots');
-    const onBase = order === 'attack' && Math.hypot(at.x - enemyBase.x, at.z - enemyBase.z) < BASE_RADIUS;
-    this.send({ type: 'order', unitIds, order, ...(onBase ? {} : { x: at.x, z: at.z }) });
+    const onBase = order === 'attack' && !target && this.isEnemyBase(at);
+    this.send({ type: 'order', unitIds, order, ...(onBase ? {} : { x: at.x, z: at.z }), ...(target && { targetId: target.id }), ...(queued && { queued: true as const }) });
     this.mark(at, order === 'attack');
+  }
+
+  private isEnemyBase({ x, z }: Point): boolean {
+    const base = basePosition(this.player()!.side === 'robots' ? 'nature' : 'robots');
+    return Math.hypot(x - base.x, z - base.z) < BASE_RADIUS;
   }
 
   private mark({ x, z }: Point, hostile: boolean): void {
@@ -463,7 +472,6 @@ export class ControlsService implements Controls {
       this.alert(x, z);
     }
     this.drawSelection(dt);
-    if (this.mode.type === 'place' && player) this.drawPlacement(this.mode.building, player.side);
 
     const { healthBars } = this.settings.current.gameplay;
     const all = healthBars === 'always' || this.isHeld('health-bars');
@@ -502,18 +510,6 @@ export class ControlsService implements Controls {
       if (left > 0) scene.draw({ visual: 'controls-ring', position: [marker.x, 0, marker.z], scale: 1.4 * left, tint: marker.hostile ? enemy : own });
     }
     this.markers = this.markers.filter(({ age }) => age < MARKER_SECONDS);
-  }
-
-  private drawPlacement(building: string, side: Side): void {
-    const { scene } = this.game!;
-    const chosen = this.placementPlot;
-    const own = this.colors.own.linear;
-    const faint = own.map((value) => value * 0.35) as unknown as Vec3;
-    for (const plot of this.freePlots(building)) {
-      const { x, z } = plotPosition(plot);
-      scene.draw({ visual: 'controls-ring', position: [x, 0, z], scale: 2.4, tint: plot === chosen ? own : faint });
-      if (plot === chosen) scene.draw({ visual: building, position: [x, 0, z], heading: headingOf(-sideSign(side), 0), tint: [0.6, 1, 0.7] });
-    }
   }
 }
 

@@ -30,10 +30,12 @@ server drops it.
   so far, and catch up from the seed. The computer plays for them while they are gone.
 - Every 5 seconds each machine sends a checksum. If two differ, the players are told, because it is a bug.
 - If the last player in a match drops out, the match ends.
-- Updating the server ends the matches on it.
+- A match is stopped after 90 minutes. Updating the server also ends the matches on it. Either way the players are
+  told, and are back in their lobby.
 
 ## Still missing
 
 - **Friends:** they need a place that remembers players. The lobby hides the list when it is online.
 - **"Open to anyone":** nothing lists open lobbies yet, so it works like "Friends can join".
 - **Before going live:** put the page's address in `ALLOWED_ORIGINS`, and limit how many rooms one address can open.
+- **Also before going live:** a connection that never says hello keeps one of a room's 12 places for ever. Close it after a few seconds.

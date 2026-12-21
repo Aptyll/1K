@@ -162,6 +162,11 @@ export class OnlinePlatform implements Platform {
         return this.play(message);
       case 'ticks':
         return this.channel?.receive(message.closedTicks, message.commands);
+      case 'match-closed':
+        // Also sent to people who come in without a match, and they have nothing to lose.
+        if (!this.channel) return;
+        this.dropMatch();
+        return this.listener?.notice(message.reason);
       case 'out-of-sync':
         if (this.warnedChannel === this.channel) return;
         this.warnedChannel = this.channel;

@@ -64,6 +64,9 @@ async function hash(text: string): Promise<string> {
 /** Connects one `Room` to its players' WebSockets, and saves it so that it can sleep between messages. */
 export class RoomObject extends DurableObject<Env> {
   private room: Room;
+  /** What storage holds now. Writes are metered, so only changes are written. */
+  private stored = '';
+  private alarmAt: number | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private readonly allowance = new WeakMap<WebSocket, { left: number; at: number }>();
 
@@ -72,6 +75,8 @@ export class RoomObject extends DurableObject<Env> {
     this.room = this.createRoom(null);
     void ctx.blockConcurrencyWhile(async () => {
       this.room = this.createRoom((await ctx.storage.get<SavedRoom>('room')) ?? null);
+      this.stored = JSON.stringify(this.room.state);
+      this.alarmAt = await ctx.storage.getAlarm();
     });
   }
 
@@ -128,6 +133,7 @@ export class RoomObject extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    this.alarmAt = null;
     await this.settle();
   }
 
@@ -170,10 +176,17 @@ export class RoomObject extends DurableObject<Env> {
       }, ADVANCE_EVERY_MS);
     } else if (!this.room.playing) this.stopClock();
 
-    if (this.room.state) await this.ctx.storage.put('room', this.room.state);
-    else await this.ctx.storage.deleteAll();
-    if (lookAgainAt !== null) await this.ctx.storage.setAlarm(lookAgainAt);
-    else await this.ctx.storage.deleteAlarm();
+    const state = JSON.stringify(this.room.state);
+    if (state !== this.stored) {
+      this.stored = state;
+      if (this.room.state) await this.ctx.storage.put('room', this.room.state);
+      else await this.ctx.storage.deleteAll();
+    }
+    if (lookAgainAt !== this.alarmAt) {
+      this.alarmAt = lookAgainAt;
+      if (lookAgainAt !== null) await this.ctx.storage.setAlarm(lookAgainAt);
+      else await this.ctx.storage.deleteAlarm();
+    }
   }
 
   private stopClock(): void {

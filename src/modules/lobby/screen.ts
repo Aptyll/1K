@@ -40,8 +40,6 @@ export interface LobbyScreen {
   showSettingsButton(show: boolean): void;
   /** Closes what Escape should close first. False if there was nothing. */
   cancel(): boolean;
-  /** Shows who won, or hides the result. */
-  showResult(text: string | null): void;
 }
 
 /** Rebuilds everything on screen from the platform whenever something changes. */
@@ -365,11 +363,6 @@ export function createScreen(
       layer.classList.toggle('playing', !open);
       layer.querySelectorAll('dialog').forEach((dialog) => dialog.close());
       resetQuit();
-    },
-    showResult(text) {
-      $('result').hidden = text === null;
-      if (text !== null) $('quit').hidden = true;
-      $('result-title').textContent = text;
     },
   };
 }

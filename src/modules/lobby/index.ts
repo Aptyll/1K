@@ -19,13 +19,11 @@ export default {
     // Somebody who followed an invite came to join a friend, so they get the lobby.
     const newcomer = firstVisit() && !query.has('room');
     let playing = false;
-    let resultShown = false;
     let backdropPending = true;
     let menuChecked = false;
     const openLobby = () => {
       playing = false;
       backdropPending = true;
-      screen.showResult(null);
       setOpen(true);
     };
     /** Keys belong to the lobby while it is open. Escape still opens the settings. */
@@ -49,9 +47,7 @@ export default {
 
     function play(session: MatchSession): void {
       playing = true;
-      resultShown = false;
       backdropPending = false;
-      screen.showResult(null);
       setOpen(false);
       // Without an Escape menu, this button is the only way out of a match.
       screen.showLobbyButton(firstMatch !== null || !game.controls.isUsed('menu'));
@@ -62,6 +58,12 @@ export default {
       matchLeft() {
         openLobby();
         return true;
+      },
+      playAgain() {
+        // Online, the others are still seated in the lobby. Here, nobody would play their seats.
+        const online = game.session.setup.players.filter(({ control }) => control === 'human').length > 1;
+        if (online) openLobby();
+        return online;
       },
       frame({ match }) {
         if (!menuChecked) {
@@ -76,11 +78,6 @@ export default {
         } else if (backdropPending || (!playing && match.winner)) {
           backdropPending = false;
           game.startMatch(createBackdropSession());
-        } else if (playing && match.winner && !resultShown) {
-          resultShown = true;
-          const { setup, localPlayerId } = game.session;
-          const won = setup.players.some(({ id, side }) => id === localPlayerId && side === match.winner);
-          screen.showResult(won ? 'You won' : 'You lost');
         }
       },
     };

@@ -1,17 +1,18 @@
-import { FIELD } from '@contracts';
-import type { DrawItem, GameModule } from '@contracts';
-
-/** Placeholder: a row of props in each yard, on this side's half. */
-const props: DrawItem[] = [];
-for (let i = 0; i < 8; i++) {
-  const x = (4 + i * 7);
-  props.push({ visual: 'nature-tree', position: [x, 0, -(FIELD.halfWidth - 1 - (i % 3))] });
-  props.push({ visual: 'nature-tree', position: [x, 0, FIELD.halfWidth - 3 - (i % 2)], scale: 0.2 });
-}
+import type { GameModule } from '@contracts';
+import { natureLand } from './land';
 
 export default {
   id: 'environment-nature',
   start({ scene }) {
-    scene.addStatic(props);
+    let shown = -1;
+    let clear = () => {};
+    return {
+      frame({ match }) {
+        if (match.land.border === shown) return;
+        shown = match.land.border;
+        clear();
+        clear = scene.addStatic(natureLand(shown));
+      },
+    };
   },
 } satisfies GameModule;

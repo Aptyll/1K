@@ -4,6 +4,8 @@ import { TEXTURE_SLOTS } from './material';
 import type { Material, TextureSlot } from './material';
 import { VERTEX_LAYOUT } from './mesh';
 import shadowSource from './receive-shadow.wgsl?raw';
+import { Poser } from './skeleton/poser';
+import skinSource from './skeleton/skin.wgsl?raw';
 import standardLook from './standard-look.wgsl?raw';
 import surfaceSource from './surface.wgsl?raw';
 
@@ -26,25 +28,27 @@ const MAP_SWITCHES: Record<TextureSlot, string> = {
   occlusion: 'OCCLUSION_MAP',
 };
 
-/** Makes the pipeline for a material. Materials with the same kinds of maps and blending share one. */
+/** Makes the pipeline for a material on a still or a skinned model. Materials with the same kinds of maps and blending share one. */
 export function createSurfacePipelines(
   device: GPUDevice,
   layouts: GPUBindGroupLayout[],
-): (material: Material) => Promise<GPURenderPipeline> {
-  const module = device.createShaderModule({ code: [frameSource, shadowSource, lightingSource, standardLook, surfaceSource].join('\n') });
+): (material: Material, skinned: boolean) => Promise<GPURenderPipeline> {
+  const module = device.createShaderModule({ code: [frameSource, shadowSource, lightingSource, standardLook, surfaceSource, skinSource].join('\n') });
   const layout = device.createPipelineLayout({ bindGroupLayouts: layouts });
   const format = pictureFormat(device);
   const pipelines = new Map<string, Promise<GPURenderPipeline>>();
 
-  return ({ blending, doubleSided, textures }) => {
+  return ({ blending, doubleSided, textures }, skinned) => {
     const maps = TEXTURE_SLOTS.filter((slot) => textures[slot]);
-    const label = [blending, ...(doubleSided ? ['double-sided'] : []), ...maps].join(' ');
+    const label = [blending, ...(doubleSided ? ['double-sided'] : []), ...(skinned ? ['skinned'] : []), ...maps].join(' ');
     let pipeline = pipelines.get(label);
     if (!pipeline) {
       pipeline = device.createRenderPipelineAsync({
         label,
         layout,
-        vertex: { module, entryPoint: 'vertexMain', buffers: [VERTEX_LAYOUT] },
+        vertex: skinned
+          ? { module, entryPoint: 'vertexSkinned', buffers: [VERTEX_LAYOUT, Poser.vertexLayout] }
+          : { module, entryPoint: 'vertexMain', buffers: [VERTEX_LAYOUT] },
         fragment: {
           module,
           entryPoint: ENTRY_POINTS[blending],

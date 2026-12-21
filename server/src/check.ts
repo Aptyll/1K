@@ -29,11 +29,23 @@ function readCommand(value: unknown, playerId: string): Command | null {
     case 'sell':
       return isWhole(value.buildingId) ? { type: value.type, playerId, buildingId: value.buildingId } : null;
     case 'order': {
-      const { unitIds, x, z } = value;
+      const { unitIds, x, z, targetId, queued } = value;
       const order = ORDERS.find((known) => known === value.order);
       if (!order || !isIds(unitIds)) return null;
-      if (x === undefined && z === undefined) return { type: 'order', playerId, unitIds, order };
-      return isPlace(x) && isPlace(z) ? { type: 'order', playerId, unitIds, order, x, z } : null;
+      const command: Extract<Command, { type: 'order' }> = { type: 'order', playerId, unitIds, order };
+      if (x !== undefined || z !== undefined) {
+        if (!isPlace(x) || !isPlace(z)) return null;
+        Object.assign(command, { x, z });
+      }
+      if (targetId !== undefined) {
+        if (!isWhole(targetId)) return null;
+        command.targetId = targetId;
+      }
+      if (queued !== undefined) {
+        if (queued !== true) return null;
+        command.queued = queued;
+      }
+      return command;
     }
     case 'rally': {
       const { buildingIds, point } = value;

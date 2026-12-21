@@ -37,5 +37,7 @@ export type ServerMessage =
   | { type: 'match'; setup: MatchSetup; closedTicks: number; log: readonly LoggedCommand[] }
   /** Every tick below `closedTicks` is final. `commands` are the ones added since the last message. */
   | { type: 'ticks'; closedTicks: number; commands: readonly LoggedCommand[] }
+  /** The match is over for everyone, or gone. The players stay in the lobby. */
+  | { type: 'match-closed'; reason: string }
   /** Two machines disagree about the match, which is a bug in the game. */
   | { type: 'out-of-sync'; tick: number };
