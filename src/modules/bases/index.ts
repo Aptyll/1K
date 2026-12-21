@@ -1,5 +1,6 @@
 import { FIELD, plotPosition, sideSign } from '@contracts';
 import type { GameModule, Side, Vec3 } from '@contracts';
+import { shieldGlow } from './shield-glow';
 import { ShieldTracker } from './shields';
 import { SUN_HEIGHT, sunPose } from './sun';
 
@@ -13,6 +14,9 @@ const corePosition = (side: Side): Vec3 => [sideSign(side) * FIELD.baseX, 0, 0];
 
 /** Buildings open towards the lane and the camera, turned a little towards the enemy. */
 const buildingHeading = (side: Side): number => -sideSign(side) * 0.35;
+
+/** Kept small enough that a full base never hides the row behind it, or outshines the units. */
+const BUILDING_SCALE = { 1: 0.78, 2: 0.86, 3: 0.94 } as const;
 
 /** Slow pulse while a core cannot be hurt. */
 const safeTint = (time: number): Vec3 => {
@@ -42,9 +46,12 @@ export default {
         const [x, , z] = corePosition('robots');
         scene.draw({ visual: 'robot-sun', position: [x, SUN_HEIGHT, z], ...sunPose(time) });
 
-        for (const { type, side, plot, level } of match.buildings) {
+        for (const { type, side, plot, level, shielded } of match.buildings) {
           const { x, z } = plotPosition(plot);
-          scene.draw({ visual: type, position: [x, 0, z], heading: buildingHeading(side), scale: 0.8 + level * 0.1 });
+          scene.draw({
+            visual: type, position: [x, 0, z], heading: buildingHeading(side), scale: BUILDING_SCALE[level],
+            ...(shielded && { tint: shieldGlow(side, time, plot) }),
+          });
         }
       },
     };
