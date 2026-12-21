@@ -16,7 +16,7 @@ const SWEEP_HEIGHT = 1.1;
 const CORE_HEADING = -0.15;
 const SEED: Vec3 = [-0.34, 2.17, -0.03];
 /** The middles of the shields, by how many are left once that one has broken. */
-const SHIELDS: readonly Vec3[] = [[0.45, 2.05, 0.53], [-0.45, 3.03, 0.14], [-0.9, 1.77, 0.47]];
+const SHIELDS: readonly Vec3[] = [[0.54, 1.99, 0.55], [-0.44, 3.13, 0.1], [-1, 1.73, 0.48]];
 /** Metres. A lost core destroys nobody else, so its last wave stays near. */
 const LAST_WAVE = 9;
 
@@ -88,7 +88,10 @@ function mend(player: EffectPlayer, unit: Readonly<UnitState>): void {
 
 function collapse(player: EffectPlayer, building: Readonly<BuildingState>): void {
   const { position, ...stance } = buildingPose(building);
-  player.play(wilt({ visual: building.type, ...stance }, position, seedFrom(player), player.detail()), { priority: 'event' });
+  // Each level adds a part of its own, as the bases module draws them.
+  const parts = [building.type];
+  for (let part = 2; part <= building.level; part++) parts.push(`${building.type}-${part}`);
+  player.play(wilt(parts, stance, position, seedFrom(player), player.detail()), { priority: 'event' });
 }
 
 export default {
