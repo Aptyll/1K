@@ -22,8 +22,8 @@ connects real people through [`server/`](../../../server/README.md): invite link
 In a match, Leave match in the Escape menu comes back here. The Lobby button shows only in a newcomer's first match,
 or when there is no such menu. Settings opens the same menu from the lobby.
 
-The host picks Easy, Normal or Hard for every seat the computer may play. It starts on Easy until the first win in
-this browser, then on Normal, and after that on the last choice. Made-up friends play at that level too.
+The host picks Easy, Normal or Hard for every seat the computer may play. It starts on Easy, and
+after that on the last choice in this browser. `game.playAgain('normal')` counts as a choice too. Made-up friends play at that level too.
 
 `?seed=5` and `?demo=60` skip the lobby and open that match, for tests and screenshots.
 

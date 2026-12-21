@@ -1,17 +1,11 @@
-import { FIELD } from '@contracts';
-import type { DrawItem, GameModule } from '@contracts';
+import type { GameModule } from '@contracts';
+import { sharedRoad } from './road';
 
-/** Placeholder: a row of props in each yard, on this side's half. */
-const props: DrawItem[] = [];
-for (let i = 0; i < 8; i++) {
-  const x = -(4 + i * 7);
-  props.push({ visual: 'robot-pylon', position: [x, 0, -(FIELD.halfWidth - 1 - (i % 3))] });
-  props.push({ visual: 'robot-pylon', position: [x, 0, FIELD.halfWidth - 3 - (i % 2)], scale: 0.2 });
-}
-
+/** The stone road and bridge. They belong to neither side, so they are placed once and never change. */
 export default {
   id: 'environment-robots',
   start({ scene }) {
-    scene.addStatic(props);
+    scene.addStatic(sharedRoad());
+    return {};
   },
 } satisfies GameModule;

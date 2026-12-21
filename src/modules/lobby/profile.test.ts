@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { isNewcomer, loadDifficulty, loadName, markPlayed, recordWin, rememberDifficulty } from './profile';
+import { isNewcomer, loadDifficulty, loadName, markPlayed, rememberDifficulty } from './profile';
 
 function stubStorage(): void {
   const saved = new Map<string, string>();
@@ -15,15 +15,11 @@ test('a guest gets a name even where storage is blocked', () => {
   expect(loadName()).toMatch(/^\w+ \w+$/);
 });
 
-test('the computer is easy until the first win, then normal, then as last chosen', () => {
+test('the computer starts on easy, then on the last choice', () => {
   stubStorage();
+  expect(loadDifficulty()).toBe('easy');
   rememberDifficulty('hard');
-  expect(loadDifficulty()).toBe('easy');
-  expect(recordWin()).toBe(true);
-  expect(loadDifficulty()).toBe('normal');
-  rememberDifficulty('easy');
-  expect(recordWin()).toBe(false);
-  expect(loadDifficulty()).toBe('easy');
+  expect(loadDifficulty()).toBe('hard');
 });
 
 test('somebody stays a newcomer until they have played, also after a reload', () => {
