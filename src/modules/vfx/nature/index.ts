@@ -1,54 +1,75 @@
 import { headingOf } from '@contracts';
-import type { UnitState, Vec3 } from '@contracts';
+import type { Role, UnitState, Vec3 } from '@contracts';
+import { BUILDING } from '../heights';
 import { mix } from '../motion';
 import type { EffectPlayer, Paint } from '../player';
-import type { Attack, Core, SideEffects } from '../side';
-import { blast, bud, burst, fall, flightTime, heal, lob, nick, shieldHit, sweep } from './effects';
+import type { Attack, Core, SideEffects, TowerShot } from '../side';
+import { blast, bud, burst, dart, fall, flightTime, heal, lob, nick, shieldHit, sweep } from './effects';
 
-/** Beyond this many metres an attack is thrown instead of struck. */
-const REACH = 3.5;
-/** Metres. The rules have no area damage yet, so for now this is only a look. */
-const BURST_RADIUS = 1.6;
 /** Beyond this much crowding, landing marks are left out: a floor full of rings says nothing. */
 const ROOM_FOR_MARKS = 0.8;
 
-/** Units that mow down everything in front of them, by id. The rules do not say yet how a unit attacks. */
-const SWEEPERS: ReadonlySet<string> = new Set(['nature-giant']);
-/** Metres. */
-const SWEEP_REACH = 4.2;
+/** Metres from the middle of a building to its walls, so that a pod bursts where it can be seen. */
+const WALL = 2;
+/** Metres. The whip reaches its target, but never looks longer than the giant can reach. */
+const SWEEP_REACH = { least: 2.8, most: 4.2 };
 const SWEEP_HEIGHT = 1.1;
-/** Height in metres of the heart of nature's core. A guess until its model is in the game. */
-const HEART = 1.8;
+/** Nature's core turns this far, in radians, and these are places on its model before that. See the README of `bases`. */
+const CORE_HEADING = -0.15;
+const SEED: Vec3 = [-0.34, 2.17, -0.03];
+/** The middles of the shields, by how many are left once that one has broken. */
+const SHIELDS: readonly Vec3[] = [[0.45, 2.05, 0.53], [-0.45, 3.03, 0.14], [-0.9, 1.77, 0.47]];
+/** Metres. A lost core destroys nobody else, so its last wave stays near. */
+const LAST_WAVE = 9;
 
-/** Bulk next to a runner. A stand-in, until visuals say how big they are. */
-const sizeOf = ({ maxHp }: Readonly<UnitState>): number => Math.min(2, Math.max(0.9, Math.sqrt(maxHp / 85)));
+/** 1 for a unit about 2 m tall. */
+const SIZES: Record<Role, number> = { runner: 0.8, shooter: 1, harvester: 1, tank: 1.5, giant: 2.2 };
+const sizeOf = ({ role }: Readonly<UnitState>): number => SIZES[role];
 const seedFrom = (player: EffectPlayer): number => Math.floor(player.random(0, 1e9));
 
-const heartOf = ({ x, z }: Core): Vec3 => [x, HEART, z];
-/** The way from the core to the shield that just broke: enemy side first, then the back, then the far side. */
-const shieldAngle = (towardsEnemy: 1 | -1, shieldsLeft: number): number => {
-  if (shieldsLeft === 1) return -Math.PI / 2;
-  return (shieldsLeft === 2) === (towardsEnemy === 1) ? 0 : Math.PI;
+/** Where a place on the core's model is in the world. */
+const onCore = ({ x, z }: Pick<Core, 'x' | 'z'>, [right, up, front]: Vec3): Vec3 => {
+  const [sin, cos] = [Math.sin(CORE_HEADING), Math.cos(CORE_HEADING)];
+  return [x + right * cos + front * sin, up, z - right * sin + front * cos];
 };
 
 function strike(player: EffectPlayer, { from, to }: Attack, range: number): void {
   // On the near face of the target and towards the camera, where it can be seen.
-  const contact = range < 0.01 ? 0 : Math.max(0, range - 0.5) / range;
+  const contact = Math.max(0, range - (to[1] === BUILDING ? WALL : 0.5)) / range;
   const at: Vec3 = [mix(from[0], to[0], contact), to[1], mix(from[2], to[2], contact) + 0.35];
   player.play(nick(at, 1, seedFrom(player)));
 }
 
-function sweepAcross(player: EffectPlayer, { from, to }: Attack): void {
+function sweepAt(player: EffectPlayer, { from, to }: Attack, range: number): void {
   const heading = headingOf(to[0] - from[0], to[2] - from[2]);
-  player.play(sweep([from[0], SWEEP_HEIGHT, from[2]], heading, SWEEP_REACH, seedFrom(player), player.detail()), { priority: 'event' });
+  const reach = Math.min(SWEEP_REACH.most, Math.max(SWEEP_REACH.least, range + 0.5));
+  player.play(sweep([from[0], SWEEP_HEIGHT, from[2]], heading, reach, seedFrom(player), player.detail()), { priority: 'event' });
 }
 
-function throwPod(player: EffectPlayer, { from, to }: Attack, range: number): void {
-  const [dx, dz] = [(to[0] - from[0]) / range, (to[2] - from[2]) / range];
+/** Throws a pod from `from`, `size` wide, that bursts over `radius` metres. */
+function throwPod(player: EffectPlayer, from: Vec3, to: Vec3, size: number, radius: number): void {
+  const range = Math.max(0.1, Math.hypot(to[0] - from[0], to[2] - from[2]));
   const landing: Vec3 = [to[0], 0, to[2]];
   const detail = player.detail();
-  player.play(lob([from[0] + dx * 0.5, from[1] * 1.1, from[2] + dz * 0.5], landing, 1.3, BURST_RADIUS, seedFrom(player), detail, detail > ROOM_FOR_MARKS));
-  player.after(flightTime(range), () => player.play(burst(landing, 1.2, BURST_RADIUS, seedFrom(player), detail)));
+  player.play(lob(from, landing, size, radius, seedFrom(player), detail, detail > ROOM_FOR_MARKS));
+  player.after(flightTime(range), () => player.play(burst(landing, size, radius, seedFrom(player), detail)));
+}
+
+function shoot(player: EffectPlayer, { from, to, splash }: Attack, range: number): void {
+  const [dx, dz] = [(to[0] - from[0]) / range, (to[2] - from[2]) / range];
+  const short = to[1] === BUILDING ? Math.min(WALL, range / 2) : 0;
+  throwPod(player, [from[0] + dx * 0.5, from[1] * 1.1, from[2] + dz * 0.5], [to[0] - dx * short, 0, to[2] - dz * short], 1.25, splash || 1.7);
+}
+
+/** Groves shoot a thorn at one enemy. The core throws a pod, because its shot hurts everyone near. */
+function defend(player: EffectPlayer, { from, to, by, splash }: TowerShot): void {
+  if (by === 'core') {
+    throwPod(player, onCore({ x: from[0], z: from[2] }, SEED), to, 1.5, splash);
+    return;
+  }
+  const thorn = dart(from, to);
+  player.play(thorn);
+  player.after(thorn.life, () => player.play(nick(to, 1, seedFrom(player))));
 }
 
 function mend(player: EffectPlayer, unit: Readonly<UnitState>): void {
@@ -62,11 +83,12 @@ function mend(player: EffectPlayer, unit: Readonly<UnitState>): void {
 
 export default {
   attacked(player, attack) {
-    const range = Math.hypot(attack.to[0] - attack.from[0], attack.to[2] - attack.from[2]);
-    if (SWEEPERS.has(attack.attacker.type)) sweepAcross(player, attack);
-    else if (range > REACH) throwPod(player, attack, range);
+    const range = Math.max(0.1, Math.hypot(attack.to[0] - attack.from[0], attack.to[2] - attack.from[2]));
+    if (attack.attacker.role === 'giant') sweepAt(player, attack, range);
+    else if (attack.attacker.role === 'shooter') shoot(player, attack, range);
     else strike(player, attack, range);
   },
+  defended: defend,
   spawned(player, unit) {
     player.play(bud([unit.x, 0, unit.z], sizeOf(unit), seedFrom(player), player.detail()), { priority: 'event' });
   },
@@ -74,14 +96,15 @@ export default {
     player.play(fall([unit.x, 0, unit.z], sizeOf(unit), seedFrom(player), player.detail()), { priority: 'event' });
   },
   healed: mend,
-  coreHit(player, core) {
-    player.play(shieldHit(heartOf(core), core.towardsEnemy));
+  coreHit(player, core, shields) {
+    player.play(shieldHit(onCore(core, SHIELDS[Math.max(0, shields - 1)]!)));
   },
   coreBlast(player, core, { radius, shieldsLeft }) {
-    player.play(blast(heartOf(core), shieldAngle(core.towardsEnemy, shieldsLeft), radius, seedFrom(player), player.detail()), { priority: 'event' });
+    const reach = shieldsLeft > 0 ? radius : LAST_WAVE;
+    player.play(blast(onCore(core, SEED), onCore(core, SHIELDS[shieldsLeft]!), reach, seedFrom(player), player.detail()), { priority: 'event' });
   },
   previews: {
     heal: (player, { unit }) => mend(player, unit),
-    sweep: (player, { unit, enemy }) => sweepAcross(player, { attacker: unit, from: [unit.x, 1, unit.z], to: [enemy.x, 1, enemy.z] }),
+    grove: (player, { unit, enemy }) => defend(player, { by: 'building', from: [unit.x, 3.2, unit.z], to: [enemy.x, 1, enemy.z], splash: 0 }),
   },
 } satisfies SideEffects;

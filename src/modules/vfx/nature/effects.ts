@@ -1,7 +1,7 @@
 import type { Vec3 } from '@contracts';
 import type { Effect, Paint } from '../player';
 import { clamp01, easeIn, easeOut, mix, snapIn, span } from '../motion';
-import { LONGEST_FLIGHT } from '../side';
+import { BLAST, LONGEST_FLIGHT, waveReach } from '../side';
 import { BLUSH, LIME, PINK, SHADE, TAU, easeInOut, lifeSize, pick, pickBetween } from './growth';
 
 /**
@@ -10,6 +10,7 @@ import { BLUSH, LIME, PINK, SHADE, TAU, easeInOut, lifeSize, pick, pickBetween }
  *   nick                  a small hit, almost unseen
  *   sweep, burst, blast   pink and sharp: something big was hurt
  *   lob                   a pod in the air, and its shadow on the way to where it lands
+ *   dart                  a grove's thorn: thin and quick, because it hurts only one
  *   heal                  upright yellow-green seedlings: something got better
  *   bud                   a green bud opens: something arrived
  *   fall                  wilted leaves and one pale flower: something is gone
@@ -57,12 +58,13 @@ export function nick(at: Vec3, size: number, seed: number): Effect {
 }
 
 /**
- * A giant's sweep: a thorned whip as long as its reach mows across the front, and throws petals where it has passed.
+ * A giant's sweep: a thorned whip swings in from the side, stops on its target and throws petals off it.
+ * It hurts only that one, so it must not seem to mow down everybody in front.
  * The whip is flat, so units stay visible above and below it.
  */
 export function sweep(at: Vec3, heading: number, reach: number, seed: number, detail: number): Effect {
   const side = pick(seed, 0) < 0.5 ? -1 : 1;
-  const turnAt = (age: number): number => heading + side * mix(-1.5, 1.1, easeInOut(span(age, 0, 0.3)));
+  const turnAt = (age: number): number => heading + side * mix(-1.7, 0.3, easeInOut(span(age, 0, 0.26)));
   return {
     life: 0.8,
     draw(age, paint) {
@@ -79,8 +81,8 @@ export function sweep(at: Vec3, heading: number, reach: number, seed: number, de
       }
       const petals = some(12, detail);
       for (let i = 0; i < petals; i++) {
-        const born = 0.05 + (i / petals) * 0.22;
-        const angle = turnAt(born) + side * 0.5;
+        const born = 0.12 + (i / petals) * 0.1;
+        const angle = heading + side * pickBetween(seed, i + 60, -0.45, 0.2);
         const out: Vec3 = [Math.sin(angle), 0, Math.cos(angle)];
         const far = reach * pickBetween(seed, i + 1, 0.7, 0.95);
         const velocity: Vec3 = [out[0] * 5 + out[2] * side * 5, pickBetween(seed, i + 30, 3, 6), out[2] * 5 - out[0] * side * 5];
@@ -90,17 +92,13 @@ export function sweep(at: Vec3, heading: number, reach: number, seed: number, de
   };
 }
 
-/** Both sides' core blasts gather and spread on the same beat, so that neither feels stronger. */
-const GATHER = 0.25;
-const WAVE = 0.75;
-
-/** A core's shield breaks: petals are drawn in, then a standing wave of them rolls out. `broken` is the ground angle of the lost shield. */
-export function blast(at: Vec3, broken: number, radius: number, seed: number, detail: number): Effect {
+/** A core's shield breaks: petals are drawn in, then a standing wave of them rolls out. `broken` is the middle of the lost shield. */
+export function blast(at: Vec3, broken: Vec3, radius: number, seed: number, detail: number): Effect {
   const spin = pick(seed, 0) * TAU;
   return {
-    life: GATHER + WAVE,
+    life: BLAST.gather + BLAST.wave,
     draw(age, paint) {
-      const drawnIn = span(age, 0, GATHER);
+      const drawnIn = span(age, 0, BLAST.gather);
       if (drawnIn < 1) {
         const glow = mix(1, 6, easeIn(drawnIn));
         paint.sprite({ shape: 'glow', position: at, size: [glow, glow], color: BLUSH, rim: PINK, opacity: 0.9 * drawnIn, glow: 0.5, lift: 3 });
@@ -117,9 +115,9 @@ export function blast(at: Vec3, broken: number, radius: number, seed: number, de
         }
         return;
       }
-      const since = age - GATHER;
-      const front = mix(2, radius, easeOut(since / WAVE));
-      const left = 1 - easeIn(since / WAVE);
+      const since = age - BLAST.gather;
+      const front = waveReach(since, radius);
+      const left = 1 - easeIn(since / BLAST.wave);
       const flash = 1 - span(since, 0, 0.22);
       if (flash > 0) paint.sprite({ shape: 'glow', position: at, size: [12, 12], color: BLUSH, rim: PINK, opacity: 0.8 * flash, glow: 0.5, lift: 4 });
       // A bright crest, and a wash behind it that fades in steps.
@@ -146,30 +144,53 @@ export function blast(at: Vec3, broken: number, radius: number, seed: number, de
         });
       }
       // What is left of the shield flies off on its own side.
+      const side = Math.atan2(broken[2] - at[2], broken[0] - at[0]);
       for (let i = 0; i < 6; i++) {
-        const angle = broken + pickBetween(seed, i + 440, -0.9, 0.9);
+        const angle = side + pickBetween(seed, i + 440, -0.9, 0.9);
         const speed = pickBetween(seed, i + 450, 6, 13);
-        fling(paint, 'fx-nature-sepal', [at[0] + Math.cos(angle), at[1], at[2] + Math.sin(angle)], since, WAVE, 1,
+        fling(paint, 'fx-nature-sepal', broken, since, BLAST.wave, 1,
           [Math.cos(angle) * speed, pickBetween(seed, i + 460, 4, 9), Math.sin(angle) * speed], 14, seed + i * 19);
       }
     },
   };
 }
 
-/** The core is struck: petals close for a moment over the shield on the enemy side. */
-export function shieldHit(at: Vec3, towardsEnemy: 1 | -1): Effect {
+/** The core is struck: three petals fan out for a moment over the shield in the way, whose middle is `at`. */
+export function shieldHit(at: Vec3): Effect {
   const life = 0.3;
   return {
     life,
     draw(age, { sprite }) {
-      const left = 1 - age / life;
-      for (const turn of [-0.5, 0, 0.5]) {
-        const out = [Math.cos(turn) * towardsEnemy, Math.sin(turn)] as const;
+      const t = age / life;
+      for (const turn of [-0.6, 0, 0.6]) {
         sprite({
-          shape: 'leaf', position: [at[0] + out[0] * 1.5, at[1], at[2] + out[1] * 1.5], size: [2, 0.8],
-          facing: { right: [0, 1, 0], up: [-out[1], 0, out[0]] }, color: PINK, rim: BLUSH, opacity: 0.8 * left, glow: 0.4, lift: 0.4,
+          shape: 'leaf', position: [at[0] - Math.sin(turn) * 0.5, at[1], at[2]], size: [mix(1.5, 2, easeOut(t)), 0.7],
+          turn: Math.PI / 2 + turn, color: PINK, rim: BLUSH, opacity: 0.8 * (1 - t), glow: 0.4, lift: 1.2,
         });
       }
+    },
+  };
+}
+
+/** A thorn shot straight at one enemy, quick enough to land before its hurt shows. */
+export function dart(from: Vec3, to: Vec3): Effect {
+  const across = Math.hypot(to[0] - from[0], to[2] - from[2]);
+  const life = Math.min(LONGEST_FLIGHT, Math.max(0.08, across / 36));
+  const heading = Math.atan2(to[0] - from[0], to[2] - from[2]);
+  const down = Math.atan2(from[1] - to[1], across);
+  return {
+    life,
+    draw(age, { solid }) {
+      const t = age / life;
+      solid({
+        visual: 'fx-nature-thorn',
+        position: [mix(from[0], to[0], t), mix(from[1], to[1], t), mix(from[2], to[2], t)],
+        heading,
+        // The thorn grows upwards, so a quarter turn lays it along its flight.
+        pitch: Math.PI / 2 + down,
+        // It grows out of the grove and sinks into its target.
+        scale: 0.8 * clamp01(t * 6) * clamp01((1 - t) * 6),
+      });
     },
   };
 }
