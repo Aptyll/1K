@@ -162,6 +162,11 @@
   & .gain { display: flex; align-items: center; gap: calc(4 * var(--hud-u)); padding: calc(3 * var(--hud-u)) calc(8 * var(--hud-u)); transform: translate(-50%, -50%); }
   & .note { padding: calc(7 * var(--hud-u)) calc(12 * var(--hud-u)); transform: translateX(-50%); font-size: calc(19 * var(--hud-u)); }
   & .note[data-side='above'] { transform: translate(-50%, -100%); }
+  & .note p { margin: 0; text-align: center; }
+  & .note [data-part='safety'] { display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--hud-u)); color: var(--hud-text); }
+  & .note [data-part='safety'][hidden] { display: none; }
+  & .note .exposed { color: #ffb27a; }
+  & .note .glyph { width: calc(17 * var(--hud-u)); height: calc(17 * var(--hud-u)); }
   & .note[data-tone='good'] { color: #a9f0b8; }
   & .note[data-tone='bad'] { color: var(--hud-danger); }
 

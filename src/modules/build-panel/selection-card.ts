@@ -66,7 +66,7 @@ export function createSelectionCard(game: Game) {
       const share = maxHp > 0 ? hp / maxHp : 0;
       part(element, 'health').style.width = `${(share * 100).toFixed(1)}%`;
       part(element, 'health').classList.toggle('low', share < 0.35);
-      setText(part(element, 'hp'), `${Math.ceil(hp)} / ${Math.ceil(maxHp)}`);
+      setText(part(element, 'hp'), `${Math.ceil(hp)} / ${Math.ceil(maxHp)}${next.safety ? ` · ${next.safety}` : ''}`);
       setHtml(part(element, 'lines'), lines.map((line) => `<p>${line}</p>`).join(''));
       setHtml(
         part(element, 'groups'),
