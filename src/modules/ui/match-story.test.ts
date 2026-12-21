@@ -18,6 +18,10 @@ class Match {
   } as Pick<MatchState, 'tick' | 'endsAtTick' | 'winner' | 'land' | 'players'>;
   private unitId = 0;
 
+  constructor() {
+    this.story.read(this.state, []);
+  }
+
   play(events: MatchEvent[] = [], ticks = 10): void {
     this.state.tick += ticks;
     this.story.read(this.state, events);
@@ -33,9 +37,15 @@ class Match {
     const blow = { type: 'unit-attacked', unitId: 999, unitType: `${enemy}-${by}`, targetId: id } as MatchEvent;
     return [...(by ? [blow] : []), { type: 'unit-died', unit: { id, side, role } as UnitState }];
   }
-  end(winner: Side) {
+  /** By default after a match that was long enough to have a reason. */
+  end(winner: Side, seconds = 180) {
+    this.wait(seconds);
     this.state.winner = winner;
-    return this.story.tell(this.state)!;
+    return this.story.tell(this.state);
+  }
+  /** Plays on until this many seconds into the match. */
+  wait(seconds: number): void {
+    while (this.state.tick < seconds * 20) this.play();
   }
 }
 
@@ -45,7 +55,7 @@ describe('MatchStory', () => {
     match.build('robots', 'tank', 2);
     match.build('nature', 'giant');
     match.play([...match.fall('nature', 'giant', 'runner'), ...match.fall('nature', 'giant')]);
-    expect(match.end('robots').facts).toEqual({
+    expect(match.end('robots')!.facts).toEqual({
       robots: { goldSpent: 140, goldLeft: 100, unitsLost: 0 },
       nature: { goldSpent: 190, goldLeft: 100, unitsLost: 2 },
     });
@@ -53,13 +63,13 @@ describe('MatchStory', () => {
 
   it('keeps when the border moved and when shields broke, by the clock on screen', () => {
     const match = new Match();
-    match.play();
+    match.wait(100);
     match.state.land.border = 5;
-    match.play([{ type: 'shield-broken', side: 'robots', shieldsLeft: 2, blastRadius: 49 }]);
-    match.play([], 20);
-    const { border, shields } = match.end('nature');
-    expect(border).toEqual([{ at: 0.25, robots: 0.5 }, { at: 0.5, robots: 5 / 14 }]);
-    expect(shields).toEqual([{ side: 'robots', at: 0.5, clock: 719 }]);
+    match.play([{ type: 'shield-broken', side: 'robots', shieldsLeft: 2, blastRadius: 49 }], 0);
+    match.wait(200);
+    const { border, shields } = match.end('nature')!;
+    expect(border).toEqual([{ at: 0, robots: 0.5 }, { at: 0.5, robots: 5 / 14 }]);
+    expect(shields).toEqual([{ side: 'robots', at: 0.5, clock: 620 }]);
   });
 
   it('names unspent gold first after a defeat', () => {
@@ -67,32 +77,42 @@ describe('MatchStory', () => {
     match.build('robots', 'tank', 10);
     match.build('nature', 'tank', 30);
     match.state.players[0]!.gold = 2650;
-    expect(match.end('nature').reason).toContain('You had 2,650 gold unspent');
+    expect(match.end('nature')!.reason).toContain('You had 2,650 gold unspent');
   });
 
   it('then names a richer enemy', () => {
     const match = new Match();
     match.build('robots', 'tank', 10);
     match.build('nature', 'tank', 30);
-    expect(match.end('nature').reason).toContain('They spent 1,400 more gold');
+    expect(match.end('nature')!.reason).toContain('They spent 1,400 more gold');
+  });
+
+  it('tells nothing after a match given up early, and gives no reason for a small difference in gold', () => {
+    const short = new Match();
+    short.build('nature', 'tank', 30);
+    expect(short.end('nature', 5)).toBeNull();
+    const close = new Match();
+    close.build('robots', 'tank');
+    close.build('nature', 'tank', 3);
+    expect(close.end('nature')!.reason).toBeNull();
   });
 
   it('then names the enemy unit that did it, and what beats that', () => {
     const match = new Match();
     match.play([...match.fall('robots', 'shooter', 'tank'), ...match.fall('robots', 'shooter', 'tank'), ...match.fall('robots', 'shooter', 'giant')]);
-    expect(match.end('nature').reason).toBe('Their tanks took down most of your shooters. Your giants beat tanks');
+    expect(match.end('nature')!.reason).toBe('Their tanks took down most of your shooters. Your giants beat tanks');
   });
 
   it('says nothing when nothing stands out', () => {
     const match = new Match();
     match.play([...match.fall('robots', 'shooter', 'tank'), ...match.fall('robots', 'shooter', 'giant')]);
-    expect(match.end('nature').reason).toBeNull();
+    expect(match.end('nature')!.reason).toBeNull();
   });
 
   it('praises the winner for what worked', () => {
     const match = new Match();
     match.play(match.fall('nature', 'giant', 'runner'));
-    expect(match.end('robots').reason).toBe('Your runners took down most of their giants');
+    expect(match.end('robots')!.reason).toBe('Your runners took down most of their giants');
   });
 
   it('gives no unit the credit for a breaking shield, or for a blow long ago', () => {
@@ -103,7 +123,7 @@ describe('MatchStory', () => {
     match.play([early!]);
     for (let i = 0; i < 5; i++) match.play();
     match.play([late!]);
-    const { facts, reason } = match.end('nature');
+    const { facts, reason } = match.end('nature')!;
     expect(facts.robots.unitsLost).toBe(2);
     expect(reason).toBeNull();
   });
