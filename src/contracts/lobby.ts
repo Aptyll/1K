@@ -35,6 +35,15 @@ type Who = Pick<LobbyPlayer, 'id' | 'name'>;
 export type Failure = { error: string };
 export type Result = { lobby: Lobby } | Failure;
 
+/** What a player can ask for, besides starting the match. */
+export type Action =
+  | { type: 'move'; seat: number }
+  | { type: 'ready'; ready: boolean }
+  | { type: 'rename'; name: string }
+  | { type: 'mode'; mode: Mode }
+  | { type: 'access'; access: Access }
+  | { type: 'remove'; id: string };
+
 export const MODES: Record<Mode, { label: string; perSide: number; note: string }> = {
   team: { label: '2v2', perSide: 2, note: 'Two against two on one lane' },
   duel: { label: '1v1', perSide: 1, note: 'One against one' },
@@ -201,4 +210,24 @@ export function start(lobby: Lobby, byId: string, seed: number): { setup: MatchS
       ),
     },
   };
+}
+
+/** Does what the player with this id asked for, if they may. */
+export function act(lobby: Lobby, byId: string, action: Action): Result {
+  switch (action.type) {
+    case 'move':
+      return move(lobby, byId, action.seat);
+    case 'mode':
+      return setMode(lobby, byId, action.mode);
+    case 'access':
+      return setAccess(lobby, byId, action.access);
+    case 'remove':
+      return remove(lobby, byId, action.id);
+    case 'ready':
+      return { lobby: setReady(lobby, byId, action.ready) };
+    case 'rename': {
+      const name = cleanName(action.name);
+      return name ? { lobby: rename(lobby, byId, name) } : { error: 'A name needs at least one letter.' };
+    }
+  }
 }

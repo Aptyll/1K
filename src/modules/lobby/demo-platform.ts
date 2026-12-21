@@ -39,6 +39,8 @@ const JUNO_CODE = 'FERN42';
 export class DemoPlatform implements Platform {
   readonly me = { id: 'me', name: loadName() };
   readonly friendCode = 'MOSS7K42';
+  readonly connection = 'online';
+  readonly hasFriends = true;
   lobby: Lobby;
   chat: ChatLine[] = [];
   private readonly people = new Map(CAST.map((c) => [c.id, { ...c }]));

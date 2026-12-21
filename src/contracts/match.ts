@@ -227,6 +227,8 @@ export interface CommandChannel {
    * up, as after rejoining or leaving the tab. Without it, the match never hurries.
    */
   ready?(tick: number): number;
+  /** Now and then gets the match's checksum, to compare with the other players. */
+  report?(tick: number, checksum: number): void;
   close(): void;
 }
 
