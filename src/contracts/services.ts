@@ -68,9 +68,10 @@ export interface Renderer {
   /**
    * Prepares visuals, and resolves when all are ready. Until then, units and
    * buildings show as a plain stand-in, and props and effects are left out.
-   * One that fails to load is reported and drawn as a magenta box.
+   * One that fails to load is reported and drawn as a magenta box. The download
+   * waits for `after`.
    */
-  load(visuals: readonly VisualDef[]): Promise<void>;
+  load(visuals: readonly VisualDef[], after?: Promise<void>): Promise<void>;
   /** Draws the frame, then forgets every item passed to `scene.draw`. */
   render(view: CameraView, lighting: LightingState): void;
 }
