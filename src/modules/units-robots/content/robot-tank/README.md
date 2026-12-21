@@ -1,8 +1,11 @@
 # Keystone, the robot tank
 
-Carries an arched city gate as its shield and punches with a piston fist. A guard pose with no skeleton yet, 7,760 triangles,
-no textures. Creases are darkened in the vertex colours.
+Carries an arched city gate as its shield and punches with a piston fist. No textures: creases are darkened in the
+vertex colours.
 
-The Blender file, the scripts that build it and the review log are in the project's shared files:
-`/mnt/project-files/art-source/units-robots/robot-tank/` and `/mnt/project-files/benchmark/pieces/robot-tank/review.md`.
-"Animate robot unit movement and attacks" owns the animated version, which replaces `robot-tank.glb`.
+- **Model:** "Model a polished robot character". The Blender file and the scripts that build it are in the project's shared
+  files, `/mnt/project-files/art-source/units-robots/robot-tank/`. The review log is
+  `/mnt/project-files/benchmark/pieces/robot-tank/review.md`.
+- **Motion and export:** "Animate robot unit movement and attacks", with `tools/art/robot-motion/export.py`. It writes
+  `robot-tank.glb`, so do not export the model over it.
+- Keep bone names and parents as they are, because the clips depend on them.

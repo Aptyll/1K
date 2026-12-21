@@ -18,7 +18,7 @@ VIEWS = {
     "close": ((0.55, -0.1, 1.2), 10.2, 24, 18, 27),
     "side": ((0.3, 0, 1.2), 10, 0, 8, 26),
     # The shared scene's angle and lens feel, moved closer.
-    "game": ((0.6, 1.0, 0.8), 29, 0, 48, 30),
+    "game": ((0.4, 0.1, 0.8), 32, 0, 48, 30),
 }
 CONTACT = k.CLIPS["attack"][2]["contact"]
 PERIOD = k.CLIPS["attack"][0]

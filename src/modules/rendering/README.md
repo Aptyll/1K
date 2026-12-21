@@ -29,6 +29,9 @@ A material named `heart-glow` marks a model's glowing heart. Its centre and radi
    light asks for bloom, `bloom.wgsl` first adds a glow around anything brighter than a surface in full sun. The game view
    has none, and then it costs nothing.
 
+`sprites.ts` and `sprites.wgsl` draw blended shapes for effects (`Scene.drawSprite`) at the end of step 1. They belong to the
+owner of `src/modules/vfx/`.
+
 A new pass that draws into the picture outputs linear colours, with no tone mapping of its own.
 
 | Bind group | Holds |
