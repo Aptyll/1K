@@ -11,7 +11,7 @@ click away. An invite link always opens the lobby.
 **Everything between players is simulated.** The friends are made up, invite links do not reach real
 people, and in a match the computer plays them.
 
-- `rules.ts`: who may sit, ready up, start or remove. No screen or network code.
+- `src/contracts/lobby.ts`: who may sit, ready up, start or remove. It is shared with the server.
 - `platform.ts`: what the screen needs from the outside. Going online means writing one more of these.
 - `demo-platform.ts`: the pretend version. The code `FERN42`, or `?room=FERN42`, joins a made-up friend.
 - `session.ts`: turns the seats into a match.

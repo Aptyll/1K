@@ -2,5 +2,7 @@
 export * from './world';
 export * from './visuals';
 export * from './match';
+/** As a namespace, because names like `join` and `start` say too little alone. */
+export * as lobbyRules from './lobby';
 export * from './services';
 export * from './module';
