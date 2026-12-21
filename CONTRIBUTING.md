@@ -97,7 +97,7 @@ If `package-lock.json` conflicts, take the version from `main` and run `npm inst
 ## Art direction
 
 The thread "Direct art into one shared scene" owns the art guide: palette, shapes, camera, light and the
-benchmark scene. It is at `/mnt/project-files/benchmark/GUIDE.md` and moves to `docs/art/`. If it and the
+benchmark scene. It is [docs/art/GUIDE.md](docs/art/GUIDE.md). If it and the
 conventions below ever disagree, tell the tech lead.
 
 ## World conventions

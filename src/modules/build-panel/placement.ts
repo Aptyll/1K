@@ -1,4 +1,4 @@
-import { PLOT_COUNT, headingOf, plotPosition, sideSign } from '@contracts';
+import { PLOT_COUNT, buildingPose, headingOf, plotPosition } from '@contracts';
 import type { BuildOption, Game, MatchState, Vec3 } from '@contracts';
 import { fromHtml, setHtml, setText } from './dom';
 import { GOLD } from './icons';
@@ -82,8 +82,8 @@ export function createPlacement(game: Game) {
       if (plot !== pointed) continue;
       if (preview.fits) {
         scene.draw({
-          visual: option.building, position: [at.x, 0, at.z], heading: headingOf(-sideSign(option.side), 0),
-          scale: 0.9, tint: blocked ? [1, 0.45, 0.4] : [0.6, 1, 0.7],
+          visual: option.building, ...buildingPose(option.side, plot, 1),
+          tint: blocked ? [1, 0.45, 0.4] : [0.6, 1, 0.7],
         });
         for (const { id, plot: other } of match.buildings) if (preview.linksTo.includes(id)) drawLine(at, plotPosition(other), own);
       }

@@ -1,6 +1,5 @@
-import { headingOf, plotPosition } from '@contracts';
+import { buildingPose, headingOf } from '@contracts';
 import type { BuildingState, Role, UnitState, Vec3 } from '@contracts';
-import { buildingHeading } from '../heights';
 import { mix } from '../motion';
 import type { EffectPlayer, Paint } from '../player';
 import type { Attack, Core, SideEffects, TowerShot } from '../side';
@@ -88,10 +87,8 @@ function mend(player: EffectPlayer, unit: Readonly<UnitState>): void {
 }
 
 function collapse(player: EffectPlayer, { type, side, plot, level }: Readonly<BuildingState>): void {
-  const { x, z } = plotPosition(plot);
-  // The bases module draws buildings this way.
-  const body = { visual: type, heading: buildingHeading(side), scale: 0.8 + level * 0.1 };
-  player.play(wilt(body, [x, 0, z], seedFrom(player), player.detail()), { priority: 'event' });
+  const { position, heading, scale } = buildingPose(side, plot, level);
+  player.play(wilt({ visual: type, heading, scale }, position, seedFrom(player), player.detail()), { priority: 'event' });
 }
 
 export default {
