@@ -33,7 +33,7 @@ export function collectServices(modules: Iterable<GameModule>): ServiceFactories
     }
     Object.assign(found, services);
   }
-  for (const name of ['settings', 'controls', 'renderer', 'camera', 'lighting', 'simulation'] as const) {
+  for (const name of ['settings', 'controls', 'renderer', 'camera', 'lighting', 'audio', 'simulation'] as const) {
     if (!found[name]) throw new Error(`No module supplies the ${name} service`);
   }
   return found as ServiceFactories;

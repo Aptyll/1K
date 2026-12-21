@@ -37,6 +37,9 @@ export interface ActionInfo {
 /** What the player is about to do with the next left click. */
 export type PointerMode = { type: 'select' } | { type: 'attack-move' } | { type: 'move' } | { type: 'place'; building: string };
 
+/** What a click or key just did, for sounds. 'refused' is for something that cannot be done. */
+export type ControlFeedback = 'select' | 'order' | 'attack' | 'place' | 'refused';
+
 /** What the player asked of the camera since the last call. The camera decides how it moves. */
 export interface CameraInput {
   /** Wanted scrolling from keys and screen edges, 1 being normal speed. +x is right and +z is towards the camera. */
@@ -77,6 +80,7 @@ export interface Controls {
   /** Runs when the action's key goes down. */
   on(action: ActionId, handler: () => void): () => void;
   isHeld(action: ActionId): boolean;
+  onFeedback(listener: (feedback: ControlFeedback) => void): () => void;
   /**
    * For anything Escape should close. The newest handler that returns true
    * wins. If none does, the menu opens.
