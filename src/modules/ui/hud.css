@@ -198,8 +198,6 @@
   & .result h1 { margin: 0; font-size: calc(72 * var(--hud-u)); font-weight: 600; }
   & .result p { margin: 0; color: var(--hud-muted); font-size: calc(22 * var(--hud-u)); }
 
-  & .build-placeholder { position: absolute; bottom: 20px; width: 100%; display: flex; gap: 8px; justify-content: center; }
-  & .build-placeholder button { pointer-events: auto; padding: 10px 18px; font-size: 16px; }
 
   /* In a narrow window the side panels move below the scoreboard. */
   @media (max-width: 1180px) {
