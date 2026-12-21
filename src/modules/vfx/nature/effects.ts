@@ -431,8 +431,8 @@ export function fall(at: Vec3, size: number, seed: number, detail: number): Effe
   };
 }
 
-/** A grove browns, sags to one side and sinks, and its leaves come off in a ring. `body` is how it stood. */
-export function wilt(body: Omit<DrawItem, 'position'>, at: Vec3, seed: number, detail: number): Effect {
+/** A grove browns, sags to one side and sinks, and its leaves come off in a ring. `parts` are its models, and `stance` is how it stood. */
+export function wilt(parts: readonly string[], stance: Pick<DrawItem, 'heading' | 'scale'>, at: Vec3, seed: number, detail: number): Effect {
   const lean = pick(seed, 0) < 0.5 ? -1 : 1;
   const spin = pick(seed, 1) * TAU;
   const life = 1.2;
@@ -443,13 +443,14 @@ export function wilt(body: Omit<DrawItem, 'position'>, at: Vec3, seed: number, d
       const sunk = easeIn(span(age, 0.1, 0.65));
       paint.sprite({ shape: 'glow', position: [at[0], 0.04, at[2]], size: [6.5, 6.5], facing: 'ground', color: SHADE, opacity: 0.7 * span(age, 0, 0.2) * (1 - easeInOut(span(age, 0.6, life))), glow: 0 });
       if (sunk < 1) {
-        paint.solid({
-          ...body,
+        const sagging: Omit<DrawItem, 'visual'> = {
+          ...stance,
           position: [at[0], -0.8 * sunk, at[2]],
           roll: lean * 0.5 * sunk,
-          scale: (body.scale ?? 1) * mix(1, 0.35, sunk) * (1 - span(sunk, 0.8, 1)),
+          scale: (stance.scale ?? 1) * mix(1, 0.35, sunk) * (1 - span(sunk, 0.8, 1)),
           tint: [mix(1, 0.6, brown), mix(1, 0.35, brown), mix(1, 0.4, brown)],
-        });
+        };
+        for (const visual of parts) paint.solid({ visual, ...sagging });
       }
       const leaves = some(18, detail);
       for (let i = 0; i < leaves; i++) {
