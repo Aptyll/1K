@@ -31,7 +31,7 @@ export interface Menu {
 
 /** The menu on Escape. The match goes on behind it. */
 export function createMenu(game: Game, layer: HTMLElement): Menu {
-  const { controls, settings } = game;
+  const { audio, controls, settings } = game;
   const isPlaying = (): boolean => {
     const { setup, localPlayerId } = game.session;
     return setup.players.some(({ id, control }) => id === localPlayerId && control === 'human');
@@ -150,6 +150,7 @@ export function createMenu(game: Game, layer: HTMLElement): Menu {
     resumeInput = controls.suspend();
     show(current);
     dialog.showModal();
+    audio.play('ui-open');
     // Not a button, so that Space or Enter from the match presses nothing.
     dialog.focus();
   }
@@ -158,6 +159,7 @@ export function createMenu(game: Game, layer: HTMLElement): Menu {
     if (!dialog.open) return;
     keys.stop();
     dialog.close();
+    audio.play('ui-close');
     resumeInput?.();
     resumeInput = null;
     document.querySelector<HTMLElement>('canvas#game')?.focus({ preventScroll: true });

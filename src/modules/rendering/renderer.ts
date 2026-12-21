@@ -10,6 +10,7 @@ import type { GpuModel } from './models';
 import { fitShadow } from './shadow-fit';
 import { SHADOW_RESOLUTION, createShadowPass } from './shadows';
 import { Poser } from './skeleton/poser';
+import { createSpritePass } from './sprites';
 import { DEPTH_FORMAT, PACKED_FEATURE, SAMPLES, createSurfacePipelines, pictureFormat } from './surface';
 
 /** Matches `Instance` in frame.wgsl. */
@@ -91,6 +92,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
     createFinishPass(device, format),
   ]);
 
+  const sprites = createSpritePass(device, { format: pictureFormat(device), depthFormat: DEPTH_FORMAT, samples: SAMPLES });
   const frameBuffer = device.createBuffer({ size: FRAME_FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const models = new Map<string, GpuModel>([
     [MISSING, await store.upload(modelFromParts(MISSING_PARTS))],
@@ -171,6 +173,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
   return {
     scene: {
       draw: (item) => void drawn.push(createCopy(item)),
+      drawSprite: sprites.add,
       addStatic(items) {
         const group = items.map(createCopy);
         statics.add(group);
@@ -264,6 +267,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, { settings }: { 
       pass.setBindGroup(0, frameGroup!);
       pass.setBindGroup(2, poser.bindGroup);
       for (const item of [...solid, ...seeThrough]) draw(pass, item.group.pipeline, item);
+      sprites.draw(pass, view, canvas.width / canvas.height);
       pass.end();
       finish.run(encoder, color, context.getCurrentTexture().createView(), { exposure: light.exposure ?? 1, bloom: light.bloom ?? 0 });
       device.queue.submit([encoder.finish()]);

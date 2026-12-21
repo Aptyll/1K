@@ -52,7 +52,7 @@ def _attack(t):
     # The gate shuts across the body while the fist loads behind it, then swings
     # wide open as the counterweight. It is the last thing to stop moving.
     add("gyaw", *load(-0.10, -0.24, -0.28), (0.51, 0.72, "in"), (0.63, 0.84, "out"), (0.80, 0.62), (1.18, 0, "settle"))
-    add("gx", *load(0.03, 0.08, 0.10), (0.51, -0.30, "in"), (0.64, -0.36, "out"), (1.18, 0, "settle"))
+    add("gx", *load(0.03, 0.08, 0.10), (0.51, -0.20, "in"), (0.64, -0.25, "out"), (1.18, 0, "settle"))
     add("gy", *load(-0.03, -0.09, -0.11), (0.51, 0.42, "in"), (0.64, 0.50, "out"), (1.18, 0, "settle"))
     add("gz", *load(-0.02, -0.03, -0.04), (0.52, 0.06, "in"), (0.66, 0.10, "out"), (0.92, -0.03, "fall"), (1.14, 0))
     add("groll", (0.42, 0), (0.56, 0.10, "out"), (0.74, -0.06), (1.10, 0))

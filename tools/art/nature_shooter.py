@@ -2,8 +2,8 @@
 
     python tools/art/nature_shooter.py [shared-scene.blend]
 
-A low animal braced on four legs. Its tail arches over its back and holds a glowing
-burr in an open hand of leaves, ready to be thrown over the front line.
+A small animal braced on four legs under a tail much too big for it. The tail arches over
+its back and holds a huge glowing burr, ready to be thrown over the front line.
 """
 
 import math
@@ -15,9 +15,9 @@ from nature_kit import TIP, Creature, curve, leg_bones, limb, tube
 
 GLB = "src/modules/units-nature/content/nature-shooter/nature-shooter.glb"
 
-TAIL = [(-0.7, 0, 0.86), (-1.25, 0, 1.12), (-1.48, 0, 1.68), (-1.18, 0, 2.18), (-0.72, 0, 2.30)]
-TAIL_RADII = [0.36, 0.30, 0.23, 0.18, 0.19]
-BURR = np.array([-0.30, 0, 2.50])
+TAIL = [(-0.7, 0, 0.86), (-1.38, 0, 1.16), (-1.70, 0, 1.90), (-1.36, 0, 2.58), (-0.78, 0, 2.76)]
+TAIL_RADII = [0.37, 0.37, 0.31, 0.25, 0.26]
+BURR = np.array([-0.16, 0, 3.02])
 
 
 def legs():
@@ -39,7 +39,7 @@ def bones():
         "tail_2": ("tail_1", TAIL[1], TAIL[2]),
         "tail_3": ("tail_2", TAIL[2], TAIL[3]),
         "hand": ("tail_3", TAIL[3], TAIL[4]),
-        "burr": ("hand", tuple(BURR), tuple(BURR + (0.2, 0, 0))),
+        "burr": ("hand", tuple(BURR), tuple(BURR + (0.3, 0, 0))),
         "spine": ("root", (-0.1, 0, 0.88), (0.2, 0, 0.92)),
         "chest": ("spine", (0.2, 0, 0.92), (0.55, 0, 0.92)),
         "neck": ("chest", (0.55, 0, 0.92), (0.78, 0, 0.9)),
@@ -76,10 +76,10 @@ def build():
 
     # Tail: overlapping leaves on the outside of the arch, which is the side the camera sees.
     path = curve(TAIL, 101)
-    centre = np.array([-0.62, 0, 1.55])
-    for start, end, width, slinger.bone in ((66, 99, 0.24, "tail_3"), (36, 78, 0.29, "tail_2"), (4, 48, 0.33, "tail_1")):
+    centre = np.array([-0.60, 0, 1.80])
+    for start, end, width, slinger.bone in ((66, 99, 0.33, "tail_3"), (36, 78, 0.40, "tail_2"), (4, 48, 0.44, "tail_1")):
         points, away = [], None
-        for lift, k in zip((0.05, 0.20, 0.27, 0.34), np.linspace(start, end, 4).astype(int)):
+        for lift, k in zip((0.08, 0.28, 0.37, 0.46), np.linspace(start, end, 4).astype(int)):
             away = (path[k] - centre) / np.linalg.norm(path[k] - centre)
             points.append(path[k] + away * lift)
         middle = path[(start + end) // 2] - centre
@@ -88,18 +88,18 @@ def build():
     # The hand: four short leaves that hold the burr from below and behind. The burr stays the biggest
     # and brightest shape, or the tail looks like a second head.
     slinger.bone = "burr"
-    slinger.bulb(BURR, 0.40, sides=12)
-    grip, throw = np.array([-0.74, 0, 2.28]), np.array([0.94, 0, 0.34])
+    slinger.bulb(BURR, 0.60, sides=12)
+    grip, throw = np.array([-0.82, 0, 2.72]), np.array([0.94, 0, 0.34])
     slinger.bone = "hand"
     lift = np.array([-0.34, 0, 0.94])
     for angle in (1.15, -1.15, 2.35, -2.35):
         d = lift * math.cos(angle) + np.array([0, 1, 0]) * math.sin(angle)
-        slinger.leaf([grip + d * 0.10, grip + throw * 0.12 + d * 0.33, grip + throw * 0.34 + d * 0.48, grip + throw * 0.58 + d * 0.60],
-                     0.21, d, thickness=0.045, cup=-0.35, rings=8)
+        slinger.leaf([grip + d * 0.14, grip + throw * 0.17 + d * 0.48, grip + throw * 0.48 + d * 0.70, grip + throw * 0.82 + d * 0.88],
+                     0.31, d, thickness=0.045, cup=-0.35, rings=8)
     slinger.bone = "burr"
-    for d in ((-0.1, 0, 1), (0.7, 0.45, 0.5), (0.7, -0.45, 0.5), (0, 0.9, 0.4), (0, -0.9, 0.4), (1, 0, -0.1)):
+    for d in ((-0.15, 0, 1), (0.85, 0, 0.35), (0.1, 0.95, 0.3), (0.1, -0.95, 0.3)):
         d = np.array(d, float) / np.linalg.norm(d)
-        slinger.horn([BURR + d * 0.34, BURR + d * 0.48, BURR + d * 0.64], [0.12, 0.075, 0.004], rings=3, sides=5, start=TIP)
+        slinger.horn([BURR + d * 0.50, BURR + d * 0.70, BURR + d * 0.96], [0.25, 0.16, 0.006], rings=3, sides=5, start=TIP)
 
     for (s, path), name in zip(legs(), ("front", "back") * 2):
         slinger.bone = f"{name}_lower_{'L' if s > 0 else 'R'}"

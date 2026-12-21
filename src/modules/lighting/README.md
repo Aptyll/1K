@@ -1,7 +1,7 @@
 # Lighting
 
 Owner: thread "Build in-game lighting"
-Next: check the shadows once the renderer has them, and keep the game matching the shared benchmark scene
+Next: light each side differently (day against night), only if Noah picks it
 
 Supplies the `lighting` service: key, fill and rim light, ambient light, fog and exposure.
 
@@ -38,5 +38,5 @@ Beginner mistakes to check for, in the game view and never only close up:
 
 ## Match with the renderer
 
-Checked on 2026-12-21 against pull request 9 in the game view: `shade.ts` puts both roads within 2 lightness
-points of the picture. It leaves out highlights, the rim and textures. Check again when the shader's light changes.
+Checked on 2026-12-21 in the game view, with shadows: `shade.ts` puts both roads within 3 lightness points of the
+picture in all three looks. It leaves out highlights, the rim and textures. Check again when the shader's light changes.
